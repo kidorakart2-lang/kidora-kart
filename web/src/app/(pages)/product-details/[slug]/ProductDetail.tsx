@@ -268,7 +268,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
       : null;
 
   return (
-    <main className="bg-[var(--brand-cream)]/40">
+    <div className="bg-[var(--brand-cream)]/40">
       {/* ── Breadcrumb area ── */}
       <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
         <Breadcrumb
@@ -436,18 +436,6 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
                   </div>
                 </div>
               )}
-
-            {/* Short Description */}
-            {(product.shortDescription || product.short_description) && (
-              <motion.p
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 }}
-                className="text-base text-muted-foreground fw-body leading-relaxed mb-7"
-              >
-                {product.shortDescription || product.short_description}
-              </motion.p>
-            )}
 
             <div className="hairline mb-6" />
 
@@ -734,6 +722,6 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
         <ProductReviews productId={product._id} />
       </div>
-    </main>
+    </div>
   );
 }

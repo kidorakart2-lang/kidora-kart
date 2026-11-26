@@ -20,14 +20,16 @@ interface ShippingAddressFormProps {
   locationFilled?: boolean;
   onDetectLocation?: () => void;
   isLoggedIn?: boolean;
-  onEmailClick?: () => void;
+  pincodeLookupStatus?: "idle" | "loading" | "found" | "not-found" | "error";
+  deliveryUnavailable?: boolean;
 }
 
 export default function ShippingAddressForm({
   orderData, setOrderData, showAddressPrompt, setShowAddressPrompt,
   loadProfileAddress, shippingEstimate, isFetching, onCheckPincode,
   geolocationSupported = false, detectingLocation = false, locationFilled = false,
-  onDetectLocation, isLoggedIn = false, onEmailClick,
+  onDetectLocation, isLoggedIn = false, pincodeLookupStatus = "idle",
+  deliveryUnavailable = false,
 }: ShippingAddressFormProps) {
   const sa = orderData.shippingAddress;
   const update = (field: string, value: string) => setOrderData((prev) => ({
@@ -96,7 +98,18 @@ export default function ShippingAddressForm({
             <p className="text-xs text-muted-foreground">Email from your account</p>
           </div>
         ) : (
-          <Field label="Email *" value={sa.email} onChange={(v) => update("email", v)} readonly onClick={onEmailClick} />
+          <div className="space-y-1">
+            <Field
+              label="Email *"
+              value={sa.email}
+              onChange={(v) => update("email", v)}
+              type="email"
+              placeholder="For your receipt"
+            />
+            <p className="text-xs text-muted-foreground">
+              No account needed. We&apos;ll use this only for order updates — no marketing sign-up.
+            </p>
+          </div>
         )}
         <div className="space-y-1">
           <label className="text-[11px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">Phone *</label>
@@ -118,7 +131,33 @@ export default function ShippingAddressForm({
               {isFetching ? <><Loader2 size={14} className="animate-spin mr-1" />Checking</> : <><MapPin size={14} className="mr-1" />Check</>}
             </Button>
           </div>
+          {pincodeLookupStatus === "loading" && (
+            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              <Loader2 size={12} className="animate-spin" /> Looking up this PIN code…
+            </p>
+          )}
+          {pincodeLookupStatus === "found" && (
+            <p className="text-xs text-emerald-700">
+              Locality found — review the area, city and state below. You can still edit them.
+            </p>
+          )}
+          {pincodeLookupStatus === "not-found" && (
+            <p className="text-xs text-[var(--brand-ink)]/65">
+              No locality found for this PIN. Continue with manual entry.
+            </p>
+          )}
+          {pincodeLookupStatus === "error" && (
+            <p className="text-xs text-[var(--brand-ink)]/65">
+              PIN lookup is unavailable. Enter area, city and state manually.
+            </p>
+          )}
         </div>
+
+        {deliveryUnavailable && (
+          <div className="col-span-full rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+            Delivery is not available for this PIN code. Try another address or PIN — you can still edit everything above.
+          </div>
+        )}
 
         {/* Shipping Estimate */}
         {isFetching && !shippingEstimate ? (
@@ -145,8 +184,9 @@ export default function ShippingAddressForm({
           </div>
         ) : null}
 
-        <Field label="Street (House No, Building) *" value={sa.street} onChange={(v) => update("street", v)} />
-        <Field label="Area *" value={sa.area} onChange={(v) => update("area", v)} placeholder="E.g., Near Central Park" />
+        <Field label="House / Flat, Building *" value={sa.street} onChange={(v) => update("street", v)} />
+        <Field label="Landmark (Optional)" value={sa.landmark} onChange={(v) => update("landmark", v)} placeholder="E.g., Opposite City Mall" />
+        <Field label="Area / Locality *" value={sa.area} onChange={(v) => update("area", v)} placeholder="E.g., Near Central Park" />
         <Field label="City *" value={sa.city} onChange={(v) => update("city", v)} />
         <div className="space-y-1">
           <label className="text-[11px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">State *</label>
@@ -169,13 +209,13 @@ export default function ShippingAddressForm({
   );
 }
 
-function Field({ label, value, onChange, placeholder, readonly, onClick }: {
-  label: string; value: string; onChange: (v: string) => void; placeholder?: string; readonly?: boolean; onClick?: () => void;
+function Field({ label, value, onChange, placeholder, readonly, onClick, type = "text" }: {
+  label: string; value: string; onChange: (v: string) => void; placeholder?: string; readonly?: boolean; onClick?: () => void; type?: string;
 }) {
   return (
     <div className="space-y-1">
       <label className="text-[11px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">{label}</label>
-      <input type="text" value={value} onChange={(e) => onChange(e.target.value)} readOnly={readonly}
+      <input type={type} value={value} onChange={(e) => onChange(e.target.value)} readOnly={readonly}
         placeholder={placeholder} required onClick={onClick}
         className={`w-full rounded-lg border border-[var(--brand-gold)]/30 bg-white px-4 py-2.5 text-[var(--brand-ink)] transition-all focus:border-[var(--brand-gold)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-gold)]/30 ${readonly && onClick ? 'cursor-pointer bg-[var(--brand-cream)]/60' : ''}`} />
       {readonly && onClick && (

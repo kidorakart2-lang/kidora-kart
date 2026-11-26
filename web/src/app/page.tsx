@@ -12,7 +12,6 @@ import {
   TAG_HOMEPAGE,
   TAG_BEST_SELLERS,
   TAG_TESTIMONIALS,
-  TAG_TABS,
 } from "@/lib/revalidation-tags";
 
 const ShopByCategory = dynamic(() => import("./(sections)/ShopByCategory"), {
@@ -30,9 +29,6 @@ const GenderCategorySection = dynamic(() => import("./(sections)/GenderCategoryS
 const ShopByPrice = dynamic(() => import("./(sections)/ShopbyPrice"), {
   loading: () => <div className="h-48 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
 });
-const TabProducts = dynamic(() => import("./(sections)/TabProducts"), {
-  loading: () => <div className="h-64 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
-});
 const WhyChooseUs = dynamic(() => import("./(sections)/WhyChooseUs"), {
   loading: () => <div className="h-48 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
 });
@@ -45,11 +41,11 @@ const SignatureEdit = dynamic(() => import("./(sections)/SignatureEdit"));
 const ClosingCta = dynamic(() => import("./(sections)/ClosingCta"));
 
 export const metadata = {
-  title: `${siteConfig.name} in ${siteConfig.address.city} | Best Online Jewellery Store | ${siteConfig.name}`,
-  description: `Best ${siteConfig.name} in ${siteConfig.address.city} - ${siteConfig.name} offers a wide collection of earrings, necklaces, rings, bangles and more for every occasion. Visit our store in ${siteConfig.address.city} for the finest jewellery. Free Shipping & Easy Returns.`,
+  title: "Fashion Jewellery for Everyday and Occasion Wear",
+  description: "Shop Ratnavya fashion jewellery, including earrings, necklaces, rings, bangles and occasion sets for everyday wear, celebrations and gifting.",
   openGraph: {
     title: `${siteConfig.name} in ${siteConfig.address.city} | Best Jewellery Store | ${siteConfig.name}`,
-    description: `Discover the finest collection of jewellery at ${siteConfig.name}, the leading jewellery store in ${siteConfig.address.city}. Best prices on gold-plated earrings, kundan sets, pearl necklaces, bangles and more.`,
+    description: `Discover the finest collection of jewellery at ${siteConfig.name}, the leading jewellery store in ${siteConfig.address.city}. Shop fashion earrings, necklaces, bangles and occasion jewellery.`,
     url: siteConfig.url,
     siteName: siteConfig.name,
     images: [
@@ -155,21 +151,6 @@ async function GetTestimonials() {
   }
 }
 
-async function getTabsData() {
-  "use cache";
-  cacheLife("tabs");
-  cacheTag(TAG_TABS, TAG_PRODUCTS);
-
-  try {
-    const response = await serverFetch("/api/website/product/tab-products", { timeout: 5000 });
-    if (!response.ok) return [];
-    const data = await response.json();
-    return data._data;
-  } catch {
-    return [];
-  }
-}
-
 async function getNewArrivals() {
   "use cache";
   cacheLife("products");
@@ -204,6 +185,7 @@ async function getBestSellers() {
 
 async function NewArrivalsSection() {
   const data = await getNewArrivals();
+  if (!data?.length) return null;
   return (
     <Slider
       data={data}
@@ -216,6 +198,7 @@ async function NewArrivalsSection() {
 
 async function BestSellersSection() {
   const data = await getBestSellers();
+  if (!data?.length) return null;
   return (
     <Slider
       data={data}
@@ -224,11 +207,6 @@ async function BestSellersSection() {
       eyebrow="Handpicked for you"
     />
   );
-}
-
-async function TabProductsSection() {
-  const data = await getTabsData();
-  return <TabProducts data={data} />;
 }
 
 async function TestimonialSection() {
@@ -318,7 +296,7 @@ function DefaultLayoutSections() {
       </Suspense>
 
       <Suspense fallback={<TabProductsSkeleton />}>
-        <TabProductsSection />
+        <ProductsTab />
       </Suspense>
 
       <ShopByPrice />
@@ -327,7 +305,6 @@ function DefaultLayoutSections() {
         <TestimonialSection />
       </Suspense>
 
-      <ProductsTab />
       <ClosingCta />
     </>
   );
@@ -348,15 +325,45 @@ function DefaultLayoutSections() {
 // The default layout streams in as its Suspense boundaries resolve.
 // A lightweight Suspense wrapper checks for dynamic sections in the background.
 
+function WebsiteSchema() {
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": `${siteConfig.url}/#website`,
+    url: siteConfig.url,
+    name: siteConfig.name,
+    description: siteConfig.description,
+    publisher: {
+      "@id": `${siteConfig.url}/#organization`,
+    },
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: `${siteConfig.url}/category/shop-by-category?q={search_term_string}`,
+      },
+      "query-input": "required name=search_term_string",
+    },
+  };
+
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+    />
+  );
+}
+
+
 export default async function Home() {
   return (
     <>
-      <h1 className="sr-only">{siteConfig.name} - Best Jewellery Store in {siteConfig.address.city}</h1>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
+      <WebsiteSchema />
       <DefaultLayoutSections />
     </>
   );

@@ -130,7 +130,7 @@ const AccountPage = () => {
     const pathname = usePathname();
 
     return (
-        <main className="container mx-auto px-4 py-8 md:py-10">
+        <div className="container mx-auto px-4 py-8 md:py-10">
             <div className="flex flex-col md:flex-row gap-6">
                 {/* Sidebar */}
                 <aside className="w-full md:w-64" aria-label="Account Menu">
@@ -174,7 +174,7 @@ const AccountPage = () => {
                     <AccountDetailsContent />
                 </div>
             </div>
-        </main>
+        </div>
     );
 };
 

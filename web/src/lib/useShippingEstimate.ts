@@ -16,6 +16,11 @@ export interface ShippingEstimateData {
   estimatedCharge: number;
   courierName?: string;
   etd?: string;
+  /** False when the carrier explicitly reports no serviceable courier. */
+  available: boolean;
+  /** True when the quote failed temporarily, so checkout may use the fallback. */
+  temporaryUnavailable?: boolean;
+  message?: string;
 }
 
 /**
@@ -78,12 +83,16 @@ export function useShippingEstimate(
           estimatedCharge: data.data.cheapest.rate,
           courierName: data.data.cheapest.name,
           etd: data.data.cheapest.etd,
+          available: true,
         } as ShippingEstimateData;
       }
 
       if (data.data.fallbackCharge) {
         return {
           estimatedCharge: data.data.fallbackCharge,
+          available: false,
+          temporaryUnavailable: data.data.temporary === true,
+          message: data.data.message,
         } as ShippingEstimateData;
       }
 

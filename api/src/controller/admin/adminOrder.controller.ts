@@ -168,9 +168,9 @@ export const verifyRefundStatus = async (
   try {
     const { orderId } = req.params;
 
-    const order = await Order.findOne({
-      $or: [{ orderId }, { _id: orderId }],
-    })
+    const order = await Order.findOne(mongoose.isObjectIdOrHexString(orderId)
+      ? { $or: [{ orderId }, { _id: orderId }] }
+      : { orderId })
       .select("orderId payment.razorpay.paymentId cancellation.refundId cancellation.refundStatus status payment.status pricing.total")
       .lean();
 
@@ -281,9 +281,9 @@ export const updateRefundStatus = async (
       return;
     }
 
-    const order = await Order.findOne({
-      $or: [{ orderId }, { _id: orderId }],
-    })
+    const order = await Order.findOne(mongoose.isObjectIdOrHexString(orderId)
+      ? { $or: [{ orderId }, { _id: orderId }] }
+      : { orderId })
       .select("orderId _id payment.razorpay.paymentId payment.razorpay.orderId cancellation.refundId cancellation.refundStatus cancellation.refundedAt status payment.status notes.internal")
       .lean();
 

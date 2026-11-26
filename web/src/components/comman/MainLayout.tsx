@@ -1,11 +1,6 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
-import { useDispatch } from "react-redux";
-import { setLogo } from "@/redux/features/logo";
-import Header from "./Header";
-import Footer from "./Footer";
 import { BottomTabNavigation } from "@/components/ui/BottomTabNavigation";
 import ToolBar from "./ToolBar";
 
@@ -13,26 +8,17 @@ const HIDE_LAYOUT_PATHS = ["/login", "/signup", "/reset-password", "/verify-emai
 
 export default function MainLayout({
   children,
-  navigationData,
-  featuredProducts,
-  logoData,
+  header,
+  footer,
 }: {
   children: React.ReactNode;
-  navigationData: any;
-  featuredProducts?: any[];
-  logoData?: { logo?: string } | null;
+  header: React.ReactNode;
+  footer: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const dispatch = useDispatch();
   const isAuthPage = HIDE_LAYOUT_PATHS.includes(pathname);
   const isCheckoutPage = pathname.startsWith("/checkout");
   const isOrderSuccessPage = pathname.startsWith("/order-success");
-
-  useEffect(() => {
-    if (logoData?.logo) {
-      dispatch(setLogo(logoData.logo));
-    }
-  }, [logoData, dispatch]);
 
   if (isAuthPage || isCheckoutPage || isOrderSuccessPage) {
     return <>{children}</>;
@@ -40,9 +26,10 @@ export default function MainLayout({
 
   return (
     <>
-      <Header navigationData={navigationData} />
-      <main id="main-content" className="flex-1">{children}</main>
-      <Footer featuredProducts={featuredProducts} />
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:bg-background focus:p-3">Skip to content</a>
+      {header}
+      <main id="main-content" tabIndex={-1} className="flex-1">{children}</main>
+      {footer}
       <BottomTabNavigation />
       <ToolBar />
     </>

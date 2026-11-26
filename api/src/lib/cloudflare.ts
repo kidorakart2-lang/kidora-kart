@@ -72,6 +72,7 @@ export const uploadToR2 = async (
   folder = "users",
   quality = 80,
   customName?: string,
+  objectKey?: string,
 ): Promise<UploadResult> => {
   try {
     const imageQuality = folder === "banner" ? 85 : quality || 80;
@@ -84,7 +85,7 @@ export const uploadToR2 = async (
       })
       .webp({ quality: imageQuality, effort: 6 });
 
-    let fileName = generateFileName(file.originalname, folder, customName);
+    let fileName = objectKey ?? generateFileName(file.originalname, folder, customName);
     const contentType = "image/webp";
 
     fileName = fileName.replace(path.extname(fileName), ".webp");

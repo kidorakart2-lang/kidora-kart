@@ -1,48 +1,34 @@
 "use client";
 
-import { Provider, useSelector } from "react-redux";
+import { Provider } from "react-redux";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { PersistGate } from "redux-persist/integration/react";
-import type { RootState } from "../store/store";
 
 import { makeStore } from "../store/store";
-import Image from "next/image";
-import BrandLogo from "@/components/comman/BrandLogo";
 import GuestDataInitializer from "@/components/providers/GuestDataInitializer";
 import QueryProvider from "@/app/QueryProvider";
 import { CacheInvalidationProvider } from "@/lib/useCacheInvalidation";
 
-const Loading = () => {
-  const logo = useSelector((state: RootState) => state.logo.logo);
-
-  return (
-    <div className="max-w-[1200px] mx-auto flex flex-col items-center justify-center w-full h-screen bg-background">
-      {logo ? (
-        <Image
-          src={logo}
-          className="animate-pulse h-10 w-auto"
-          alt="Loading"
-          width={300}
-          height={100}
-        />
-      ) : (
-        <BrandLogo size="lg" className="animate-pulse" />
-      )}
-    </div>
-  );
-};
-
 export function Client({ children }: { children: React.ReactNode }) {
-  const { store, persistor } = makeStore();
+  const [{ store, persistor }] = useState(makeStore);
+  const pathname = usePathname();
+  const needsPersistedState = ["cart", "checkout", "profile", "wishlist"].includes(pathname.split("/")[1]);
+
+  useEffect(() => { persistor.persist(); }, [persistor]);
 
   return (
     <Provider store={store}>
-      <PersistGate loading={<Loading />} persistor={persistor}>
-        <QueryProvider>
-          <CacheInvalidationProvider>
-            <GuestDataInitializer>{children}</GuestDataInitializer>
-          </CacheInvalidationProvider>
-        </QueryProvider>
-      </PersistGate>
+      <QueryProvider>
+        <CacheInvalidationProvider>
+          <PersistGate persistor={persistor}>
+            <GuestDataInitializer>{null}</GuestDataInitializer>
+          </PersistGate>
+          {needsPersistedState ? (
+            <PersistGate persistor={persistor}>{children}</PersistGate>
+          ) : children}
+        </CacheInvalidationProvider>
+      </QueryProvider>
     </Provider>
   );
 }

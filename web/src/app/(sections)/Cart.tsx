@@ -250,7 +250,7 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
 
   return (
     <>
-      <main className="min-h-screen bg-white py-10 md:py-14">
+      <div className="min-h-screen bg-white py-10 md:py-14">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Header */}
           <motion.div
@@ -310,7 +310,7 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
             </div>
           )}
         </div>
-      </main>
+      </div>
 
       <LoadingOverlay hidden={loading} />
     </>

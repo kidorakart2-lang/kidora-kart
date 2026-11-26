@@ -9,14 +9,8 @@ export function isValidVideoUrl(url: string): boolean {
   return YOUTUBE_RE.test(url) || VIMEO_RE.test(url) || DIRECT_VIDEO_RE.test(url);
 }
 
-export const AGE_OPTIONS = Array.from({ length: 19 }, (_, i) => ({
-  value: String(i),
-  label: i === 0 ? "0 (Newborn)" : `${i} Years`,
-}));
-
 export const INITIAL_FORM_STATE: ProductFormData = {
-  name: "", description: "", shortDescription: "", weight: "", length: "",
-  height: "", breadth: "", minimumAge: "", idealAge: "", maximumAge: "",
+  name: "", description: "", weight: "",
   type: "", sku: "", tags: [], videoUrl: "", code: "", price: "",
   discount_price: "", stock: "", estimated_delivery_time: "", status: "draft",
   isFeatured: false, isNewArrival: false, isBestSeller: false, isTopRated: false,
@@ -28,10 +22,6 @@ export const INITIAL_FORM_STATE: ProductFormData = {
 
 export async function fetchColors(): Promise<{ _id: string; name: string; code: string }[]> {
   try { return (await api.post("/api/admin/color/view", {})) || []; } catch { return []; }
-}
-
-export async function fetchMaterials(): Promise<{ _id: string; name: string }[]> {
-  try { return (await api.post("/api/admin/material/view", {})) || []; } catch { return []; }
 }
 
 export async function fetchCategories(): Promise<{ _id: string; name: string }[]> {
@@ -78,21 +68,13 @@ export function buildProductFormData(
   selectedSubCategory: string[],
   selectedSubSubCategory: string[],
   selectedColors: string[],
-  selectedMaterials: string[],
   removeImagesUrl: string[],
   removeGiftImagesUrl: string[] = [],
 ): FormData {
   const fd = new FormData();
   fd.append("name", formData.name);
   fd.append("description", formData.description);
-  if (formData.shortDescription) fd.append("shortDescription", formData.shortDescription);
   fd.append("weight", formData.weight);
-  if (formData.length) fd.append("length", formData.length);
-  if (formData.height) fd.append("height", formData.height);
-  if (formData.breadth) fd.append("breadth", formData.breadth);
-  if (formData.minimumAge) fd.append("minimumAge", formData.minimumAge);
-  if (formData.idealAge) fd.append("idealAge", formData.idealAge);
-  if (formData.maximumAge) fd.append("maximumAge", formData.maximumAge);
   if (formData.type) fd.append("type", formData.type);
   if (formData.sku) fd.append("sku", formData.sku);
   if (formData.tags.length > 0) formData.tags.forEach((tag) => fd.append("tags[]", tag));
@@ -116,7 +98,6 @@ export function buildProductFormData(
   selectedSubCategory.forEach((sub) => fd.append("subCategory[]", sub));
   selectedSubSubCategory.forEach((ssc) => fd.append("subSubCategory[]", ssc));
   selectedColors.forEach((c) => fd.append("colors[]", c));
-  selectedMaterials.forEach((m) => fd.append("material[]", m));
   if (formData.mainImage) fd.append("image", formData.mainImage);
   formData.additionalImages?.forEach((file) => { if (file) fd.append("images", file); });
   formData.giftImages?.forEach((file) => { if (file) fd.append("giftImages", file); });
@@ -155,14 +136,12 @@ export function buildUpdateFormData(
     subCategory: string[];
     subSubCategory: string[];
     colors: string[];
-    materials: string[];
   },
   initialSelections: {
     category: string[];
     subCategory: string[];
     subSubCategory: string[];
     colors: string[];
-    materials: string[];
   },
   removeImagesUrl: string[],
   removeGiftImagesUrl: string[] = [],
@@ -171,8 +150,7 @@ export function buildUpdateFormData(
 
   // Compare scalar fields (string, number, boolean) and include if changed
   const scalarFields: (keyof ProductFormData)[] = [
-    "name", "description", "shortDescription", "weight", "length", "height",
-    "breadth", "minimumAge", "idealAge", "maximumAge", "type", "sku",
+    "name", "description", "weight", "type", "sku",
     "videoUrl", "code", "price", "discount_price", "stock",
     "estimated_delivery_time", "status", "order",
     "isFeatured", "isNewArrival", "isBestSeller", "isTopRated",
@@ -193,7 +171,7 @@ export function buildUpdateFormData(
   }
 
   // Multi-select arrays
-  const selectionKeys: (keyof typeof selections)[] = ["category", "subCategory", "subSubCategory", "colors", "materials"];
+  const selectionKeys: (keyof typeof selections)[] = ["category", "subCategory", "subSubCategory", "colors"];
   for (const key of selectionKeys) {
     const curr = selections[key];
     const init = initialSelections[key];

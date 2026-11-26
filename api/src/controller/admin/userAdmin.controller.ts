@@ -121,6 +121,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 export const refreshAdminToken = async (req: Request, res: Response): Promise<void> => {
   const refreshValue = req.cookies?.adminRefreshToken;
   if (!refreshValue) {
+    clearSessionCookiesAdmin(res);
     res.status(401).json({ _status: false, _message: "No refresh token" });
     return;
   }
@@ -133,9 +134,7 @@ export const refreshAdminToken = async (req: Request, res: Response): Promise<vo
       return;
     }
 
-    await revokeRefreshToken(result.tokenHash);
-
-    const user = await userModel.findById(result.userId)
+    const user = await userModel.findOne({ _id: result.userId, role: "admin", deletedAt: null })
       .select("_id name email deletedAt")
       .lean();
     if (!user || user.deletedAt) {
@@ -145,12 +144,12 @@ export const refreshAdminToken = async (req: Request, res: Response): Promise<vo
     }
 
     await setSessionCookies(res, user);
+    await revokeRefreshToken(result.tokenHash);
 
     res.status(200).json({ _status: true, _message: "Token refreshed successfully" });
   } catch (error) {
     logger.error({ err: error }, "Admin refresh error");
-    clearSessionCookiesAdmin(res);
-    res.status(401).json({ _status: false, _message: "Session expired" });
+    res.status(503).json({ _status: false, _message: "Session refresh temporarily unavailable" });
   }
 };
 

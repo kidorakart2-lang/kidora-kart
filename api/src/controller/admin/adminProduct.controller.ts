@@ -105,6 +105,11 @@ const collectValidationMessages = (err: unknown): string[] => {
   ];
 };
 
+async function uploadGallery(files: Express.Multer.File[], name?: string) {
+  const results = await Promise.all(files.map((file) => uploadToR2(file, "products", 80, name)));
+  return results.flatMap((result) => result.success && result.url ? [result.url] : []);
+}
+
 export const create = async (
   request: Request,
   response: Response,
@@ -128,25 +133,11 @@ export const create = async (
       }
 
       if (filesObj.images && filesObj.images.length > 0) {
-        const imageUrls: string[] = [];
-        for (const file of filesObj.images) {
-          const uploadResult = await uploadToR2(file, "products", 80, productName);
-          if (uploadResult.success) {
-            imageUrls.push(uploadResult.url);
-          }
-        }
-        updateData.images = imageUrls;
+        updateData.images = await uploadGallery(filesObj.images, productName);
       }
 
       if (filesObj.giftImages && filesObj.giftImages.length > 0) {
-        const giftImageUrls: string[] = [];
-        for (const file of filesObj.giftImages) {
-          const uploadResult = await uploadToR2(file, "products", 80, productName);
-          if (uploadResult.success) {
-            giftImageUrls.push(uploadResult.url);
-          }
-        }
-        updateData.giftImages = giftImageUrls;
+        updateData.giftImages = await uploadGallery(filesObj.giftImages, productName);
       }
     }
 
@@ -434,23 +425,23 @@ export const update = async (
     const removeGiftImagesUrl: string[] = (updateData.removeGiftImagesUrl as string[]) ?? [];
 
     const existingProduct = await Product.findOne({ _id: id, deletedAt: null })
-      .select("name images giftImages videoUrl category subCategory subSubCategory slug")
+      .select("name images giftImages videoUrl category subCategory subSubCategory slug price discount_price weight stock colors estimated_delivery_time")
       .lean();
     if (!existingProduct) {
       throw new Error("Product not found");
     }
 
-    const r2PublicBase = getPublicUrlBase();
-
-    const allRemoveUrls = [...removeImagesUrl, ...removeGiftImagesUrl];
-    if (allRemoveUrls.length > 0) {
-      for (const imageUrl of allRemoveUrls) {
-        if (typeof imageUrl === "string" && imageUrl.startsWith(r2PublicBase)) {
-          const fileName = imageUrl.slice(r2PublicBase.length);
-          deleteFromR2(fileName).catch((err) =>
-            logger.error({ err, fileName }, "Failed to delete R2 image"),
-          );
-        }
+    if (updateData.status === "active") {
+      const product = { ...existingProduct, ...updateData };
+      if (!(Number(product.price) > 0) || !(Number(product.discount_price) > 0) ||
+          !(Number(product.weight) >= 10) || product.stock == null ||
+          ![product.category, product.colors].every(value => Array.isArray(value) ? value.length > 0 : Boolean(value)) ||
+          !String(product.estimated_delivery_time ?? "").trim()) {
+        response.status(400).json({
+          _status: false,
+          _message: "Enter the price, selling price, stock, weight, category, color and delivery estimate before activating this product.",
+        });
+        return;
       }
     }
 
@@ -471,18 +462,9 @@ export const update = async (
         const images: string[] = Array.isArray(existingProduct.images) 
           ? [...existingProduct.images] 
           : [];
-        if (removeImagesUrl.length > 0) {
-          updateData.images = images.filter(
-            (image: string) => !removeImagesUrl.includes(image),
-          );
-        }
+        updateData.images = images.filter((image) => !removeImagesUrl.includes(image));
 
-        for (const file of filesObj.images) {
-          const uploadResult = await uploadToR2(file, "products", 80, productName);
-          if (uploadResult?.success && uploadResult?.url) {
-            (updateData.images as string[]).push(uploadResult.url);
-          }
-        }
+        (updateData.images as string[]).push(...await uploadGallery(filesObj.images, productName));
       }
 
       if (filesObj.giftImages && filesObj.giftImages.length > 0) {
@@ -498,12 +480,7 @@ export const update = async (
           updateData.giftImages = giftImages;
         }
 
-        for (const file of filesObj.giftImages) {
-          const uploadResult = await uploadToR2(file, "products", 80, productName);
-          if (uploadResult?.success && uploadResult?.url) {
-            (updateData.giftImages as string[]).push(uploadResult.url);
-          }
-        }
+        (updateData.giftImages as string[]).push(...await uploadGallery(filesObj.giftImages, productName));
       } else if (removeGiftImagesUrl.length > 0) {
         // No new gift images uploaded, but some existing ones are marked for removal
         const existingGiftImages: string[] = Array.isArray(existingProduct.giftImages)
@@ -687,6 +664,23 @@ export const update = async (
       new: true,
       runValidators: true,
     });
+    const r2PublicBase = getPublicUrlBase();
+
+    const allRemoveUrls = [
+      ...(existingProduct.images ?? []).filter((url) => removeImagesUrl.includes(url)),
+      ...(existingProduct.giftImages ?? []).filter((url) => removeGiftImagesUrl.includes(url)),
+    ];
+    if (allRemoveUrls.length > 0) {
+      for (const imageUrl of allRemoveUrls) {
+        if (typeof imageUrl === "string" && imageUrl.startsWith(r2PublicBase)) {
+          const fileName = imageUrl.slice(r2PublicBase.length);
+          deleteFromR2(fileName).catch((err) =>
+            logger.error({ err, fileName }, "Failed to delete R2 image"),
+          );
+        }
+      }
+    }
+
     invalidateProductCaches();response.status(200).json({ _status: true,
       _message: "Product updated successfully",
       _data: updatedProduct,

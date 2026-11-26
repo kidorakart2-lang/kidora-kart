@@ -91,7 +91,7 @@ export default function ContactPage() {
   return (
     <div id="contact" className="min-h-screen overflow-hidden bg-white">
       {/* Main Content */}
-      <main className="mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-20 lg:px-8">
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-20 lg:px-8">
         <div className="mb-12 text-center">
           <p className="eyebrow mb-2"><span className="mr-2">✦</span>We're listening</p>
           <h1 className="display-heading text-4xl md:text-5xl">
@@ -255,7 +255,7 @@ export default function ContactPage() {
             </Card>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

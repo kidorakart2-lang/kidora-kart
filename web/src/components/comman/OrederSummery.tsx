@@ -14,6 +14,8 @@ interface ShippingEstimate {
   estimatedCharge: number;
   courierName?: string;
   etd?: string;
+  available?: boolean;
+  temporaryUnavailable?: boolean;
 }
 
 export default function OrederSummery({ cartItems, type, orderData, coupon, shippingEstimate }: {
@@ -57,6 +59,9 @@ export default function OrederSummery({ cartItems, type, orderData, coupon, ship
 
     const giftWrapCharge = orderData.giftWrap ? 50 : 0;
     const shippingCharge = shippingEstimate?.estimatedCharge ?? 50;
+    const deliveryUnavailable =
+      shippingEstimate?.available === false &&
+      shippingEstimate.temporaryUnavailable !== true;
 
     let couponDiscount = 0;
 
@@ -182,7 +187,9 @@ export default function OrederSummery({ cartItems, type, orderData, coupon, ship
               Shipping
             </span>
             <span className="text-[var(--brand-ink)]">
-              {shippingEstimate ? (
+              {deliveryUnavailable ? (
+                <span className="text-destructive">Not available</span>
+              ) : shippingEstimate ? (
                 <span className="text-[var(--brand-gold-dark)]">₹{shippingCharge}</span>
               ) : (
                 <span>₹{shippingCharge}</span>
@@ -225,11 +232,13 @@ export default function OrederSummery({ cartItems, type, orderData, coupon, ship
                 Total
               </span>
               <span className="display-heading text-xl text-[var(--brand-plum)]">
-                ₹{total}
+                {deliveryUnavailable ? "—" : `₹${total}`}
               </span>
             </div>
             <p className="mt-1 text-[10.5px] text-[var(--brand-ink)]/65">
-              Inclusive of all taxes
+              {deliveryUnavailable
+                ? "Choose a serviceable PIN code to see the final total"
+                : "Inclusive of all taxes"}
             </p>
           </div>
 

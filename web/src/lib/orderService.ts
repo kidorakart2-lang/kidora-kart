@@ -2,6 +2,47 @@ import { getAuthToken, clearAuthCookies } from "@/lib/cookies";
 import type { OrderTrackingResponse, OrderData } from "@/types";
 const API_URL = "/api/website";
 
+/** Guest order access tokens live only in this browser tab/session. */
+export const GUEST_ORDER_TOKEN_PREFIX = "guestOrderToken:";
+
+export function saveGuestOrderToken(orderId: string, token: string) {
+  try {
+    sessionStorage.setItem(`${GUEST_ORDER_TOKEN_PREFIX}${orderId}`, token);
+  } catch {
+    // sessionStorage unavailable — the order can still be paid in this view.
+  }
+}
+
+export function getGuestOrderToken(orderId: string): string | null {
+  try {
+    return sessionStorage.getItem(`${GUEST_ORDER_TOKEN_PREFIX}${orderId}`);
+  } catch {
+    return null;
+  }
+}
+
+async function guestFetch(
+  url: string,
+  token: string,
+  options: RequestInit = {},
+): Promise<Response> {
+  const response = await fetch(`${API_URL}${url}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      "x-guest-token": token,
+      ...(options.headers as Record<string, string>),
+    },
+  });
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw { response: { data }, status: response.status };
+  }
+
+  return response;
+}
+
 async function authFetch(
   url: string,
   options: RequestInit = {},
@@ -57,6 +98,59 @@ export const createOrder = async (orderData: Record<string, unknown>) => {
     method: "POST",
     body: JSON.stringify(orderData),
   });
+  return response.json();
+};
+
+export const createGuestOrder = async (orderData: Record<string, unknown>) => {
+  const response = await fetch(`${API_URL}/orders/guest/create`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(orderData),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw { response: { data }, status: response.status };
+  }
+  return response.json();
+};
+
+export const createGuestRazorpayOrder = async (
+  orderId: string,
+  guestToken: string,
+  isCodAdvance = false,
+) => {
+  const response = await guestFetch(
+    "/orders/guest/create-razorpay-order",
+    guestToken,
+    { method: "POST", body: JSON.stringify({ orderId, isCodAdvance }) },
+  );
+  return response.json();
+};
+
+export const verifyGuestPayment = async (
+  paymentData: Record<string, unknown>,
+  guestToken: string,
+) => {
+  const response = await guestFetch("/orders/guest/verify-payment", guestToken, {
+    method: "POST",
+    body: JSON.stringify(paymentData),
+  });
+  return response.json();
+};
+
+export const confirmGuestCod = async (orderId: string, guestToken: string) => {
+  const response = await guestFetch("/orders/guest/buy-with-cod", guestToken, {
+    method: "POST",
+    body: JSON.stringify({ orderId }),
+  });
+  return response.json();
+};
+
+export const getGuestOrderById = async (
+  orderId: string,
+  guestToken: string,
+): Promise<{ success?: boolean; order?: OrderData; message?: string }> => {
+  const response = await guestFetch(`/orders/guest/${orderId}`, guestToken);
   return response.json();
 };
 

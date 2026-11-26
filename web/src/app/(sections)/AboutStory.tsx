@@ -29,7 +29,7 @@ export default function AboutStory() {
   const collage = [0, 1, 2].map((i) => images[i] ?? FALLBACKS[i]);
 
   return (
-    <section className="relative overflow-hidden bg-white py-14 lg:py-20">
+    <section id="about-ratnavya" className="relative overflow-hidden bg-white py-14 lg:py-20">
       {/* fine gold editorial line work */}
       <svg
         viewBox="0 0 720 520"
@@ -73,29 +73,13 @@ export default function AboutStory() {
           </p>
 
           <div className="mt-9 flex items-center gap-6">
-            <Link href="/story" className="btn-gold !px-7 !py-3.5">
-              Discover Our Story
-              <ArrowRight size={15} />
+            <Link href="/category/shop-by-category" className="btn-gold !px-7 !py-3.5">
+              Explore the collection
+              <ArrowRight size={15} aria-hidden="true" />
             </Link>
             <span className="hidden h-px w-16 bg-[var(--brand-gold)]/50 sm:block" />
           </div>
 
-          <div className="mt-12 grid max-w-md grid-cols-3 divide-x divide-[var(--brand-gold)]/20">
-            {[
-              ["925", "Sterling silver"],
-              ["100%", "Hand finished"],
-              ["15 days", "Easy returns"],
-            ].map(([value, label]) => (
-              <div key={label} className="px-4 first:pl-0 last:pr-0">
-                <p className="display-heading text-xl text-[var(--brand-plum)]">
-                  {value}
-                </p>
-                <p className="mt-1 text-[9.5px] uppercase tracking-[0.16em] text-[var(--brand-ink)]/65">
-                  {label}
-                </p>
-              </div>
-            ))}
-          </div>
         </div>
 
         {/* Arch + pill crops, echoing the reference's soft editorial shapes */}

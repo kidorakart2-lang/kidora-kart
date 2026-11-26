@@ -3,17 +3,11 @@ import Link from "next/link";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Menu } from "lucide-react";
 import Image from "next/image";
+import { setLogo } from "@/redux/features/logo";
 import { useDispatch, useSelector } from "react-redux";
 import type { RootState } from "@/redux/store/store";
-import { useCartView } from "@/lib/useCart";
-import { useWishlistView } from "@/lib/useWishlist";
-import { useUserProfile } from "@/lib/useProfile";
-import { openLoginModal, setNavigation } from "@/redux/features/uiSlice";
+import { setNavigation } from "@/redux/features/uiSlice";
 import type { UiNavigationData } from "@/redux/features/uiSlice";
-import Cookies from "js-cookie";
-import { login, setProfile } from "@/redux/features/auth";
-import { setWishlist } from "@/redux/features/wishlist";
-import { updateFullCart } from "@/redux/features/cart";
 import { siteConfig } from "@/lib/utils";
 import AnnouncementBar from "./AnnouncementBar";
 import MobileNav from "./MobileNav";
@@ -26,6 +20,7 @@ import type { CategoryItem } from "./header-types";
 
 interface HeaderProps {
   navigationData: UiNavigationData;
+  logoData?: { logo?: string } | null;
 }
 
 const pagesLinks = [
@@ -37,7 +32,7 @@ const pagesLinks = [
   { name: "Our Policy", href: "/our-policy" },
 ];
 
-export default function Header({ navigationData }: HeaderProps) {
+export default function Header({ navigationData, logoData }: HeaderProps) {
   const [isOffcanvasOpen, setIsOffcanvasOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -52,67 +47,12 @@ export default function Header({ navigationData }: HeaderProps) {
     | null;
 
   const dispatch = useDispatch();
-  const loginTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
-
-  const { data: profile } = useUserProfile();
-  const { data: cartData } = useCartView();
-  const { data: wishlistData } = useWishlistView();
-
-  const bootstrappedProfile = useRef(false);
-  useEffect(() => {
-    if (!profile || bootstrappedProfile.current) return;
-    bootstrappedProfile.current = true;
-    dispatch(setProfile(profile));
-    dispatch(login());
-  }, [profile, dispatch]);
-
-  useEffect(() => {
-    if (wishlistData && Array.isArray(wishlistData)) {
-      dispatch(setWishlist(wishlistData));
-    }
-  }, [wishlistData, dispatch]);
-
-  useEffect(() => {
-    if (!cartData?.items) return;
-    const items = cartData.items.map(
-      (item: {
-        product?: { _id: string };
-        quantity?: number;
-        color?: { _id: string };
-      }) => ({
-        productId: item.product?._id ?? "",
-        quantity: item.quantity ?? 1,
-        colorId: item.color?._id ?? null,
-        isGuest: false,
-      }),
-    );
-    dispatch(
-      updateFullCart({
-        items,
-        totalPrice: cartData.totalPrice ?? 0,
-        totalItems: cartData.totalItems ?? items.length,
-      }),
-    );
-  }, [cartData, dispatch]);
-
-  useEffect(() => {
-    if (isLoggedIn || Cookies.get("loginModal")) return;
-    loginTimerRef.current = setTimeout(() => {
-      dispatch(openLoginModal());
-      Cookies.set("loginModal", "true", { expires: 1, secure: window.location.protocol === "https:" });
-    }, 10000);
-    return () => {
-      if (loginTimerRef.current) {
-        clearTimeout(loginTimerRef.current);
-        loginTimerRef.current = null;
-      }
-    };
-  }, [isLoggedIn, dispatch]);
 
   useEffect(() => {
     dispatch(setNavigation(navigationData));
-  }, [navigationData]);
+    if (logoData?.logo) dispatch(setLogo(logoData.logo));
+  }, [dispatch, navigationData, logoData]);
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 80);

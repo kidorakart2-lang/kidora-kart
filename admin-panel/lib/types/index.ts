@@ -283,14 +283,7 @@ export type BooleanKeys = "isFeatured" | "isNewArrival" | "isBestSeller" | "isTo
 export interface ProductFormData {
   name: string;
   description: string;
-  shortDescription: string;
   weight: string;
-  length: string;
-  height: string;
-  breadth: string;
-  minimumAge: string;
-  idealAge: string;
-  maximumAge: string;
   type: string;
   sku: string;
   tags: string[];

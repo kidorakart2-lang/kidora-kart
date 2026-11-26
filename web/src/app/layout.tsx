@@ -7,6 +7,8 @@ import "@/index.css";
 import { Client } from "@/redux/provider/Client";
 import { Toaster } from "@/components/ui/sonner";
 import MainLayout from "@/components/comman/MainLayout";
+import Header from "@/components/comman/Header";
+import Footer from "@/components/comman/Footer";
 import { Suspense } from "react";
 import { siteConfig, defaultMetadata, getStructuredAddress } from "@/lib/utils";
 import { getLogo } from "@/lib/logo";
@@ -14,14 +16,10 @@ import { serverFetch } from "@/lib/server-fetch";
 import { cacheLife, cacheTag } from "next/cache";
 import { TAG_NAVIGATION, TAG_FEATURED_PRODUCTS, TAG_PRODUCTS } from "@/lib/revalidation-tags";
 import ScrollToTop from "@/components/ui/scroll-to-top";
-import RequirementModal from "@/components/comman/RequirementModal";
-import LoginModal from "@/components/comman/LoginModal";
-import PhoneNumberModal from "@/components/comman/PhoneNumberModal";
 import CookieConsent from "@/components/comman/CookieConsent";
+import StorefrontModals from "@/components/comman/StorefrontModals";
 import ThemeColorMeta from "@/components/comman/ThemeColorMeta";
-import dynamic from "next/dynamic";
-
-const MotionProvider = dynamic(() => import("@/components/MotionProvider"));
+import MotionProvider from "@/components/MotionProvider";
 
 const lato = Lato({
   subsets: ["latin"],
@@ -35,7 +33,6 @@ const lato = Lato({
 // "Ratnavya" identity reads as classic jewellery, not sans-serif retail.
 const playfair = Playfair_Display({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
   display: "swap",
   adjustFontFallback: true,
   variable: "--font-playfair",
@@ -44,13 +41,10 @@ const playfair = Playfair_Display({
 export const metadata = {
   ...defaultMetadata,
   title: {
-    default: `${siteConfig.name} - Online Jewellery Store in ${siteConfig.address.city} | Fine Jewellery`,
+    default: `${siteConfig.name} - Fashion Jewellery`,
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,
-  alternates: {
-    canonical: siteConfig.url,
-  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -130,34 +124,6 @@ function OrganizationSchema() {
 }
 
 // Website Schema Component
-function WebsiteSchema() {
-  const schema = {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    "@id": `${siteConfig.url}/#website`,
-    url: siteConfig.url,
-    name: siteConfig.name,
-    description: siteConfig.description,
-    publisher: {
-      "@id": `${siteConfig.url}/#organization`,
-    },
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate: `${siteConfig.url}/product-listing?search={search_term_string}`,
-      },
-      "query-input": "required name=search_term_string",
-    },
-  };
-
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-    />
-  );
-}
 
 // ponytail: root layout data is fetched on EVERY route — cache it with the
 // same tag-based invalidation the admin panel already uses to purge it.
@@ -198,30 +164,14 @@ async function getFeaturedProducts() {
 // <Suspense>. Without this, the Promise.all blocks the entire page
 // from rendering (Next.js 16 PPR => "blocking-route" error).
 
-async function LayoutContent({ children }: { children: React.ReactNode }) {
-  const [navigation, featuredProducts, logoData] = await Promise.all([
-    getNavigation(),
-    getFeaturedProducts(),
-    getLogo(),
-  ]);
-
-  return (
-    <MainLayout
-      navigationData={navigation}
-      featuredProducts={featuredProducts ?? []}
-      logoData={logoData}
-    >
-      {children}
-    </MainLayout>
-  );
+async function StorefrontHeader() {
+  const [navigation, logoData] = await Promise.all([getNavigation(), getLogo()]);
+  return <Header navigationData={navigation ?? { _data: [] }} logoData={logoData} />;
 }
 
-// ── Static shell fallback ──
-// Rendered immediately while LayoutContent streams in.
-// Shows children without the data-dependent header/footer.
-
-function LayoutFallback({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+async function StorefrontFooter() {
+  const featuredProducts = await getFeaturedProducts();
+  return <Footer featuredProducts={featuredProducts ?? []} />;
 }
 
 export default async function RootLayout({
@@ -230,11 +180,9 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en-IN">
       <head>
         <OrganizationSchema />
-        <WebsiteSchema />
-        <link rel="canonical" href={siteConfig.url} />
         <meta
           name="google-site-verification"
           content={siteConfig.googleVerification}
@@ -248,7 +196,7 @@ export default async function RootLayout({
         <meta name="msapplication-TileColor" content={siteConfig.themeColor} />
       </head>
       <body
-        className={`pt-0 !mr-0 bg-background text-foreground antialiased flex flex-col ${lato.variable} ${playfair.variable} pb-12 md:pb-0`}
+        className={`pt-0 !mr-0 bg-background text-foreground antialiased flex flex-col ${lato.variable} ${playfair.variable}`}
       >
         <ThemeColorMeta />
         <Suspense fallback={
@@ -258,14 +206,15 @@ export default async function RootLayout({
         }>
         <Client>
           <MotionProvider>
-            <Suspense fallback={<LayoutFallback>{children}</LayoutFallback>}>
-              <LayoutContent>{children}</LayoutContent>
-            </Suspense>
+            <MainLayout
+              header={<Suspense fallback={<div className="h-16" aria-hidden="true" />}><StorefrontHeader /></Suspense>}
+              footer={<Suspense fallback={null}><StorefrontFooter /></Suspense>}
+            >
+              {children}
+            </MainLayout>
             <ScrollToTop />
             <Toaster closeButton position="top-right" />
-            <LoginModal />
-            <RequirementModal />
-            <PhoneNumberModal />
+            <StorefrontModals />
             <CookieConsent />
           </MotionProvider>
         </Client>

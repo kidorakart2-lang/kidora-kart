@@ -117,6 +117,7 @@ export interface CheckoutFormData {
     city: string;
     state: string;
     pincode: string;
+    landmark: string;
     instructions: string;
   };
   notes: string;

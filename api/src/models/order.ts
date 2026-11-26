@@ -16,7 +16,34 @@ const orderSchema = new Schema(
     userId: {
       type: Schema.Types.ObjectId,
       ref: "users",
-      required: true,
+      // Guest orders have no account. They are scoped to a one-time
+      // guest access token instead of a user session.
+      required: false,
+      default: null,
+      index: true,
+    },
+    guestCheckout: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    guestAccessTokenHash: {
+      type: String,
+      select: false,
+      index: true,
+      sparse: true,
+    },
+    // Binds idempotent guest retries to the same contact details, so a
+    // guessed checkout key cannot rotate another guest's access token.
+    guestContactHash: {
+      type: String,
+      select: false,
+      index: true,
+      sparse: true,
+    },
+    guestAccessTokenExpiresAt: {
+      type: Date,
+      select: false,
     },
     purchaseType: {
       type: String,

@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "backup:db": "node scripts/backup-mongodb.mjs",
     "dev": "concurrently -n api,admin,web -c blue,green,yellow \"pnpm --filter api run dev\" \"pnpm --filter admin-panel run dev\" \"pnpm --filter web run dev\"",
     "dev:web": "pnpm --filter web run dev",
     "dev:admin": "pnpm --filter admin-panel run dev",

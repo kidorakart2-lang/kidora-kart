@@ -110,11 +110,39 @@ export class ApiClientError extends Error {
   }
 }
 
+let renewal: Promise<boolean> | null = null;
+
+function renewAdminSession(previousToken: string | null) {
+  if (!renewal) {
+    const refresh = async () => {
+      const currentToken = getTokenFromCookie();
+      if (currentToken && currentToken !== previousToken) return true;
+      const response = await fetch("/api/admin/user/refresh", {
+        method: "POST",
+        credentials: "include",
+      });
+      if (response.status === 401) return false;
+      if (!response.ok) {
+        throw new ApiClientError("Session refresh temporarily unavailable", response.status);
+      }
+      return true;
+    };
+
+    // Coordinate refresh-token rotation across dashboard tabs.
+    renewal = Promise.resolve(navigator.locks
+      ? navigator.locks.request("ratnavya-admin-session", refresh)
+      : refresh()).finally(() => { renewal = null; });
+  }
+  return renewal;
+}
+
 async function request<T = unknown>(
   method: string,
   url: string,
   body?: unknown,
   tokenOverride?: string,
+  raw = false,
+  retried = false,
 ): Promise<T> {
   const isFormData = body instanceof FormData;
 
@@ -152,6 +180,16 @@ async function request<T = unknown>(
         ? JSON.stringify(body)
         : undefined,
   });
+
+  if (res.status === 401 && typeof window !== "undefined" && !tokenOverride &&
+      resolveUrl(url).startsWith("/api/admin/") && !["login", "logout", "refresh"].some(
+        (action) => resolveUrl(url) === "/api/admin/user/" + action,
+      )) {
+    if (!retried && await renewAdminSession(token)) {
+      return request<T>(method, url, body, undefined, raw, true);
+    }
+    window.location.replace("/?expired=1");
+  }
 
   // Handle non-JSON responses gracefully
   const text = await res.text();
@@ -175,74 +213,8 @@ async function request<T = unknown>(
   }
 
   // Return _data if present, otherwise the full response
-  if (json._data !== undefined) {
+  if (!raw && json._data !== undefined) {
     return json._data as T;
-  }
-
-  return json as T;
-}
-
-async function requestRaw<T = unknown>(
-  method: string,
-  url: string,
-  body?: unknown,
-  tokenOverride?: string,
-): Promise<T> {
-  const isFormData = body instanceof FormData;
-
-  const headers: Record<string, string> = {};
-  if (!isFormData) {
-    headers["Content-Type"] = "application/json";
-  }
-
-  const token = tokenOverride ?? getTokenFromCookie();
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
-
-  if (method !== "GET") {
-    let csrf = getCookie("csrfToken");
-    // Self-heal: if no CSRF cookie exists (e.g. initial fetch failed at page
-    // load, cookie expired mid-session, or was cleared server-side), fetch a
-    // fresh one now so the mutation isn't rejected with a 403.
-    if (!csrf) {
-      await refreshCsrfToken();
-      csrf = getCookie("csrfToken");
-    }
-    if (csrf) {
-      headers["x-csrf-token"] = csrf;
-    }
-  }
-
-  const res = await fetch(resolveUrl(url), {
-    method,
-    headers,
-    credentials: "include",
-    body: isFormData
-      ? (body as FormData)
-      : body !== undefined
-        ? JSON.stringify(body)
-        : undefined,
-  });
-
-  const text = await res.text();
-  let json: Record<string, unknown>;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    throw new ApiClientError(
-      `Unexpected response (status ${res.status})`,
-      res.status,
-      text.slice(0, 500),
-    );
-  }
-
-  if (res.ok === false || json._status === false) {
-    throw new ApiClientError(
-      (json._message as string) ?? (json.message as string) ?? `Request failed with status ${res.status}`,
-      res.status,
-      json,
-    );
   }
 
   return json as T;
@@ -271,7 +243,7 @@ export const api = {
 
   /** Like post() but returns the full response JSON without extracting `_data`. */
   postRaw<T = unknown>(url: string, body?: unknown, tokenOverride?: string): Promise<T> {
-    return requestRaw<T>("POST", url, body, tokenOverride);
+    return request<T>("POST", url, body, tokenOverride, true);
   },
 
   patch<T = unknown>(url: string, body?: unknown, tokenOverride?: string): Promise<T> {
@@ -280,6 +252,6 @@ export const api = {
 
   /** Like patch() but returns the full response JSON without extracting `_data`. */
   patchRaw<T = unknown>(url: string, body?: unknown, tokenOverride?: string): Promise<T> {
-    return requestRaw<T>("PATCH", url, body, tokenOverride);
+    return request<T>("PATCH", url, body, tokenOverride, true);
   },
 };

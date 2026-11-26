@@ -11,6 +11,7 @@ export interface SwipeButtonProps extends React.HTMLAttributes<HTMLDivElement> {
   className?: string;
   gap?: number;
   validationDuration?: number;
+  disabled?: boolean;
 }
 
 export function SwipeButton({
@@ -19,6 +20,7 @@ export function SwipeButton({
   className,
   gap = 4,
   validationDuration = 2000,
+  disabled = false,
   ...props
 }: SwipeButtonProps) {
   const [isSwiped, setIsSwiped] = useState(false);
@@ -42,13 +44,13 @@ export function SwipeButton({
   }, [isValidated, validationDuration]);
 
   const handleStart = (clientX: number) => {
-    if (isValidated) return;
+    if (isValidated || disabled) return;
     setStartX(clientX);
     setIsDragging(true);
   };
 
   const handleMove = (clientX: number) => {
-    if (!buttonRef.current || !isDragging || isValidated) return;
+    if (!buttonRef.current || !isDragging || isValidated || disabled) return;
 
     const containerWidth = containerRef.current?.offsetWidth || 0;
     const buttonWidth = buttonRef.current.offsetWidth;
@@ -62,7 +64,7 @@ export function SwipeButton({
   };
 
   const handleEnd = () => {
-    if (isValidated) return;
+    if (isValidated || disabled) return;
 
     if (isSwiped) {
       setIsValidated(true);
@@ -114,9 +116,10 @@ export function SwipeButton({
           "cursor-grab active:cursor-grabbing",
           "focus-visible:ring-2 focus-visible:ring-[var(--brand-gold)] focus-visible:ring-offset-2 focus-visible:outline-none",
           "disabled:pointer-events-none",
-          isValidated &&
+                  isValidated &&
             "w-[calc(100%-8px)] cursor-default bg-[var(--brand-gold)] text-[var(--brand-plum)]",
-        )}
+        disabled && "cursor-not-allowed opacity-50",
+      )}
         style={{
           width: isValidated ? `calc(100% - ${gap * 2}px)` : "40px",
           height: `calc(100% - ${gap * 2}px)`,
@@ -126,7 +129,7 @@ export function SwipeButton({
           transition: isDragging ? "none" : "all 0.3s ease",
         }}
         aria-label={isValidated ? "Validated" : "Swipe to validate"}
-        disabled={isValidated}
+        disabled={isValidated || disabled}
       >
         {isValidated ? (
           <Check className="h-5 w-5" aria-hidden="true" />

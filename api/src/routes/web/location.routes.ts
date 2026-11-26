@@ -51,11 +51,12 @@
  */
 
 import { Router } from "express";
-import { reverseGeocode } from "../../controller/web/location.controller.js";
+import { lookupPincode, reverseGeocode } from "../../controller/web/location.controller.js";
 import rateLimiters from "../../middleware/rateLimit.js";
 
 const router = Router();
 
 router.post("/reverse-geocode", rateLimiters.reverseGeocode, reverseGeocode);
+router.get("/pincode/:pincode", rateLimiters.reverseGeocode, lookupPincode);
 
 export default router;

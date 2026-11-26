@@ -9,6 +9,8 @@ interface PaymentOptionsProps {
   onPayOnline: () => void;
   onCashOnDelivery: () => void;
   loading: boolean;
+  disabled?: boolean;
+  disabledReason?: string;
 }
 
 const TRUST = [
@@ -17,15 +19,32 @@ const TRUST = [
   { icon: Truck, label: "Fast Shipping" },
 ];
 
-export default function PaymentOptions({ onPayOnline, onCashOnDelivery, loading }: PaymentOptionsProps) {
+export default function PaymentOptions({
+  onPayOnline,
+  onCashOnDelivery,
+  loading,
+  disabled = false,
+  disabledReason,
+}: PaymentOptionsProps) {
   return (
     <div className="mt-6 space-y-4 border-t border-[var(--brand-gold)]/20 pt-5">
       <p className="text-[10px] uppercase tracking-[0.22em] text-[var(--brand-ink)]/65">
         Payment method
       </p>
 
+      {disabledReason && (
+        <p className="rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-xs text-destructive" role="status">
+          {disabledReason}
+        </p>
+      )}
+
       <div className="space-y-2">
-        <SwipeButton onSwipeComplete={onPayOnline} text="Pay Online" className="w-full" />
+        <SwipeButton
+          onSwipeComplete={onPayOnline}
+          text="Pay Online"
+          className="w-full"
+          disabled={disabled || loading}
+        />
         <p className="flex items-center justify-center gap-1 text-[10px] text-[var(--brand-ink)]/65">
           <Shield size={10} /> Secured by Razorpay
         </p>
@@ -42,7 +61,7 @@ export default function PaymentOptions({ onPayOnline, onCashOnDelivery, loading 
 
       <AlertDialog>
         <AlertDialogTrigger asChild>
-          <Button className="w-full rounded-full border border-[var(--brand-gold)]/45 bg-transparent px-6 py-5 text-[11px] uppercase tracking-[0.18em] text-[var(--brand-ink)]/80 transition-all hover:bg-[var(--brand-cream)]" variant="outline">
+          <Button disabled={disabled || loading} className="w-full rounded-full border border-[var(--brand-gold)]/45 bg-transparent px-6 py-5 text-[11px] uppercase tracking-[0.18em] text-[var(--brand-ink)]/80 transition-all hover:bg-[var(--brand-cream)] disabled:opacity-50" variant="outline">
             Cash on Delivery
           </Button>
         </AlertDialogTrigger>
@@ -53,7 +72,7 @@ export default function PaymentOptions({ onPayOnline, onCashOnDelivery, loading 
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="border-[var(--brand-gold)]/30 text-[var(--brand-ink)] hover:bg-[var(--brand-cream)]">Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={onCashOnDelivery} disabled={loading} className="bg-[var(--brand-plum)] text-[var(--brand-cream)] hover:bg-[var(--brand-primary-dark)]">Confirm Order</AlertDialogAction>
+            <AlertDialogAction onClick={onCashOnDelivery} disabled={loading || disabled} className="bg-[var(--brand-plum)] text-[var(--brand-cream)] hover:bg-[var(--brand-primary-dark)]">Confirm Order</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

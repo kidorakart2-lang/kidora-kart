@@ -4,6 +4,7 @@ import React from 'react'
 
 
 export const metadata = {
+  robots: { index: false, follow: false },
     title: "Checkout",
     description:
       "Checkout Page",

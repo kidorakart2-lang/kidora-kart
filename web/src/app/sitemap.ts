@@ -83,12 +83,10 @@ export default async function sitemap() {
 
   const staticRouteConfigs: { path: string; priority: number; changeFreq?: string }[] = [
     { path: "", priority: 1, changeFreq: "daily" },
-    { path: "about", priority: 0.7 },
     { path: "contact-us", priority: 0.7 },
     { path: "faq", priority: 0.6 },
-    { path: "story", priority: 0.6 },
+    { path: "category/shop-by-category", priority: 0.8 },
     { path: "our-policy", priority: 0.5 },
-    { path: "order-track", priority: 0.5 },
     { path: "terms-and-condition", priority: 0.8 },
   ];
 
@@ -178,5 +176,10 @@ export default async function sitemap() {
     console.error("[sitemap] Failed to fetch categories:", error);
   }
 
-  return [...staticRoutes, ...products, ...categoryUrls];
+  return [...new Map([...staticRoutes, ...products, ...categoryUrls]
+    .filter(({ url }) => !url.endsWith("/order-track"))
+    .map((entry) => [entry.url, {
+      ...entry,
+      lastModified: Number.isNaN(entry.lastModified.getTime()) ? undefined : entry.lastModified,
+    }])).values()];
 }

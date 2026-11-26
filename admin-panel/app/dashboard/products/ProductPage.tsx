@@ -19,7 +19,7 @@ import Image from "next/image";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { invalidateCache } from "@/lib/invalidate-cache";
 import ProductForm from "@/components/product/ProductForm";
-import { fetchColors, fetchMaterials, fetchCategories, fetchSubCategories, fetchSubSubCategories, fetchProducts, deleteProduct, changeProductStatus, saveProduct, restoreProduct, buildProductFormData, buildUpdateFormData, INITIAL_FORM_STATE, isValidVideoUrl } from "@/lib/products-api";
+import { fetchColors, fetchCategories, fetchSubCategories, fetchSubSubCategories, fetchProducts, deleteProduct, changeProductStatus, saveProduct, restoreProduct, buildProductFormData, buildUpdateFormData, INITIAL_FORM_STATE, isValidVideoUrl } from "@/lib/products-api";
 import type { Product, ProductFormData } from "@/lib/types";
 import { Plus, IndianRupee, Video } from "lucide-react";
 
@@ -29,14 +29,13 @@ export default function ProductsPage() {
   const [selectedSubCategory, setSelectedSubCategory] = useState<string[]>([]);
   const [selectedSubSubCategory, setSelectedSubSubCategory] = useState<string[]>([]);
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
-  const [selectedMaterials, setSelectedMaterials] = useState<string[]>([]);
   const [removeImagesUrl, setRemoveImagesUrl] = useState<string[]>([]);
   const [removeGiftImagesUrl, setRemoveGiftImagesUrl] = useState<string[]>([]);
   // Snapshots for partial-update tracking
   const [initialFormData, setInitialFormData] = useState<ProductFormData | null>(null);
   const [initialSelections, setInitialSelections] = useState<{
     category: string[]; subCategory: string[]; subSubCategory: string[];
-    colors: string[]; materials: string[];
+    colors: string[];
   } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -53,7 +52,6 @@ export default function ProductsPage() {
   const queryClient = useQueryClient();
 
   const { data: colors = [] } = useQuery({ queryKey: ["colors"], queryFn: fetchColors, staleTime: 5 * 60 * 1000 });
-  const { data: materials = [] } = useQuery({ queryKey: ["materials"], queryFn: fetchMaterials, staleTime: 5 * 60 * 1000 });
   const { data: categories = [] } = useQuery({ queryKey: ["categories"], queryFn: fetchCategories, staleTime: 5 * 60 * 1000 });
   const { data: subCategories = [] } = useQuery({ queryKey: ["subCategories"], queryFn: fetchSubCategories, staleTime: 5 * 60 * 1000 });
   const { data: subSubCategories = [] } = useQuery({ queryKey: ["subSubCategories"], queryFn: fetchSubSubCategories, staleTime: 5 * 60 * 1000 });
@@ -161,7 +159,7 @@ export default function ProductsPage() {
       toast({ title: `Product ${editingProduct ? "updated" : "created"} successfully` });
       setDrawerOpen(false); setEditingProduct(null);
       setSelectedCategory([]); setSelectedSubCategory([]); setSelectedSubSubCategory([]);
-      setSelectedColors([]); setSelectedMaterials([]);
+      setSelectedColors([]);;
       setFormData(INITIAL_FORM_STATE); setRemoveImagesUrl([]); setRemoveGiftImagesUrl([]);
       setInitialFormData(null); setInitialSelections(null);
     },
@@ -173,14 +171,8 @@ export default function ProductsPage() {
     setEditingProduct(dp);
     setFormData({
       name: dp.name, price: String(dp.price), stock: String(dp.stock), weight: dp.weight,
-      length: dp.length != null ? String(dp.length) : "", height: dp.height != null ? String(dp.height) : "",
-      breadth: dp.breadth != null ? String(dp.breadth) : "",
-      minimumAge: dp.minimumAge != null ? String(dp.minimumAge) : "",
-      idealAge: dp.idealAge != null ? String(dp.idealAge) : "",
-      maximumAge: dp.maximumAge != null ? String(dp.maximumAge) : "",
       type: dp.type || "", sku: dp.sku || "", tags: dp.tags || [], videoUrl: dp.videoUrl || "",
       code: dp.code, discount_price: String(dp.discount_price), description: dp.description,
-      shortDescription: dp.shortDescription || "",
       estimated_delivery_time: dp.estimated_delivery_time,
       status: typeof dp.status === "boolean" ? (dp.status ? "active" : "inactive") : (dp.status || "draft"),
       isFeatured: dp.isFeatured ?? false, isNewArrival: dp.isNewArrival ?? false,
@@ -201,23 +193,15 @@ export default function ProductsPage() {
     const subs = mapIds(dp.subCategory);
     const subsubs = mapIds(dp.subSubCategory);
     const cols = mapIds(dp.colors);
-    const mats = mapIds(dp.material);
     setSelectedCategory(cats);
     setSelectedSubCategory(subs);
     setSelectedSubSubCategory(subsubs);
     setSelectedColors(cols);
-    setSelectedMaterials(mats);
     // Snapshot for partial-update tracking (built inline, not from stale formData state)
     setInitialFormData({
       name: dp.name, price: String(dp.price), stock: String(dp.stock), weight: dp.weight,
-      length: dp.length != null ? String(dp.length) : "", height: dp.height != null ? String(dp.height) : "",
-      breadth: dp.breadth != null ? String(dp.breadth) : "",
-      minimumAge: dp.minimumAge != null ? String(dp.minimumAge) : "",
-      idealAge: dp.idealAge != null ? String(dp.idealAge) : "",
-      maximumAge: dp.maximumAge != null ? String(dp.maximumAge) : "",
       type: dp.type || "", sku: dp.sku || "", tags: [...(dp.tags || [])], videoUrl: dp.videoUrl || "",
       code: dp.code, discount_price: String(dp.discount_price), description: dp.description,
-      shortDescription: dp.shortDescription || "",
       estimated_delivery_time: dp.estimated_delivery_time,
       status: typeof dp.status === "boolean" ? (dp.status ? "active" : "inactive") : (dp.status || "draft"),
       isFeatured: dp.isFeatured ?? false, isNewArrival: dp.isNewArrival ?? false,
@@ -230,7 +214,7 @@ export default function ProductsPage() {
       additionalImages: Array(5).fill(null), additionalImagePreviews: ["", "", "", "", ""],
       giftImages: Array(5).fill(null), giftImagePreviews: ["", "", "", "", ""],
     });
-    setInitialSelections({ category: [...cats], subCategory: [...subs], subSubCategory: [...subsubs], colors: [...cols], materials: [...mats] });
+    setInitialSelections({ category: [...cats], subCategory: [...subs], subSubCategory: [...subsubs], colors: [...cols] });
     setDrawerOpen(true);
   };
 
@@ -248,20 +232,6 @@ export default function ProductsPage() {
     if (!isNaN(priceNum) && priceNum <= 0) { toast({ title: "Validation Error", description: "Price must be greater than 0", variant: "destructive" }); return; }
     const discountNum = parseFloat(formData.discount_price);
     if (!isNaN(priceNum) && !isNaN(discountNum) && discountNum > priceNum) { toast({ title: "Validation Error", description: "Discount price must be less than or equal to the original price", variant: "destructive" }); return; }
-    if (formData.minimumAge && formData.maximumAge) {
-      const mn = parseInt(formData.minimumAge, 10), mx = parseInt(formData.maximumAge, 10);
-      if (!isNaN(mn) && !isNaN(mx) && mn >= mx) { toast({ title: "Validation Error", description: "Minimum age must be less than maximum age", variant: "destructive" }); return; }
-    }
-    if (formData.idealAge && formData.minimumAge && formData.maximumAge) {
-      const ia = parseInt(formData.idealAge, 10), mn = parseInt(formData.minimumAge, 10), mx = parseInt(formData.maximumAge, 10);
-      if (!isNaN(ia) && !isNaN(mn) && !isNaN(mx) && (ia < mn || ia > mx)) { toast({ title: "Validation Error", description: "Ideal age must be between minimum age and maximum age", variant: "destructive" }); return; }
-    }
-    if (formData.videoUrl && !isValidVideoUrl(formData.videoUrl)) { toast({ title: "Validation Error", description: "Video URL must be a valid YouTube, Vimeo, or direct video link (.mp4, .webm, etc.)", variant: "destructive" }); return; }
-    const stockNum = parseInt(formData.stock, 10);
-    if (isNaN(stockNum) || stockNum < 0) { toast({ title: "Validation Error", description: "Stock cannot be negative", variant: "destructive" }); return; }
-    const hasL = formData.length.trim() !== "", hasH = formData.height.trim() !== "", hasB = formData.breadth.trim() !== "";
-    const dimCount = [hasL, hasH, hasB].filter(Boolean).length;
-    if (dimCount > 0 && dimCount < 3) { toast({ title: "Validation Error", description: "Length, height, and breadth must all be filled together", variant: "destructive" }); return; }
     if (selectedCategory.length === 0) { toast({ title: "Validation Error", description: "Please select at least one category", variant: "destructive" }); return; }
     if (selectedColors.length === 0) { toast({ title: "Validation Error", description: "Please select at least one color", variant: "destructive" }); return; }
     if (!editingProduct && !formData.mainImage) { toast({ title: "Validation Error", description: "Please select a main image", variant: "destructive" }); return; }
@@ -277,19 +247,19 @@ export default function ProductsPage() {
       ? buildUpdateFormData(
           formData,
           initialFormData,
-          { category: selectedCategory, subCategory: selectedSubCategory, subSubCategory: selectedSubSubCategory, colors: selectedColors, materials: selectedMaterials },
+          { category: selectedCategory, subCategory: selectedSubCategory, subSubCategory: selectedSubSubCategory, colors: selectedColors },
           initialSelections,
           removeImagesUrl,
           removeGiftImagesUrl,
         )
-      : buildProductFormData(formData, selectedCategory, selectedSubCategory, selectedSubSubCategory, selectedColors, selectedMaterials, removeImagesUrl, removeGiftImagesUrl);
+      : buildProductFormData(formData, selectedCategory, selectedSubCategory, selectedSubSubCategory, selectedColors, removeImagesUrl, removeGiftImagesUrl);
     saveMutation.mutate({ formData: fd, editingProduct });
   };
 
   const closeDrawer = useCallback(() => {
     setDrawerOpen(false); setEditingProduct(null);
     setSelectedCategory([]); setSelectedSubCategory([]); setSelectedSubSubCategory([]);
-    setSelectedColors([]); setSelectedMaterials([]);
+    setSelectedColors([]);;
     setFormData(INITIAL_FORM_STATE); setRemoveImagesUrl([]); setRemoveGiftImagesUrl([]);
     setInitialFormData(null); setInitialSelections(null);
   }, []);
@@ -459,11 +429,10 @@ export default function ProductsPage() {
           selectedSubCategory={selectedSubCategory} setSelectedSubCategory={setSelectedSubCategory}
           selectedSubSubCategory={selectedSubSubCategory} setSelectedSubSubCategory={setSelectedSubSubCategory}
           selectedColors={selectedColors} setSelectedColors={setSelectedColors}
-          selectedMaterials={selectedMaterials} setSelectedMaterials={setSelectedMaterials}
           removeImagesUrl={removeImagesUrl} toggleRemoveImagesUrl={toggleRemoveImagesUrl}
           removeGiftImagesUrl={removeGiftImagesUrl} toggleRemoveGiftImagesUrl={toggleRemoveGiftImagesUrl}
           categories={categories} subCategories={subCategories} subSubCategories={subSubCategories}
-          colors={colors} materials={materials}
+          colors={colors}
           tagLoading={tagLoading} handleAutoTag={handleAutoTag}
           handleMainImageChange={handleMainImageChange} handleAdditionalImageChange={handleAdditionalImageChange}
           handleGiftImageChange={handleGiftImageChange}

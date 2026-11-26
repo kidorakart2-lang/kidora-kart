@@ -14,21 +14,10 @@ interface FAQItem {
 }
 
 export default function FAQPage({ data }: { data: FAQItem[] | null | undefined }) {
-  if (!data || !Array.isArray(data) || data.length === 0) return null;
+  const questions = Array.isArray(data) ? data : [];
 
   return (
-    <section className="mx-auto max-w-4xl bg-white px-4 py-16 text-[var(--brand-ink)] sm:px-6 lg:px-8">
-      {/* Header */}
-      <div className="mb-12 text-center">
-        <p className="eyebrow mb-2"><span className="mr-2">✦</span>Good to know</p>
-        <h1 className="display-heading text-3xl md:text-4xl">
-          Frequently Asked Questions
-        </h1>
-        <p className="mx-auto mt-3 max-w-2xl text-[12.5px] leading-relaxed text-[var(--brand-ink)]/65">
-          Answers about our silver, orders, shipping and returns.
-        </p>
-      </div>
-
+    <>
       {/* FAQ Accordion */}
       <Accordion
         type="single"
@@ -36,7 +25,7 @@ export default function FAQPage({ data }: { data: FAQItem[] | null | undefined }
         defaultValue="item-0"
         className="space-y-4"
       >
-        {data.map((faq, index) => (
+        {questions.map((faq, index) => (
           <AccordionItem
             key={faq._id}
             value={`item-${index}`}
@@ -68,6 +57,6 @@ export default function FAQPage({ data }: { data: FAQItem[] | null | undefined }
           Contact us at {siteConfig.contact.email}
         </a>
       </div>
-    </section>
+    </>
   );
 }

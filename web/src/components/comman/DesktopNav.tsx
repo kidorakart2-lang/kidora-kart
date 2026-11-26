@@ -184,9 +184,8 @@ export default function DesktopNav({ categories }: DesktopNavProps) {
                       ? "text-[var(--brand-plum)]"
                       : "text-[var(--brand-ink)]/70 hover:text-[var(--brand-plum)]"
                   }`}
-                  aria-haspopup="true"
                   aria-expanded={isActive}
-                  aria-controls="mega-menu-panel"
+                  aria-controls={isActive ? "mega-menu-panel" : undefined}
                 >
                   {cat.name}
                   <ChevronDown

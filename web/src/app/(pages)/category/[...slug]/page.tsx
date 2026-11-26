@@ -8,29 +8,30 @@ import { serverFetch } from "@/lib/server-fetch";
 import FilterSidebar from "../FilterSidebar";
 import CategoryBanner from "@/components/CategoryBanner";
 import { ChevronRight } from "lucide-react";
-import type { ColorItem, MaterialItem } from "@/types";
+import type { ColorItem } from "@/types";
 
 // ISR: revalidate at most every hour 
 // IT ISNT SUPPORTED WITH nextConfig.cacheComponents setting do not USE IT 
 // export const revalidate = 3600;
 
-export const metadata = {
-  title: `Shop Jewellery Online - ${siteConfig.name} | Fine Jewellery Collection`,
-  description: `Browse our extensive collection of jewellery in Jodhpur. Shop earrings, necklaces, rings, bangles, pendants, jhumkas and bridal sets. Trendy and quality jewellery for every occasion.`,
-  keywords: `buy jewellery online jodhpur, earrings collection, necklace shop, gold plated jewellery, kundan jewellery, ${siteConfig.categories.join(
-    ", "
-  )}`,
-  openGraph: {
-    title: `Shop Jewellery Online - ${siteConfig.name}`,
-    description:
-      "Explore our curated collection of jewellery. From everyday elegance to bridal splendour.",
-    url: `${siteConfig.url}/category`,
-    type: "website",
-  },
-  alternates: {
-    canonical: `${siteConfig.url}/category`,
-  },
-};
+export async function generateMetadata({ params, searchParams }: {
+  params: Promise<{ slug: string[] }>;
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const [{ slug }, { q }] = await Promise.all([params, searchParams]);
+  const segment = slug.at(-1) ?? "";
+  const title = segment === "shop-by-category"
+    ? "Fashion Jewellery Collection"
+    : segment.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const url = siteConfig.url + "/category/" + slug.map(encodeURIComponent).join("/");
+  const description = "Browse " + title.toLowerCase() + " at Ratnavya.";
+  return {
+    title, description,
+    alternates: { canonical: url },
+    openGraph: { title, description, url, type: "website" as const },
+    robots: q?.trim() ? { index: false, follow: true } : undefined,
+  };
+}
 
 // ── Static params — prerender only the first 20 category paths at build time ──
 // The rest are generated dynamically on request, and ?minimal=true keeps the
@@ -81,21 +82,6 @@ async function getColor(): Promise<ColorItem[]> {
     const color = await serverFetch("/api/website/color", { timeout: 5000 });
     const data = await color.json();
     if (!color.ok || !data._status) return [];
-    return data._data;
-  } catch {
-    return [];
-  }
-}
-
-async function getMaterial(): Promise<MaterialItem[]> {
-  "use cache";
-  cacheLife("filters");
-  cacheTag(TAG_FILTERS);
-
-  try {
-    const material = await serverFetch("/api/website/material", { timeout: 5000 });
-    const data = await material.json();
-    if (!material.ok || !data._status) return [];
     return data._data;
   } catch {
     return [];
@@ -161,13 +147,13 @@ function CategoryHeaderSkeleton({ query, categorySlug, subCategorySlug, subSubCa
       </div>
       <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 pb-16">
         <div className="w-full lg:w-64 shrink-0 h-96 bg-muted rounded-xl animate-pulse" />
-        <main className="flex-1">
+        <div className="flex-1">
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {[1,2,3,4,5,6,7,8].map(i => (
               <div key={i} className="h-72 bg-muted rounded-xl animate-pulse" />
             ))}
           </div>
-        </main>
+        </div>
       </div>
     </>
   );
@@ -186,10 +172,7 @@ async function CategoryContent({
   subSubCategorySlug: string;
   query?: string;
 }) {
-  const [color, material] = await Promise.all([
-    getColor(),
-    getMaterial(),
-  ]);
+  const color = await getColor();
 
   // Build BreadcrumbList JSON-LD from URL hierarchy
   const breadcrumbItems = [
@@ -282,14 +265,14 @@ async function CategoryContent({
             {(subSubCategorySlug || subCategorySlug) && (
               <div className="flex justify-center items-center gap-2 text-sm font-light text-muted-foreground uppercase tracking-wider animate-fadeIn">
                 <span className="hover:text-brand-600 transition-colors cursor-pointer">
-                  {subSubCategorySlug ? subCategorySlug.replace(/[-0-9]/g, " ") : categorySlug.replace(/[-0-9]/g, " ")}
+                  {subSubCategorySlug ? subCategorySlug.replace(/[-0-9]/g, " ") : (categorySlug === "shop-by-category" ? "All collections" : categorySlug.replace(/[-0-9]/g, " "))}
                 </span>
                 <ChevronRight size={14} className="text-brand-400" />
               </div>
             )}
             <div className="relative inline-block">
               <h1 className="text-[2.25rem] sm:text-5xl md:text-6xl font-normal text-foreground capitalize tracking-tight leading-tight">
-                {subSubCategorySlug ? subSubCategorySlug.replace(/[-0-9]/g, " ") : subCategorySlug ? subCategorySlug.replace(/[-0-9]/g, " ") : categorySlug.replace(/[-0-9]/g, " ")}
+                {subSubCategorySlug ? subSubCategorySlug.replace(/[-0-9]/g, " ") : subCategorySlug ? subCategorySlug.replace(/[-0-9]/g, " ") : (categorySlug === "shop-by-category" ? "All collections" : categorySlug.replace(/[-0-9]/g, " "))}
               </h1>
               <div className="h-px bg-gradient-to-r from-transparent via-brand-400 to-transparent mt-4 mx-auto animate-expandLine" style={{ width: "60%" }} />
             </div>
@@ -305,11 +288,11 @@ async function CategoryContent({
       {/* Main Content */}
       <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 pb-16">
         <div className="lg:sticky lg:top-8 lg:self-start">
-          <FilterSidebar color={color} material={material} />
+          <FilterSidebar color={color} />
         </div>
-        <main className="flex-1 animate-fadeIn">
+        <div className="flex-1 animate-fadeIn">
           <ProductListing />
-        </main>
+        </div>
       </div>
     </>
   );

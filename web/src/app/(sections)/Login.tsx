@@ -193,7 +193,7 @@ className={`w-full rounded-lg border border-[var(--brand-gold)]/30 bg-white py-3
                      }`}
                   aria-required="true"
                   aria-invalid={!!formState.errors.email}
-                  aria-describedby="email-error"
+                  aria-describedby={formState.errors.email ? "email-error" : undefined}
                 />
               </div>
               {formState.errors.email && (
@@ -215,7 +215,7 @@ className={`w-full rounded-lg border border-[var(--brand-gold)]/30 bg-white py-3
                 }`}
                 aria-required="true"
                 aria-invalid={!!formState.errors.password}
-                aria-describedby="password-error"
+                aria-describedby={formState.errors.password ? "password-error" : undefined}
               />
             </div>
             {formState.errors.password && (

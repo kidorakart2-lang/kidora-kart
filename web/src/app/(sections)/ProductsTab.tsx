@@ -69,7 +69,7 @@ export default async function ProductsTab() {
 
         <Tabs defaultValue={tabItems[0].value} className="w-full">
           <div className="mb-8 flex justify-center lg:mb-10">
-            <TabsList className="tab-pill-track">
+            <TabsList className="tab-pill-track max-w-full flex-wrap">
               {tabItems.map((tab) => {
                 const Icon = tab.icon;
                 return (
@@ -79,7 +79,7 @@ export default async function ProductsTab() {
                     className="tab-pill"
                   >
                     <Icon className="h-3.5 w-3.5 md:mr-1.5" />
-                    <span className="hidden md:inline">{tab.label}</span>
+                    <span className="inline">{tab.label}</span>
                   </TabsTrigger>
                 );
               })}

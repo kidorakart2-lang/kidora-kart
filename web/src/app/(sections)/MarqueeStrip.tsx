@@ -1,6 +1,5 @@
 const ITEMS = [
-  "Within 3 Days",
-  "Pure Gold Jewellery",
+  "Fashion Jewellery",
   "Timeless Craftsmanship",
   "Made for Every Moment",
   "Elegance in Every Detail",
@@ -18,10 +17,11 @@ export default function MarqueeStrip() {
       <div className="marquee-track items-center">
         {row.map((item, i) => (
           <span
+            aria-hidden={i >= ITEMS.length}
             key={`${item}-${i}`}
             className="flex shrink-0 items-center gap-5 px-6 text-[11px] uppercase tracking-[0.28em] text-[var(--brand-ink)]/80 sm:text-xs"
           >
-            <span className="text-[var(--brand-gold)]">✦</span>
+            <span className="text-[var(--brand-gold)]" aria-hidden="true">✦</span>
             {item}
           </span>
         ))}

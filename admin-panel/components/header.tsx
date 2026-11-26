@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useRouter } from "next/navigation";
 import { AlertDialogUse } from "./alert-dialog";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { toast } from "@/lib/toast";
 import { NAV_ITEMS, type NavItem } from "@/lib/nav-items";
@@ -81,35 +81,6 @@ export function Header() {
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
-
-  // ── Proactive token refresh ──────────────────────────────────────
-  const refreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const doTokenRefresh = useCallback(async () => {
-    try {
-      await api.post("/api/admin/user/refresh");
-    } catch {
-      // Silently ignore — auto-refresh in middleware handles edge cases
-    }
-  }, []);
-
-  useEffect(() => {
-    refreshIntervalRef.current = setInterval(doTokenRefresh, 10 * 60 * 1000);
-
-    const handleVisibility = () => {
-      if (document.visibilityState === "visible") {
-        doTokenRefresh();
-      }
-    };
-    document.addEventListener("visibilitychange", handleVisibility);
-
-    return () => {
-      if (refreshIntervalRef.current) {
-        clearInterval(refreshIntervalRef.current);
-      }
-      document.removeEventListener("visibilitychange", handleVisibility);
-    };
-  }, [doTokenRefresh]);
 
   const handleLogout = async () => {
     try {

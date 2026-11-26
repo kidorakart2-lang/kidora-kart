@@ -9,7 +9,7 @@ import { success, fail } from "../../utils/responses.js";
 import { logger } from "../../lib/logger.js";
 
 const PRODUCT_SELECT =
-  "name slug images price image stock discount_price weight length height breadth minimumAge idealAge maximumAge type sku tags videoUrl giftImages colors material category subCategory subSubCategory description shortDescription variants";
+  "name slug images price image stock discount_price weight type sku tags videoUrl giftImages colors category subCategory subSubCategory description variants";
 
 /**
  * Escape regex metacharacters so user search terms are treated literally.
@@ -76,7 +76,6 @@ const PRODUCT_POPULATE = [
   POPULATE_SUBCATEGORY,
   POPULATE_SUBSUBCATEGORY,
   POPULATE_COLORS,
-  POPULATE_MATERIAL,
 ];
 
 export const getOne = async (req: Request, res: Response): Promise<Response> => {
@@ -87,7 +86,7 @@ export const getOne = async (req: Request, res: Response): Promise<Response> => 
       status: "active",
       deletedAt: null,
     })
-      .select("-__v -deletedAt")
+      .select("-__v -deletedAt -shortDescription -material -length -height -breadth -minimumAge -idealAge -maximumAge")
       .populate(PRODUCT_POPULATE)
       .lean();
 

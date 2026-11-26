@@ -3,7 +3,7 @@
 export default function CartSkeleton({ itemCount }: { itemCount: number }) {
   const cards = Array.from({ length: Math.max(itemCount, 2) });
   return (
-    <main className="min-h-screen bg-[var(--brand-cream)] py-10 md:py-14">
+    <div className="min-h-screen bg-[var(--brand-cream)] py-10 md:py-14">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="mb-10">
@@ -75,6 +75,6 @@ export default function CartSkeleton({ itemCount }: { itemCount: number }) {
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

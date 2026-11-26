@@ -1,6 +1,7 @@
 import dynamic from "next/dynamic";
 
 import BannerSlider from "./BannerSlider";
+import { Hero } from "./DefaultBanner";
 import WhyChooseUs from "./WhyChooseUs";
 import {
   getHomeSections,

@@ -48,7 +48,7 @@ function FAQSchema({ faqs }: { faqs: { question: string; answer: string }[] }) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }}
     />
   );
 }
@@ -66,8 +66,20 @@ async function FAQContent() {
 
 export default async function page() {
   return (
-    <Suspense fallback={<SimpleLoading type="page" />}>
-      <FAQContent />
-    </Suspense>
+    <section className="mx-auto max-w-4xl bg-white px-4 py-16 text-[var(--brand-ink)] sm:px-6 lg:px-8">
+      <div className="mb-12 text-center">
+        <p className="eyebrow mb-2"><span className="mr-2">✦</span>Good to know</p>
+        <h1 className="display-heading text-3xl md:text-4xl">
+          Frequently Asked Questions
+        </h1>
+        <p className="mx-auto mt-3 max-w-2xl text-[12.5px] leading-relaxed text-[var(--brand-ink)]/65">
+          Answers about our jewellery, orders, shipping and returns.
+        </p>
+      </div>
+
+      <Suspense fallback={<SimpleLoading type="page" />}>
+        <FAQContent />
+      </Suspense>
+    </section>
   );
 }

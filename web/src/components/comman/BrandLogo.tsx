@@ -23,6 +23,8 @@ export default function BrandLogo({
     <img
       src="/Ratnavya Gold Leaf Logo.webp"
       alt={siteConfig.name}
+      width={600}
+      height={200}
       decoding="async"
       className={`w-auto max-w-full object-contain ${SIZES[size]} ${className}`}
     />

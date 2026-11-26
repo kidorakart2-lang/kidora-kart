@@ -31,7 +31,6 @@
   },
   "include": [
     "next-env.d.ts",
-    "next-sitemap.config.js",
     "src/**/*.ts",
     "src/**/*.tsx",
     ".next/types/**/*.ts",

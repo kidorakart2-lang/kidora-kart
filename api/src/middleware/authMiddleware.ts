@@ -50,8 +50,8 @@ const extractAndVerifyToken = async (
     next();
   } catch (error) {
     // JWT expired — try to refresh using the refresh token cookie
-    console.log(error);
     if (
+      !req.originalUrl.startsWith("/api/admin/") &&
       error instanceof Error &&
       (error.name === "TokenExpiredError" ||
         (error as jwt.JsonWebTokenError).name === "TokenExpiredError")

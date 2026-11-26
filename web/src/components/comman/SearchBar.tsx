@@ -94,7 +94,7 @@ export const SearchBar = ({ className, inputId, formClassName }: SearchBarProps)
     <div className={`relative ${className}`}>
       <PlaceholdersAndVanishInput
         placeholders={[
-          "Search for silver chains",
+          "Search for necklaces",
           "Pearl necklaces",
           "Everyday silver earrings",
           "Gifts under ₹1,000",

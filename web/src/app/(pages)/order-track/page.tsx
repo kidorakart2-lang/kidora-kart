@@ -6,6 +6,7 @@ const pageDescription =
   `Track your ${siteConfig.name} order. Check the status of your order and get real-time updates.`;
 
 export const metadata = {
+  robots: { index: false, follow: false },
   title: `${pageTitle} | ${siteConfig.name}`,
   description: pageDescription,
   openGraph: {
@@ -25,8 +26,8 @@ export const metadata = {
 
 export default async function Page() {
   return (
-    <main>
+    <div>
       <OrderTracking />
-    </main>
+    </div>
   );
 }

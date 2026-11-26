@@ -832,7 +832,8 @@ export const getShippingEstimate = async (
         success: true,
         data: {
           available: false,
-          message: "Shipping estimate unavailable for this pincode",
+          temporary: false,
+          message: "Delivery is not available for this PIN code",
           fallbackCharge: env.DEFAULT_SHIPPING_FEE,
         },
       });
@@ -869,6 +870,7 @@ export const getShippingEstimate = async (
       success: true,
       data: {
         available: false,
+        temporary: true,
         message: "Shipping estimate temporarily unavailable",
         fallbackCharge: env.DEFAULT_SHIPPING_FEE,
       },

@@ -115,6 +115,98 @@ function normalizeState(raw: string | undefined): string {
   return "";
 }
 
+interface PostalPincodeOffice {
+  Name?: string;
+  Block?: string;
+  District?: string;
+  State?: string;
+  Country?: string;
+  Pincode?: string;
+}
+
+interface PostalPincodeResult {
+  Status?: string;
+  Message?: string;
+  PostOffice?: PostalPincodeOffice[] | null;
+}
+
+/**
+ * PIN-code lookup for manual address entry. Uses India Post's public API,
+ * caches only the non-sensitive locality/state mapping, and never returns
+ * anything more precise than the PIN's listed post office.
+ *
+ * Endpoint: GET /api/website/location/pincode/:pincode
+ */
+export const lookupPincode = async (
+  req: Request,
+  res: Response,
+): Promise<Response> => {
+  try {
+    const pincode = String(req.params.pincode ?? "").trim();
+    if (!/^\d{6}$/.test(pincode)) {
+      return fail(res, "Please enter a valid 6-digit PIN code", 400);
+    }
+
+    const cacheKey = `pincode:${pincode}`;
+    const cached = cache.get<MappedAddress>(cacheKey);
+    if (cached) return success(res, cached);
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    let result: PostalPincodeResult[];
+
+    try {
+      const response = await fetch(
+        `https://api.postalpincode.in/pincode/${pincode}`,
+        {
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
+        },
+      );
+      if (!response.ok) {
+        logger.warn({ status: response.status }, "PIN lookup request failed");
+        return fail(res, "PIN lookup is temporarily unavailable", 502);
+      }
+      result = (await response.json()) as PostalPincodeResult[];
+    } catch (error) {
+      logger.warn({ err: error }, "PIN lookup network error");
+      return fail(res, "PIN lookup timed out. Please enter your address manually.", 504);
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    const offices = result?.[0]?.PostOffice;
+    if (
+      result?.[0]?.Status !== "Success" ||
+      !Array.isArray(offices) ||
+      offices.length === 0
+    ) {
+      return fail(res, "No address found for this PIN code", 404);
+    }
+
+    const office = offices[0]!;
+    const mapped: MappedAddress = {
+      pincode,
+      city: (office.District || office.Block || office.Name || "").trim(),
+      state: normalizeState(office.State),
+      area: (office.Name || office.Block || "").trim(),
+      street: "",
+      country: "India",
+      displayName: [office.Name, office.District, office.State, pincode]
+        .filter(Boolean)
+        .join(", "),
+    };
+
+    // PIN-to-locality is public, non-sensitive reference data. Cache it for a day
+    // so repeated checkout attempts never hit the upstream service again.
+    cache.set(cacheKey, mapped, 24 * 60 * 60);
+    return success(res, mapped);
+  } catch (error) {
+    logger.error({ err: error }, "PIN lookup error");
+    return fail(res, "PIN lookup failed. Please enter your address manually.", 500);
+  }
+};
+
 export const reverseGeocode = async (
   req: Request,
   res: Response,

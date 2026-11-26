@@ -15,7 +15,11 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { getOrderById } from "@/lib/orderService";
+import {
+  getGuestOrderById,
+  getGuestOrderToken,
+  getOrderById,
+} from "@/lib/orderService";
 import type {
   OrderData,
   OrderDetailApiResponse,
@@ -56,6 +60,8 @@ export default function OrderSuccess() {
   const packageId = searchParams.get("packageId");
 
   const [order, setOrder] = useState<OrderData | null>(null);
+  const [isGuestOrder, setIsGuestOrder] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [lottieFailed, setLottieFailed] = useState(false);
   const [phase, setPhase] = useState<"splash" | "slideUp" | "reveal">("splash");
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -64,12 +70,20 @@ export default function OrderSuccess() {
   useEffect(() => {
     if (!orderId) return;
     let cancelled = false;
+    setLoadError(false);
     (async () => {
       try {
-        const res = (await getOrderById(orderId)) as OrderDetailApiResponse;
+        // Guest orders are read with the one-time token saved after checkout.
+        // Signed-in customers continue to use their normal session.
+        const guestToken = getGuestOrderToken(orderId);
+        setIsGuestOrder(!!guestToken);
+        const res = guestToken
+          ? ((await getGuestOrderById(orderId, guestToken)) as OrderDetailApiResponse)
+          : ((await getOrderById(orderId)) as OrderDetailApiResponse);
         if (!cancelled) setOrder(res.order ?? null);
       } catch (err) {
         console.error("Failed to load order:", err);
+        if (!cancelled) setLoadError(true);
       }
     })();
     return () => {
@@ -477,23 +491,34 @@ export default function OrderSuccess() {
 
                   {/* Action buttons */}
                   <div className="mt-6 space-y-3">
-                    <Button
-                      onClick={() =>
-                        (window.location.href = "/profile?tab=orders")
-                      }
-                      className="btn-gold group h-12 w-full !text-[11px] uppercase tracking-[0.18em]"
-                    >
-                      <ShoppingBag className="h-4 w-4" />
-                      View My Orders
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-                    </Button>
+                    {!isGuestOrder && (
+                      <Button
+                        onClick={() =>
+                          (window.location.href = "/profile?tab=orders")
+                        }
+                        className="btn-gold group h-12 w-full !text-[11px] uppercase tracking-[0.18em]"
+                      >
+                        <ShoppingBag className="h-4 w-4" />
+                        View My Orders
+                        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                      </Button>
+                    )}
                     <Button
                       onClick={() => (window.location.href = "/")}
-                      variant="outline"
-                      className="h-12 w-full rounded-full border border-[var(--brand-gold)]/40 text-[11px] uppercase tracking-[0.18em] text-[var(--brand-ink)]/70 hover:bg-[var(--brand-cream)]"
+                      variant={isGuestOrder ? "default" : "outline"}
+                      className={
+                        isGuestOrder
+                          ? "btn-gold group h-12 w-full !text-[11px] uppercase tracking-[0.18em]"
+                          : "h-12 w-full rounded-full border border-[var(--brand-gold)]/40 text-[11px] uppercase tracking-[0.18em] text-[var(--brand-ink)]/70 hover:bg-[var(--brand-cream)]"
+                      }
                     >
                       Continue Shopping
                     </Button>
+                    {isGuestOrder && (
+                      <p className="text-center text-[11px] text-[var(--brand-ink)]/60">
+                        Guest order — keep this order number. No account was created.
+                      </p>
+                    )}
                   </div>
                 </motion.div>
               </div>
@@ -505,7 +530,9 @@ export default function OrderSuccess() {
         {!order && (
           <div className="max-w-7xl mx-auto px-4 py-16 text-center">
             <p className="text-sm text-[var(--brand-ink)]/65">
-              Loading order details...
+              {loadError
+                ? "We could not load this order in this browser. Use the confirmation email or contact support with your order number."
+                : "Loading order details..."}
             </p>
           </div>
         )}

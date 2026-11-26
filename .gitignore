@@ -5,9 +5,12 @@ dist/
 .env
 .env.local
 .env.*.local
+/backups/
 nul
 lhci_reports
 .lightouseci
 
 /ui/
 /ui/*
+/data/*
+/data/

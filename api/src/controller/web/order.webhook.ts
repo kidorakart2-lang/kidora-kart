@@ -6,11 +6,27 @@ import { logger } from "../../lib/logger.js";
 import { enqueue } from "../../lib/jobQueue.js";
 import { generatePackageId } from "./order.helpers.js";
 
-export async function handleRefundProcessed(refundData: { id: string }): Promise<void> {
+export async function handleRefundProcessed(refundData: { id: string; amount?: number }): Promise<void> {
   const order = await Order.findOne({ "cancellation.refundId": refundData.id });
-  if (order && order.cancellation) {
+  if (order && order.cancellation && order.cancellation.refundStatus !== "completed") {
+    const totalPaise = (order.pricing?.total ?? 0) * 100;
+    const isPartial =
+      typeof refundData.amount === "number" &&
+      refundData.amount > 0 &&
+      refundData.amount < totalPaise;
+
     order.cancellation.refundStatus = "completed";
     order.cancellation.refundedAt = new Date();
+    if (typeof refundData.amount === "number") {
+      order.cancellation.refundAmount = refundData.amount / 100;
+    }
+    if (isPartial) {
+      // Keep the order active; only the payment reflects the partial reversal.
+      if (order.payment) order.payment.status = "partially_refunded";
+    } else {
+      order.status = "refunded";
+      if (order.payment) order.payment.status = "refunded";
+    }
     await order.save();
     sendEmail(order.shippingAddress?.email ?? "", "RefundProcessed", {
       user: { name: order.shippingAddress?.fullName ?? "Customer", email: order.shippingAddress?.email ?? "" },
@@ -21,7 +37,12 @@ export async function handleRefundProcessed(refundData: { id: string }): Promise
 
 export async function handleRefundFailed(refundData: { id: string; error_description?: string }): Promise<void> {
   const order = await Order.findOne({ "cancellation.refundId": refundData.id });
-  if (order && order.cancellation) {
+  if (
+    order &&
+    order.cancellation &&
+    order.cancellation.refundStatus !== "failed" &&
+    order.cancellation.refundStatus !== "completed"
+  ) {
     order.cancellation.refundStatus = "failed";
     order.cancellation.refundError = refundData.error_description;
     await order.save();
@@ -34,12 +55,19 @@ export async function handlePaymentCaptured(paymentEntity: Record<string, unknow
     const razorpayOrderId = paymentEntity.order_id as string;
     const razorpayPaymentId = paymentEntity.id as string;
     const order = await Order.findOne({ "payment.razorpay.orderId": razorpayOrderId });
-    if (!order || order.status !== "pending") return;
+    if (!order || !["pending", "payment_failed"].includes(order.status) || order.payment?.verified) return;
+    const amount = order.payment?.codAdvance ? order.pricing?.advance : order.pricing?.total;
+    if (typeof razorpayPaymentId !== "string" || !razorpayPaymentId ||
+        paymentEntity.status !== "captured" || paymentEntity.currency !== "INR" ||
+        typeof amount !== "number" || amount <= 0 || paymentEntity.amount !== Math.round(amount * 100)) {
+      logger.warn({ orderId: order.orderId }, "Ignored captured webhook with mismatched payment details");
+      return;
+    }
     if (order.payment?.razorpay?.paymentId === razorpayPaymentId) return;
 
     order.status = "confirmed";
     if (order.payment) {
-      order.payment.status = "completed";
+      order.payment.status = order.payment.codAdvance ? "cod-advance" : "completed";
       order.payment.verified = true;
       order.payment.method = "razorpay";
       if (!order.payment.razorpay) order.payment.razorpay = {};
@@ -87,10 +115,21 @@ export async function handlePaymentCaptured(paymentEntity: Record<string, unknow
 export async function handlePaymentFailed(paymentEntity: { id?: string; description?: string; error_description?: string; order_id?: string } | null): Promise<void> {
   if (!paymentEntity?.order_id) return;
   try {
-    const order = await Order.findOne({ "payment.razorpay.paymentId": paymentEntity.id });
+    const order = await Order.findOne({
+      $or: [
+        { "payment.razorpay.orderId": paymentEntity.order_id },
+        ...(paymentEntity.id ? [{ "payment.razorpay.paymentId": paymentEntity.id }] : []),
+      ],
+    });
     if (order && order.status === "pending") {
       order.status = "payment_failed";
-      if (order.payment) order.payment.status = "failed";
+      if (order.payment) {
+        order.payment.status = "failed";
+        if (paymentEntity.id) {
+          if (!order.payment.razorpay) order.payment.razorpay = {};
+          order.payment.razorpay.paymentId = paymentEntity.id;
+        }
+      }
       await order.save();
     }
   } catch (err) {
@@ -98,10 +137,19 @@ export async function handlePaymentFailed(paymentEntity: { id?: string; descript
   }
 }
 
-export async function handleRefundCreated(refundData: { id: string }): Promise<void> {
+export async function handleRefundCreated(refundData: { id: string; amount?: number }): Promise<void> {
   const order = await Order.findOne({ "cancellation.refundId": refundData.id });
-  if (order && order.cancellation) {
+  if (
+    order &&
+    order.cancellation &&
+    order.cancellation.refundStatus !== "initiated" &&
+    order.cancellation.refundStatus !== "completed" &&
+    order.cancellation.refundStatus !== "failed"
+  ) {
     order.cancellation.refundStatus = "initiated";
+    if (typeof refundData.amount === "number") {
+      order.cancellation.refundAmount = refundData.amount / 100;
+    }
     await order.save();
     sendEmail(order.shippingAddress?.email ?? "", "orderCancelled", {
       user: { name: order.shippingAddress?.fullName ?? "Customer", email: order.shippingAddress?.email ?? "" },

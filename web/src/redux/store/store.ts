@@ -76,7 +76,9 @@ export const makeStore = () => {
       }),
   });
 
-  const persistor = persistStore(store);
+  // Version 6 supports manualPersist at runtime but omits it from its typings.
+  const options = { manualPersist: true, enhancer: undefined };
+  const persistor = persistStore(store, options);
   return { store, persistor } as const;
 };
 

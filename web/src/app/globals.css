@@ -764,7 +764,7 @@
     font-weight: 500;
     text-transform: uppercase;
     letter-spacing: 0.14em;
-    color: color-mix(in srgb, var(--brand-ink) 55%, transparent) !important;
+    color: color-mix(in srgb, var(--brand-ink) 75%, transparent) !important;
     box-shadow: none !important;
     transition: background 220ms ease, color 220ms ease, box-shadow 220ms ease;
     cursor: pointer;
@@ -990,4 +990,10 @@
 .jb-hero .swiper-button-next::after {
   font-size: 14px;
   font-weight: 700;
+}
+
+@media (width < 48rem) {
+  body:has(#mobile-shortcuts) [data-cookie-notice] {
+    bottom: calc(4rem + 1px + env(safe-area-inset-bottom));
+  }
 }

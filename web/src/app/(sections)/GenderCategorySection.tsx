@@ -85,7 +85,7 @@ export default function GenderCategorySection({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 h-[75vh] max-h-[600px]">
+        <div className="grid grid-cols-2 gap-2 h-[420px] md:h-[75vh] max-h-[600px]">
           {displayItems.map((item, index) => (
             <Link
               key={item._id}
@@ -109,7 +109,7 @@ export default function GenderCategorySection({
 
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent transition-opacity duration-500 group-hover:from-black/50" />
 
-                <div className="absolute inset-0 flex flex-col items-center justify-center p-8">
+                <div className="absolute inset-0 flex flex-col items-center justify-center p-3 md:p-8">
                   <h3 className="display-heading mb-4 text-4xl tracking-wide text-[var(--brand-cream)] md:text-5xl lg:text-6xl">
                     {item.name}
                   </h3>
@@ -174,7 +174,7 @@ export default function GenderCategorySection({
       {result.map((category) => (
         <div
           key={category._id}
-          className="grid grid-cols-1 md:grid-cols-2 gap-2 h-[75vh] max-h-[600px]"
+          className="grid grid-cols-2 gap-2 h-[420px] md:h-[75vh] max-h-[600px]"
         >
           {category.subCategories?.map((subCategory, index) => (
             <Link
@@ -195,7 +195,7 @@ export default function GenderCategorySection({
 
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent transition-opacity duration-500 group-hover:from-black/50" />
 
-                <div className="absolute inset-0 flex flex-col items-center justify-center p-8">
+                <div className="absolute inset-0 flex flex-col items-center justify-center p-3 md:p-8">
                   <h3 className="display-heading mb-4 text-4xl tracking-wide text-[var(--brand-cream)] md:text-5xl lg:text-6xl">
                     {subCategory.name}
                   </h3>

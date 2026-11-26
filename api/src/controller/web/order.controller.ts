@@ -35,6 +35,154 @@ const razorpay = new Razorpay({
   key_secret: env.RAZORPAY_KEY_SECRET ?? "",
 });
 
+const GUEST_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Guest checkout deliberately has no account session. The order is scoped to
+ * an opaque token returned once at creation; only its SHA-256 hash is stored.
+ */
+const hashGuestToken = (token: string): string =>
+  crypto.createHash("sha256").update(token).digest("hex");
+
+const hashGuestContact = (email: string, phone: string): string =>
+  crypto
+    .createHash("sha256")
+    .update(`${email.trim().toLowerCase()}:${phone}`)
+    .digest("hex");
+
+const createGuestAccessToken = () => {
+  const token = crypto.randomBytes(32).toString("hex");
+  return {
+    token,
+    hash: hashGuestToken(token),
+    expiresAt: new Date(Date.now() + GUEST_TOKEN_TTL_MS),
+  };
+};
+
+const getGuestToken = (req: Request): string | null => {
+  const headerToken = req.headers["x-guest-token"];
+  if (typeof headerToken === "string" && headerToken.trim()) {
+    return headerToken.trim();
+  }
+  const authorization = req.headers.authorization;
+  if (authorization?.startsWith("Guest ")) {
+    return authorization.slice(6).trim() || null;
+  }
+  return null;
+};
+
+/** Find an order only when the caller presents that order's guest token. */
+const findGuestOrder = (req: Request, orderId: string) => {
+  const token = getGuestToken(req);
+  if (!token || !orderId) return null;
+  return Order.findOne({
+    orderId,
+    guestCheckout: true,
+    guestAccessTokenHash: hashGuestToken(token),
+    guestAccessTokenExpiresAt: { $gt: new Date() },
+  });
+};
+
+interface SanitizedShippingAddress {
+  fullName: string;
+  phone: string;
+  email: string;
+  area: string;
+  street: string;
+  city: string;
+  state: string;
+  pincode: string;
+  landmark: string;
+  instructions: string;
+  country: string;
+}
+
+const parseWeightKg = (raw: unknown): number => {
+  if (typeof raw !== "string" && typeof raw !== "number") return 0.5;
+  const cleaned = String(raw).trim().toLowerCase();
+  const match = cleaned.match(/^([\d.]+)\s*(g|kg|grams?|gms?)?$/);
+  if (!match) return 0.5;
+  const value = Number(match[1]);
+  if (!Number.isFinite(value) || value <= 0) return 0.5;
+  return cleaned.includes("kg") ? value : value / 1000;
+};
+
+const normalizeIndianPhone = (raw: unknown): string | null => {
+  if (typeof raw !== "string" && typeof raw !== "number") return null;
+  const digits = String(raw).replace(/\D/g, "");
+  const national = digits.length === 12 && digits.startsWith("91")
+    ? digits.slice(2)
+    : digits.length === 11 && digits.startsWith("0")
+      ? digits.slice(1)
+      : digits;
+  return /^[6-9]\d{9}$/.test(national) ? national : null;
+};
+
+/** Normalize and validate before any pricing, inventory or payment work. */
+const sanitizeShippingAddress = (
+  raw: unknown,
+): { value?: SanitizedShippingAddress; error?: string } => {
+  if (!raw || typeof raw !== "object") {
+    return { error: "Shipping address is required" };
+  }
+  const address = raw as Record<string, unknown>;
+  const clean = (value: unknown): string =>
+    typeof value === "string" ? value.trim() : "";
+
+  const fullName = clean(address.fullName);
+  if (fullName.length < 2 || fullName.length > 100) {
+    return { error: "Please enter a valid full name" };
+  }
+
+  const phone = normalizeIndianPhone(address.phone);
+  if (!phone) {
+    return { error: "Please enter a valid 10-digit Indian phone number" };
+  }
+
+  const email = clean(address.email).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    return { error: "Please enter a valid email address for your receipt" };
+  }
+
+  const pincode = clean(address.pincode).replace(/\D/g, "");
+  if (!/^\d{6}$/.test(pincode)) {
+    return { error: "Please enter a valid 6-digit PIN code" };
+  }
+
+  const street = clean(address.street);
+  const area = clean(address.area);
+  const city = clean(address.city);
+  const state = clean(address.state);
+  if (street.length < 3 || street.length > 200) {
+    return { error: "Please enter your house/flat and building" };
+  }
+  if (area.length < 2 || area.length > 120) {
+    return { error: "Please enter a valid locality or area" };
+  }
+  if (city.length < 2 || city.length > 80) {
+    return { error: "Please enter a valid city" };
+  }
+  if (state.length < 2 || state.length > 80) {
+    return { error: "Please select a valid state" };
+  }
+
+  return {
+    value: {
+      fullName,
+      phone,
+      email,
+      area,
+      street,
+      city,
+      state,
+      pincode,
+      landmark: clean(address.landmark).slice(0, 200),
+      instructions: clean(address.instructions).slice(0, 500),
+      country: "India",
+    },
+  };
+};
+
 // 1. Create Order (from Cart or Direct Purchase)
 export const createOrder = async (
   req: Request,
@@ -46,16 +194,12 @@ export const createOrder = async (
       items,
       isPersonalizedName,
       shippingAddress,
-      billingAddress,
       notes,
       isGift,
       giftMessage,
       giftWrap,
       isCodAdvance,
       idempotencyKey,
-      shippingCharge,
-      shippingCourier,
-      shippingEtd,
     } = req.body as {
       purchaseType: "cart" | "direct";
       items?: Array<{
@@ -82,29 +226,45 @@ export const createOrder = async (
       giftWrap?: boolean;
       isCodAdvance?: boolean;
       idempotencyKey?: string;
-      shippingCharge?: number;
-      shippingCourier?: string;
-      shippingEtd?: string;
     };
 
     const userId = req.user?._id;
-    if (!userId) {
-      res.status(401).json({ success: false, message: "Unauthorized" });
+    const isGuest = !userId;
+
+    if (purchaseType !== "cart" && purchaseType !== "direct") {
+      res.status(400).json({ success: false, message: "Invalid purchase type" });
       return;
     }
 
-    // Validate shipping address
-    const requiredAddressFields = ["fullName", "phone", "email", "area", "street", "city", "state", "pincode"];
-    for (const field of requiredAddressFields) {
-      if (!shippingAddress || !shippingAddress[field as keyof typeof shippingAddress]) {
-        res.status(400).json({ success: false, message: `Shipping address "${field}" is required` });
-        return;
-      }
+    // Server-side address validation. The client can prefill, but never decides
+    // what gets stored or which totals are payable.
+    const sanitizedAddress = sanitizeShippingAddress(shippingAddress);
+    if (!sanitizedAddress.value) {
+      res.status(400).json({
+        success: false,
+        message: sanitizedAddress.error ?? "Invalid shipping address",
+      });
+      return;
     }
+    const safeShippingAddress = sanitizedAddress.value;
 
     let validatedItems: Awaited<ReturnType<typeof validateAndPriceCart>>;
 
-    if (purchaseType === "cart") {
+    if (isGuest) {
+      // Guests have a local (Redux-persisted) cart, so the items must be sent
+      // explicitly. Validate every line against the live catalogue.
+      if (!items || items.length === 0) {
+        res.status(400).json({ success: false, message: "At least one item is required" });
+        return;
+      }
+      for (const item of items) {
+        if (!Number.isInteger(item.quantity) || item.quantity < 1) {
+          res.status(400).json({ success: false, message: "Quantity must be at least 1" });
+          return;
+        }
+      }
+      validatedItems = await validateAndPriceCart(items);
+    } else if (purchaseType === "cart") {
       const cart = await Cart.findOne({ user: userId }).lean();
 
       if (!cart || cart.items.length === 0) {
@@ -120,7 +280,7 @@ export const createOrder = async (
           quantity: ci.quantity,
         })),
       );
-    } else if (purchaseType === "direct") {
+    } else {
       if (!items || items.length === 0) {
         res.status(400).json({ success: false, message: "At least one item is required" });
         return;
@@ -134,9 +294,6 @@ export const createOrder = async (
       }
 
       validatedItems = await validateAndPriceCart(items);
-    } else {
-      res.status(400).json({ success: false, message: "Invalid purchase type" });
-      return;
     }
 
     const orderItems: OrderItemInput[] = validatedItems.map((vi) => ({
@@ -162,66 +319,73 @@ export const createOrder = async (
         ? 0
         : Math.round(subtotal * (env.AUTO_DISCOUNT_PERCENT / 100));
 
-    // ── Shipping charge: prefer frontend estimate, fall back to Shiprocket, then ₹50 ──
-    let finalShippingCharge = shippingCharge;
-    let finalCourier = shippingCourier;
-    let finalEtd = shippingEtd;
+    // ── Shipping: always calculated server-side. Client estimates are display
+    // only and must never decide the amount charged or delivery eligibility.
+    let finalShippingCharge: number | undefined;
+    let finalCourier: string | undefined;
+    let finalEtd: string | undefined;
+    let deliveryUnavailable = false;
 
-    if (finalShippingCharge == null) {
-      // Frontend didn't provide an estimate — try Shiprocket server-side
-      try {
-        const deliveryPincode = shippingAddress?.pincode;
-        if (deliveryPincode && deliveryPincode.length === 6) {
-          // Fetch product weights from DB to calculate total weight
-          const productIds = [...new Set(validatedItems.map((vi) => vi.productId))];
-          const products = await Product.find({ _id: { $in: productIds } })
-            .select("weight")
-            .lean();
-          const weightMap = new Map<string, number>(
-            products.map((p) => [String(p._id), Number((p as { weight?: string }).weight ?? 0)]),
-          );
-          let totalWeightKg = 0;
-          for (const vi of validatedItems) {
-            const weightGrams = weightMap.get(vi.productId) ?? 0;
-            totalWeightKg += (weightGrams * vi.quantity) / 1000;
-          }
-          // Minimum weight of 0.1 kg to avoid zero-weight errors
-          if (totalWeightKg < 0.1) totalWeightKg = 0.5;
-
-          // Get store pickup pincode from DB settings (fallback to env)
-          const locations = await getPickupLocations();
-          const pickupData = (locations as { data?: { pickup_locations?: Array<{ pincode: string }> } })?.data;
-          const pickupLocations = pickupData?.pickup_locations;
-          const dbFallbackPincode = await getStorePickupPincode();
-          let pickupPincode = dbFallbackPincode;
-          if (pickupLocations && pickupLocations.length > 0) {
-            pickupPincode = pickupLocations[0]!.pincode;
-          }
-
-          const serviceability = await checkServiceability(
-            pickupPincode,
-            deliveryPincode,
-            totalWeightKg,
-            false,
-          );
-
-          // Shiprocket GET endpoints nest data inside a `data` key
-          const serviceabilityData = (serviceability as { data?: { available_courier_companies?: Array<{ courier_name: string; rate: number; etd: string }> } })?.data;
-          const couriers = serviceabilityData?.available_courier_companies;
-
-          if (couriers && couriers.length > 0) {
-            const cheapest = couriers.reduce(
-              (min, c) => (c.rate < min.rate ? c : min),
-              couriers[0]!,
-            );
-            finalShippingCharge = cheapest.rate;
-            finalCourier = cheapest.courier_name;
-            finalEtd = cheapest.etd;
-          }
-        }
-      } catch (shiprocketError) {
-        logger.warn(shiprocketError, "Shiprocket estimate fallback failed, using default ₹50");
+    try {
+      const deliveryPincode = safeShippingAddress.pincode;
+      const productIds = [...new Set(validatedItems.map((vi) => vi.productId))];
+      const products = await Product.find({ _id: { $in: productIds } })
+        .select("weight")
+        .lean();
+      const weightMap = new Map<string, number>(
+        products.map((p) => [String(p._id), parseWeightKg((p as { weight?: string }).weight)]),
+      );
+      let totalWeightKg = 0;
+      for (const vi of validatedItems) {
+        const weightKg = weightMap.get(vi.productId) ?? 0.5;
+        totalWeightKg += weightKg * vi.quantity;
       }
+      totalWeightKg = Math.max(totalWeightKg, 0.5);
+
+      const locations = await getPickupLocations();
+      const pickupData = (locations as { data?: { pickup_locations?: Array<{ pincode: string }> } })?.data;
+      const pickupLocations = pickupData?.pickup_locations;
+      const dbFallbackPincode = await getStorePickupPincode();
+      const pickupPincode =
+        pickupLocations && pickupLocations.length > 0
+          ? pickupLocations[0]!.pincode
+          : dbFallbackPincode;
+
+      const serviceability = await checkServiceability(
+        pickupPincode,
+        deliveryPincode,
+        totalWeightKg,
+        false,
+      );
+
+      const serviceabilityData = (serviceability as { data?: { available_courier_companies?: Array<{ courier_name: string; rate: number; etd: string }> } })?.data;
+      const couriers = serviceabilityData?.available_courier_companies;
+
+      if (couriers && couriers.length > 0) {
+        const cheapest = couriers.reduce(
+          (min, c) => (c.rate < min.rate ? c : min),
+          couriers[0]!,
+        );
+        finalShippingCharge = cheapest.rate;
+        finalCourier = cheapest.courier_name;
+        finalEtd = cheapest.etd;
+      } else {
+        // The carrier explicitly returned no serviceable courier for this PIN.
+        // Do not accept an order we cannot deliver.
+        deliveryUnavailable = true;
+      }
+    } catch (shiprocketError) {
+      // Temporary carrier/config failure: use the published fallback fee rather
+      // than blocking checkout. A later admin retry/reconciliation still applies.
+      logger.warn(shiprocketError, "Shiprocket estimate unavailable, using default shipping fee");
+    }
+
+    if (deliveryUnavailable) {
+      res.status(422).json({
+        success: false,
+        message: `Delivery is not available for PIN code ${safeShippingAddress.pincode}. Please try another address.`,
+      });
+      return;
     }
 
     const shipping = finalShippingCharge ?? env.DEFAULT_SHIPPING_FEE;
@@ -231,6 +395,12 @@ export const createOrder = async (
       ? Math.max(env.COD_ADVANCE_MIN, Math.round(subtotal * (env.COD_ADVANCE_PERCENT / 100)))
       : 0;
 
+    const guestContactHash = isGuest
+      ? hashGuestContact(safeShippingAddress.email, safeShippingAddress.phone)
+      : undefined;
+    const orderScope = userId
+      ? { userId }
+      : { guestCheckout: true, guestContactHash };
     let orderHash: string | undefined;
     if (idempotencyKey) {
       const cartItemsString = JSON.stringify(orderItems.map(i => ({ product: String(i.productId), quantity: i.quantity })));
@@ -243,7 +413,7 @@ export const createOrder = async (
       // business data → reject as a 409 (key collision bug, not a legit retry).
       const existingOrder = await Order.findOne({
         idempotencyKey,
-        userId,
+        ...orderScope,
         status: { $in: ["pending", "payment_failed"] },
       })
         .select("idempotencyHash orderId pricing.total")
@@ -257,6 +427,20 @@ export const createOrder = async (
           });
           return;
         }
+        let retryGuestToken: string | undefined;
+        if (isGuest) {
+          const access = createGuestAccessToken();
+          retryGuestToken = access.token;
+          await Order.updateOne(
+            { _id: existingOrder._id },
+            {
+              $set: {
+                guestAccessTokenHash: access.hash,
+                guestAccessTokenExpiresAt: access.expiresAt,
+              },
+            },
+          );
+        }
         res.status(200).json({
           success: true,
           message: "Order already created",
@@ -264,6 +448,7 @@ export const createOrder = async (
             orderId: existingOrder.orderId,
             _id: existingOrder._id,
             total: existingOrder.pricing?.total,
+            ...(retryGuestToken ? { guestToken: retryGuestToken } : {}),
           },
         });
         return;
@@ -275,7 +460,7 @@ export const createOrder = async (
       // deduplication of a legitimate repeat purchase.
       const terminalOrder = await Order.findOne({
         idempotencyKey,
-        userId,
+        ...orderScope,
         status: { $nin: ["pending", "payment_failed"] },
       })
         .select("_id")
@@ -290,8 +475,17 @@ export const createOrder = async (
       }
     }
 
+    const guestAccess = isGuest ? createGuestAccessToken() : undefined;
     const order = new Order({
-      userId,
+      ...(userId ? { userId } : {}),
+      guestCheckout: isGuest,
+      ...(guestContactHash ? { guestContactHash } : {}),
+      ...(guestAccess
+        ? {
+            guestAccessTokenHash: guestAccess.hash,
+            guestAccessTokenExpiresAt: guestAccess.expiresAt,
+          }
+        : {}),
       purchaseType,
       idempotencyKey,
       idempotencyHash: orderHash,
@@ -303,9 +497,10 @@ export const createOrder = async (
         shipping,
         total,
       },
-      shippingAddress,
-      billingAddress: billingAddress || shippingAddress,
-      notes: { customer: notes || "" },
+      shippingAddress: safeShippingAddress,
+      // Checkout collects one address; don't accept an unvalidated parallel copy.
+      billingAddress: safeShippingAddress,
+      notes: { customer: (notes || "").trim().slice(0, 500) },
       isGift: isGift || false,
       giftMessage: giftMessage || null,
       giftWrap: giftWrap || false,
@@ -338,38 +533,42 @@ export const createOrder = async (
         orderId: order.orderId,
         _id: order._id,
         total: order.pricing?.total,
+        shipping: order.pricing?.shipping,
+        ...(guestAccess ? { guestToken: guestAccess.token } : {}),
       },
     });
 
-    enqueue("update-profile", {
-      userId: req.user!._id.toString(),
-      updates: (() => {
-        const updates: Record<string, unknown> = {};
-        const user = req.user!;
-        if (!user.mobile) {
-          updates.mobile = Number(shippingAddress.phone);
-          updates.isMobileVerified = true;
-        }
-        if (!user.address) {
-          updates.address = {
-            pincode: Number(shippingAddress.pincode),
-            state: shippingAddress.state,
-            city: shippingAddress.city,
-            street: shippingAddress.street,
-            area: shippingAddress.area,
-            instructions: "",
-          };
-        } else {
-          if (!user.address.pincode)
-            updates["address.pincode"] = Number(shippingAddress.pincode);
-          if (!user.address.state) updates["address.state"] = shippingAddress.state;
-          if (!user.address.city) updates["address.city"] = shippingAddress.city;
-          if (!user.address.street) updates["address.street"] = shippingAddress.street;
-          if (!user.address.area) updates["address.area"] = shippingAddress.area;
-        }
-        return updates;
-      })(),
-    });
+    if (req.user) {
+      const user = req.user;
+      enqueue("update-profile", {
+        userId: String(user._id),
+        updates: (() => {
+          const updates: Record<string, unknown> = {};
+          if (!user.mobile) {
+            updates.mobile = Number(safeShippingAddress.phone);
+            updates.isMobileVerified = true;
+          }
+          if (!user.address) {
+            updates.address = {
+              pincode: Number(safeShippingAddress.pincode),
+              state: safeShippingAddress.state,
+              city: safeShippingAddress.city,
+              street: safeShippingAddress.street,
+              area: safeShippingAddress.area,
+              instructions: "",
+            };
+          } else {
+            if (!user.address.pincode)
+              updates["address.pincode"] = Number(safeShippingAddress.pincode);
+            if (!user.address.state) updates["address.state"] = safeShippingAddress.state;
+            if (!user.address.city) updates["address.city"] = safeShippingAddress.city;
+            if (!user.address.street) updates["address.street"] = safeShippingAddress.street;
+            if (!user.address.area) updates["address.area"] = safeShippingAddress.area;
+          }
+          return updates;
+        })(),
+      });
+    }
   } catch (error) {
     if (error instanceof CartValidationError) {
       res.status(409).json({
@@ -400,12 +599,10 @@ export const createRazorpayOrder = async (
       isCodAdvance?: boolean;
     };
     const userId = req.user?._id;
-    if (!userId) {
-      res.status(401).json({ success: false, message: "Unauthorized" });
-      return;
-    }
+    const order = userId
+      ? await Order.findOne({ orderId, userId })
+      : await findGuestOrder(req, orderId);
 
-    const order = await Order.findOne({ orderId, userId });
     if (!order) {
       res.status(404).json({ success: false, message: "Order not found" });
       return;
@@ -418,11 +615,15 @@ export const createRazorpayOrder = async (
       return;
     }
 
+    const payableAmount = isCodAdvance
+      ? (order.pricing?.advance ?? 0)
+      : (order.pricing?.total ?? 0);
+
     if (order.payment?.razorpay?.orderId) {
       res.status(200).json({
         success: true,
         razorpayOrderId: order.payment.razorpay.orderId,
-        amount: order.pricing?.total,
+        amount: payableAmount,
         currency: "INR",
         keyId: env.RAZORPAY_KEY_ID,
       });
@@ -430,14 +631,12 @@ export const createRazorpayOrder = async (
     }
 
     const options = {
-      amount: isCodAdvance
-        ? (order.pricing?.advance ?? 0) * 100
-        : (order.pricing?.total ?? 0) * 100,
+      amount: Math.round(payableAmount * 100),
       currency: "INR",
       receipt: order.orderId,
       notes: {
         orderId: order.orderId,
-        userId: userId.toString(),
+        userId: userId ? String(userId) : "guest",
       },
     };
 
@@ -457,7 +656,7 @@ export const createRazorpayOrder = async (
     res.status(200).json({
       success: true,
       razorpayOrderId: razorpayOrder.id,
-      amount: isCodAdvance ? 100 : order.pricing?.total,
+      amount: payableAmount,
       currency: "INR",
       keyId: env.RAZORPAY_KEY_ID,
     });
@@ -620,14 +819,15 @@ export const verifyPayment = async (
       };
 
     const userId = req.user?._id;
-    if (!userId) {
-      res.status(401).json({ success: false, message: "Unauthorized" });
+    const orderQuery = userId
+      ? Order.findOne({ orderId, userId })
+      : findGuestOrder(req, orderId);
+    if (!orderQuery) {
+      res.status(404).json({ success: false, message: "Order not found" });
       return;
     }
 
-    const order = await Order.findOne({ orderId, userId }).populate(
-      "items.productId",
-    );
+    const order = await orderQuery.populate("items.productId");
     if (!order) {
       res.status(404).json({ success: false, message: "Order not found" });
       return;
@@ -638,26 +838,13 @@ export const verifyPayment = async (
       .update(`${razorpay_order_id}|${razorpay_payment_id}`)
       .digest("hex");
 
-    const sigVerified = crypto.timingSafeEqual(
-      Buffer.from(generatedSignature, "hex"),
-      Buffer.from(razorpay_signature, "hex"),
-    );
-    if (!sigVerified) {
-      order.status = "payment_failed";
-      if (order.payment) {
-        order.payment.status = "failed";
-      }
-      await order.save();
-
-      await sendEmail(order.shippingAddress?.email ?? "", "paymentFailed", {
-        orderId: order.orderId,
-        customerName: order.shippingAddress?.fullName || "Customer",
-        orderTotal: `₹${order.pricing?.total}`,
-        contactEmail: env.MY_GMAIL,
-      }).catch((err) =>
-        logger.error(err, "Failed to send payment failure email"),
+    const sigVerified =
+      /^[a-f0-9]{64}$/i.test(razorpay_signature) &&
+      crypto.timingSafeEqual(
+        Buffer.from(generatedSignature, "hex"),
+        Buffer.from(razorpay_signature, "hex"),
       );
-
+    if (!sigVerified) {
       res.status(400).json({
         success: false,
         message: "Payment verification failed",
@@ -665,18 +852,43 @@ export const verifyPayment = async (
       return;
     }
 
+    // Idempotent retry: a captured payment must never decrement stock or issue
+    // a new package/OTP a second time. A different payment for an already-paid
+    // order is rejected rather than treated as another successful checkout.
+    if (order.payment?.verified) {
+      if (order.payment.razorpay?.paymentId === razorpay_payment_id) {
+        res.status(200).json({
+          success: true,
+          message: "Payment already verified",
+          order: {
+            orderId: order.orderId,
+            status: order.status,
+            deliveryOTP: null,
+            packageId: order.packageId,
+            alreadyVerified: true,
+          },
+        });
+        return;
+      }
+      res.status(409).json({
+        success: false,
+        message: "This order has already been paid with a different payment",
+      });
+      return;
+    }
+
     // O9: Before processing, verify the payment is actually captured on Razorpay
-    let razorpayPaymentState: { status: string } | null = null;
+    let razorpayPaymentState: { status: string; order_id?: string | null; currency: string; amount: number | string };
     try {
       razorpayPaymentState = await razorpay.payments.fetch(
         razorpay_payment_id,
-      ) as { status: string };
+      );
     } catch {
-      // If fetch fails, continue with normal flow — the signature check already passed
-      logger.warn({ razorpay_payment_id }, "Razorpay payment fetch failed, continuing with signature verification only");
+      res.status(503).json({ success: false, message: "Payment confirmation is temporarily unavailable. Try again shortly." });
+      return;
     }
-    if (razorpayPaymentState && razorpayPaymentState.status !== "captured" && razorpayPaymentState.status !== "authorized") {
-      res.status(400).json({ success: false, message: "Payment not captured" });
+    if (razorpayPaymentState.status !== "captured") {
+      res.status(409).json({ success: false, message: "Payment capture is pending or unsuccessful." });
       return;
     }
 
@@ -690,11 +902,14 @@ export const verifyPayment = async (
     }
 
     // P3: Always validate amount — for COD-advance check against the advance, for full payment check total
-    const expectedAmount = order.payment?.codAdvance
+    const expectedAmount = Math.round(order.payment?.codAdvance
       ? (order.pricing?.advance ?? 0) * 100
-      : (order.pricing?.total ?? 0) * 100;
+      : (order.pricing?.total ?? 0) * 100);
 
-    if (razorpayOrderDetails.amount !== expectedAmount) {
+    if (razorpayPaymentState.order_id !== razorpay_order_id ||
+        razorpayPaymentState.currency !== "INR" ||
+        Number(razorpayPaymentState.amount) !== expectedAmount ||
+        Number(razorpayOrderDetails.amount) !== expectedAmount) {
       res.status(400).json({ success: false, message: "Amount mismatch" });
       return;
     }
@@ -747,14 +962,29 @@ export const verifyPayment = async (
         );
       await Promise.all(restorePromises);
 
+      // The payment was captured but stock disappeared first. Never leave this
+      // order looking fulfilled, and flag the refund for operations.
+      order.status = "cancelled";
+      order.cancellation = {
+        reason: "Stock unavailable after successful payment",
+        cancelledBy: "system",
+        cancelledAt: new Date(),
+        refundStatus: "pending",
+        refundAmount: order.pricing?.total,
+      };
+      if (order.payment) {
+        order.payment.status = "completed";
+      }
+      await order.save();
+
       res.status(409).json({
         success: false,
-        message: `Insufficient stock for item: ${order.items[failedIndex]!.name}`,
+        message: `Insufficient stock for item: ${order.items[failedIndex]!.name}. Your payment was captured; support will process a refund.`,
       });
       return;
     }
 
-    if (order.purchaseType === "cart") {
+    if (order.purchaseType === "cart" && userId) {
       await Cart.findOneAndUpdate(
         { user: userId },
         { $set: { items: [] } },
@@ -913,6 +1143,40 @@ export const getOrder = async (req: Request, res: Response): Promise<void> => {
     res.status(500).json({
       success: false,
       message: "Failed to fetch order",           error: "Internal Server Error",
+    });
+  }
+};
+
+// 6b. Get Guest Order — scoped to the guest order token only.
+export const getGuestOrder = async (
+  req: Request,
+  res: Response,
+): Promise<void> => {
+  try {
+    const { orderId } = req.params as { orderId: string };
+    const orderQuery = findGuestOrder(req, orderId);
+    if (!orderQuery) {
+      res.status(404).json({ success: false, message: "Order not found" });
+      return;
+    }
+
+    const order = await orderQuery
+      .populate("items.productId", "name images slug")
+      .populate("items.colorId", "name code")
+      .select("-payment.razorpay.signature")
+      .lean();
+
+    if (!order) {
+      res.status(404).json({ success: false, message: "Order not found" });
+      return;
+    }
+
+    res.status(200).json({ success: true, order });
+  } catch (error) {
+    logger.error(error, "Get Guest Order Error");
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch order",
     });
   }
 };
@@ -1307,10 +1571,12 @@ export const handleWebhook = async (
       return;
     }
 
-    const sigVerified = crypto.timingSafeEqual(
-      Buffer.from(expectedSignature, "hex"),
-      Buffer.from(signature, "hex"),
-    );
+    const sigVerified =
+      /^[a-f0-9]{64}$/i.test(signature) &&
+      crypto.timingSafeEqual(
+        Buffer.from(expectedSignature, "hex"),
+        Buffer.from(signature, "hex"),
+      );
     if (!sigVerified) {
       res.status(400).json({ error: "Invalid signature" });
       return;
@@ -1324,6 +1590,16 @@ export const handleWebhook = async (
           : req.body;
     const event = eventPayload?.event;
     const payload = eventPayload?.payload?.refund?.entity;
+
+    if (
+      (event === "refund.created" ||
+        event === "refund.processed" ||
+        event === "refund.failed") &&
+      !payload?.id
+    ) {
+      res.status(400).json({ error: "Refund payload is missing an id" });
+      return;
+    }
 
     switch (event) {
       case "refund.created":
@@ -1364,14 +1640,14 @@ export const confirmCODOrder = async (
   try {
     const { orderId } = req.body as { orderId: string };
     const userId = req.user?._id;
-    if (!userId) {
-      res.status(401).json({ success: false, message: "Unauthorized" });
+    const orderQuery = userId
+      ? Order.findOne({ orderId, userId })
+      : findGuestOrder(req, orderId);
+    if (!orderQuery) {
+      res.status(404).json({ success: false, message: "Order not found" });
       return;
     }
-
-    const order = await Order.findOne({ orderId, userId }).populate(
-      "items.productId",
-    );
+    const order = await orderQuery.populate("items.productId");
     if (!order) {
       res.status(404).json({ success: false, message: "Order not found" });
       return;
@@ -1416,7 +1692,7 @@ export const confirmCODOrder = async (
       status: "confirmed",
       timestamp: new Date(),
       note: "Order confirmed with Cash on Delivery",
-      updatedBy: userId,
+      ...(userId ? { updatedBy: userId } : {}),
     });
 
     const deliveryOTP = generateOTP();
@@ -1458,7 +1734,7 @@ export const confirmCODOrder = async (
       return;
     }
 
-    if (order.purchaseType === "cart") {
+    if (order.purchaseType === "cart" && userId) {
       await Cart.findOneAndUpdate(
         { user: userId },
         { $set: { items: [] } },

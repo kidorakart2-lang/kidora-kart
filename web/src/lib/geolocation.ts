@@ -23,10 +23,22 @@ export interface DetectedAddress {
 
 export type LocationResult =
   | { ok: true; address: DetectedAddress }
-  | { ok: false; reason: "denied" | "unsupported" | "api" | "outside-india" };
+  | {
+      ok: false;
+      reason:
+        | "denied"
+        | "unsupported"
+        | "api"
+        | "outside-india"
+        | "inaccurate"
+        | "timeout"
+        | "no-match";
+    };
 
 const GEOLOCATION_TIMEOUT_MS = 10000;
 const GEOLOCATION_MAX_AGE_MS = 600000; // 10 min — cached position is fine
+// A low-accuracy fix can point to the wrong locality/PIN. Do not prefill then.
+const MAX_USEFUL_ACCURACY_METERS = 1500;
 const AUTO_DETECT_SESSION_FLAG = "geoAutoDetectAttempted";
 
 /** True if this browser can use the Geolocation API (secure context required). */
@@ -73,19 +85,36 @@ export function detectLocation(): Promise<LocationResult> {
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
-        const { latitude, longitude } = position.coords;
+        const { latitude, longitude, accuracy } = position.coords;
+        if (Number.isFinite(accuracy) && accuracy > MAX_USEFUL_ACCURACY_METERS) {
+          resolve({ ok: false, reason: "inaccurate" });
+          return;
+        }
+
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), GEOLOCATION_TIMEOUT_MS);
         try {
           const response = await fetch("/api/website/location/reverse-geocode", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ lat: latitude, lng: longitude }),
+            signal: controller.signal,
           });
 
           if (!response.ok) {
-            resolve({
-              ok: false,
-              reason: response.status === 422 ? "outside-india" : "api",
-            });
+            const body = (await response.json().catch(() => ({}))) as {
+              _message?: string;
+            };
+            if (response.status === 422) {
+              resolve({
+                ok: false,
+                reason: /outside india/i.test(body._message ?? "")
+                  ? "outside-india"
+                  : "no-match",
+              });
+            } else {
+              resolve({ ok: false, reason: "api" });
+            }
             return;
           }
 
@@ -94,13 +123,21 @@ export function detectLocation(): Promise<LocationResult> {
             _data?: DetectedAddress;
           };
           if (!data._status || !data._data) {
-            resolve({ ok: false, reason: "api" });
+            resolve({ ok: false, reason: "no-match" });
             return;
           }
 
           resolve({ ok: true, address: data._data });
-        } catch {
-          resolve({ ok: false, reason: "api" });
+        } catch (error) {
+          resolve({
+            ok: false,
+            reason:
+              error instanceof DOMException && error.name === "AbortError"
+                ? "timeout"
+                : "api",
+          });
+        } finally {
+          clearTimeout(timeout);
         }
       },
       (error) => {
@@ -111,9 +148,9 @@ export function detectLocation(): Promise<LocationResult> {
         } else if (error.code === 2) {
           resolve({ ok: false, reason: "api" });
         } else if (error.code === 3) {
-          resolve({ ok: false, reason: "api" });
+          resolve({ ok: false, reason: "timeout" });
         } else {
-          resolve({ ok: false, reason: "denied" });
+          resolve({ ok: false, reason: "api" });
         }
       },
       {

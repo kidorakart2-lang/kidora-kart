@@ -15,7 +15,6 @@ import TagsInput from "../TagsInput";
 import AiAssistButton from "@/components/ai-assist-button";
 import { Cloud, ChevronDown, X, Sparkles, Loader2, Plus } from "lucide-react";
 import type { ProductFormData, BooleanKeys, ProductVariant } from "@/lib/types";
-import { AGE_OPTIONS } from "@/lib/products-api";
 
 type VariantField = keyof Pick<ProductVariant, "name" | "quantity" | "price" | "mrp">;
 
@@ -47,8 +46,6 @@ interface ProductFormProps {
   setSelectedSubSubCategory: (v: string[]) => void;
   selectedColors: string[];
   setSelectedColors: (v: string[]) => void;
-  selectedMaterials: string[];
-  setSelectedMaterials: (v: string[]) => void;
   removeImagesUrl: string[];
   toggleRemoveImagesUrl: (url: string) => void;
   removeGiftImagesUrl: string[];
@@ -57,7 +54,6 @@ interface ProductFormProps {
   subCategories: { _id: string; name: string }[];
   subSubCategories: { _id: string; name: string }[];
   colors: { _id: string; name: string; code: string }[];
-  materials: { _id: string; name: string }[];
   tagLoading: boolean;
   handleAutoTag: () => void;
   handleMainImageChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -105,10 +101,10 @@ export default function ProductForm({
   selectedSubCategory, setSelectedSubCategory,
   selectedSubSubCategory, setSelectedSubSubCategory,
   selectedColors, setSelectedColors,
-  selectedMaterials, setSelectedMaterials,
+
   removeImagesUrl, toggleRemoveImagesUrl,
   removeGiftImagesUrl, toggleRemoveGiftImagesUrl,
-  categories, subCategories, subSubCategories, colors, materials,
+  categories, subCategories, subSubCategories, colors,
   tagLoading, handleAutoTag,
   handleMainImageChange, handleAdditionalImageChange,
   handleGiftImageChange,
@@ -148,26 +144,13 @@ export default function ProductForm({
               context={{
                 name: formData.name,
                 category: selectedCategory.length ? categories.filter((c) => selectedCategory.includes(c._id)).map((c) => c.name).join(", ") : "",
-                material: selectedMaterials.length ? materials.filter((m) => selectedMaterials.includes(m._id)).map((m) => m.name).join(", ") : "",
+
                 type: formData.type, weight: formData.weight, price: formData.price,
               }}
               onResult={(text) => setFormData({ ...formData, description: text })}
             />
           </div>
           <Textarea id="description" value={formData.description} onChange={u("description")} placeholder="Enter full description" className="min-h-[120px]" required />
-        </div>
-        <div className="space-y-2 pt-4 border-t">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="shortDescription">Short Description</Label>
-            <AiAssistButton
-              context={{ name: formData.name, category: selectedCategory.length ? categories.filter((c) => selectedCategory.includes(c._id)).map((c) => c.name).join(", ") : "", material: selectedMaterials.length ? materials.filter((m) => selectedMaterials.includes(m._id)).map((m) => m.name).join(", ") : "", type: formData.type, price: formData.price }}
-              onResult={(text) => setFormData({ ...formData, shortDescription: text })}
-              label="Generate Short Desc"
-              endpoint="/api/admin/ai/generate-short-description"
-            />
-          </div>
-          <p className="text-xs text-muted-foreground">A concise 1-2 sentence summary shown on product cards and search results.</p>
-          <Input id="shortDescription" value={formData.shortDescription} onChange={u("shortDescription")} placeholder="e.g. A fun and educational building set for curious young minds" />
         </div>
       </FormSection>
 
@@ -191,10 +174,6 @@ export default function ProductForm({
             <NewMultiSelect category={colors} categoryId={selectedColors} setCategoryId={setSelectedColors} placeholder="Select colors..." />
           </div>
           <div className="space-y-2">
-            <Label>Materials</Label>
-            <NewMultiSelect category={materials} categoryId={selectedMaterials} setCategoryId={setSelectedMaterials} placeholder="Select materials..." />
-          </div>
-          <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label>Tags</Label>
               <Button type="button" variant="outline" size="sm" disabled={!formData.name || tagLoading} onClick={handleAutoTag} className="gap-2">
@@ -209,24 +188,12 @@ export default function ProductForm({
         </div>
       </FormSection>
 
-      {/* Section 4: Dimensions */}
-      <FormSection title="Dimensions" defaultOpen={!isMobile}>
+      {/* Section 4: Product details */}
+      <FormSection title="Product details" defaultOpen={!isMobile}>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-4">
           <div className="space-y-2">
             <Label htmlFor="weight">Weight (g) *</Label>
             <Input id="weight" value={formData.weight} onChange={u("weight")} placeholder="e.g. 15" required />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="length">Length (cm)</Label>
-            <Input type="number" id="length" value={formData.length} onChange={u("length")} placeholder="e.g. 25" min="0" step="0.1" />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="height">Height (cm)</Label>
-            <Input type="number" id="height" value={formData.height} onChange={u("height")} placeholder="e.g. 15" min="0" step="0.1" />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="breadth">Breadth (cm)</Label>
-            <Input type="number" id="breadth" value={formData.breadth} onChange={u("breadth")} placeholder="e.g. 10" min="0" step="0.1" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="sku">SKU</Label>
@@ -239,12 +206,12 @@ export default function ProductForm({
               className={!editingProduct ? "bg-muted/50 cursor-not-allowed" : ""}
             />
             {!editingProduct && (
-              <p className="text-xs text-muted-foreground">SKU is auto-generated server-side (format: <span className="font-mono">TOY-YYMMDD-XXXX</span>). You can edit it after creating the product.</p>
+              <p className="text-xs text-muted-foreground">SKU is auto-generated server-side (format: <span className="font-mono">YYMMDD-XXXX</span>). You can edit it after creating the product.</p>
             )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="type">Type</Label>
-            <Input id="type" value={formData.type} onChange={u("type")} placeholder="e.g. Educational, Puzzle, Outdoor" />
+            <Input id="type" value={formData.type} onChange={u("type")} placeholder="e.g. Stud earrings, choker, cuff" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="videoUrl">Video URL</Label>
@@ -282,23 +249,6 @@ export default function ProductForm({
             <Label htmlFor="order">Display Order</Label>
             <Input type="number" id="order" value={formData.order} onChange={(e) => setFormData({ ...formData, order: parseInt(e.target.value) || 0 })} placeholder="Enter display order" min="0" />
           </div>
-        </div>
-      </FormSection>
-
-      {/* Section 5: Age */}
-      <FormSection title="Age" defaultOpen={!isMobile}>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pb-4">
-          {(["minimumAge", "idealAge", "maximumAge"] as const).map((field) => (
-            <div key={field} className="space-y-2">
-              <Label htmlFor={field}>{field === "minimumAge" ? "Minimum" : field === "idealAge" ? "Ideal" : "Maximum"} Age</Label>
-              <Select value={formData[field]} onValueChange={(val) => setFormData({ ...formData, [field]: val })}>
-                <SelectTrigger id={field}><SelectValue placeholder={`Select ${field.replace("Age", "")} age`} /></SelectTrigger>
-                <SelectContent>
-                  {AGE_OPTIONS.map((opt) => (<SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>))}
-                </SelectContent>
-              </Select>
-            </div>
-          ))}
         </div>
       </FormSection>
 

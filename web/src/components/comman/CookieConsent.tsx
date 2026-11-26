@@ -24,7 +24,8 @@ export default function CookieConsent() {
 
   return (
     <div
-      role="dialog"
+      data-cookie-notice
+      role="region"
       aria-label="Cookie consent"
       className="fixed bottom-0 left-0 right-0 z-[9999] border-t border-brand-200/50 bg-gradient-to-r from-brand-50 via-white to-brand-50 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] p-4 md:p-5"
     >
@@ -46,14 +47,14 @@ export default function CookieConsent() {
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={accept}
-            className="cursor-pointer rounded-lg bg-brand-700 px-5 py-2 text-sm font-medium text-background transition-all hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2"
+            className="cursor-pointer min-h-11 rounded-lg bg-brand-700 px-5 py-2 text-sm font-medium text-background transition-all hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2"
           >
             Got it
           </button>
           <button
             onClick={accept}
             aria-label="Close cookie notice"
-            className="cursor-pointer rounded-lg p-2 text-muted-foreground transition-colors hover:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand-400"
+            className="cursor-pointer flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand-400"
           >
             <X className="h-4 w-4" />
           </button>

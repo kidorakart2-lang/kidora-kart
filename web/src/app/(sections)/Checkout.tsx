@@ -5,6 +5,10 @@ import {
   createRazorpayOrder,
   verifyPayment,
   removeCartItemByProduct,
+  createGuestOrder,
+  createGuestRazorpayOrder,
+  verifyGuestPayment,
+  saveGuestOrderToken,
 } from "@/lib/orderService";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSelector, useDispatch } from "react-redux";
@@ -12,6 +16,7 @@ import type { RootState } from "@/redux/store/store";
 import OrederSummery from "@/components/comman/OrederSummery";
 import { useProductsByIds, useProduct } from "@/lib/useProduct";
 import { useShippingEstimate } from "@/lib/useShippingEstimate";
+import { usePincodeLookup } from "@/lib/usePincodeLookup";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -27,12 +32,9 @@ import { getAuthToken } from "@/lib/cookies";
 import {
   detectLocation,
   isGeolocationSupported,
-  hasAutoDetectRanThisSession,
-  markAutoDetectRanThisSession,
   type DetectedAddress,
 } from "@/lib/geolocation";
-import { openLoginModal } from "@/redux/features/uiSlice";
-import { removeFromCart, setBuyNowItem } from "@/redux/features/cart";
+import { clearGuestCart, removeFromCart, setBuyNowItem } from "@/redux/features/cart";
 import { useProfileBootstrap } from "@/hooks/useProfileBootstrap";
 import type { CheckoutFormData, OrderSummaryCartItem, ProductData } from "@/types";
 import { ArrowLeft, Trash2, AlertTriangle } from "lucide-react";
@@ -81,7 +83,6 @@ export default function Checkout() {
   // Geolocation auto-fill state
   const [detectingLocation, setDetectingLocation] = useState(false);
   const [locationFilled, setLocationFilled] = useState(false);
-  const autoDetectAttemptedRef = useRef(false);
   const geolocationSupported = isGeolocationSupported();
 
   const logo = useSelector((state: RootState) => state.logo.logo);
@@ -184,7 +185,14 @@ export default function Checkout() {
       const savedData = sessionStorage.getItem("checkoutOrderData");
       if (savedData) {
         try {
-          return JSON.parse(savedData);
+          const parsed = JSON.parse(savedData) as CheckoutFormData;
+          return {
+            ...parsed,
+            shippingAddress: {
+              ...parsed.shippingAddress,
+              landmark: parsed.shippingAddress.landmark ?? "",
+            },
+          };
         } catch (e) {
           // Invalid JSON, ignore
         }
@@ -200,6 +208,7 @@ export default function Checkout() {
         city: user?.address?.city || "",
         state: user?.address?.state || "",
         pincode: String(user?.address?.pincode ?? ""),
+        landmark: "",
         instructions: user?.address?.instructions || "",
       },
       notes: "",
@@ -240,33 +249,8 @@ export default function Checkout() {
     setLocationFilled(true);
   };
 
-  // Auto-detect for guest checkout on entry (once per session).
-  // Logged-in users skip auto-detect — their profile address takes precedence —
-  // but can still use the manual "Detect Location" button.
-  useEffect(() => {
-    const isGuest = !isLoggedIn && !getAuthToken();
-    if (!isGuest) return;
-    if (hasAutoDetectRanThisSession()) return;
-    if (autoDetectAttemptedRef.current) return;
-
-    const sa = orderData.shippingAddress;
-    const hasAddress = sa.pincode || sa.city || sa.street || sa.area;
-    if (hasAddress) return;
-
-    autoDetectAttemptedRef.current = true;
-    markAutoDetectRanThisSession();
-
-    // Auto-detect is silent — it must not flash the manual button's
-    // "Detecting..." state, so we avoid setDetectingLocation here.
-    detectLocation().then((result) => {
-      // Silent no-op on all failure reasons (denied / unsupported / api / outside-india)
-      if (!result.ok) return;
-      applyDetectedAddress(result.address);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoggedIn]);
-
-  // Manual "Detect Location" — available to everyone (guests + logged-in users).
+  // Location permission is optional and only requested from the explicit
+  // "Detect Location" button — never automatically on checkout entry.
   const handleDetectLocation = async () => {
     if (detectingLocation) return;
     setDetectingLocation(true);
@@ -275,11 +259,17 @@ export default function Checkout() {
 
     if (!result.ok) {
       if (result.reason === "denied") {
-        toast.error("Location permission denied. Please enter your address manually.");
+        toast.error("Location permission denied. Enter your address or PIN code manually.");
       } else if (result.reason === "outside-india") {
         toast.error("We only deliver within India. Please enter your address manually.");
       } else if (result.reason === "unsupported") {
-        toast.error("Location detection is not supported on this device.");
+        toast.error("Location detection is not supported on this device. Enter your address manually.");
+      } else if (result.reason === "inaccurate") {
+        toast.error("Your location is too imprecise to fill the address. Please enter it manually or search by PIN.");
+      } else if (result.reason === "timeout") {
+        toast.error("Location detection timed out. Please try again or enter your address manually.");
+      } else if (result.reason === "no-match") {
+        toast.error("We could not find a street address for that location. Enter it manually or search by PIN.");
       } else {
         toast.error("Could not detect your location. Please try again or enter it manually.");
       }
@@ -289,6 +279,45 @@ export default function Checkout() {
     applyDetectedAddress(result.address);
     toast.success("Location detected — address filled in. Please review it before paying.");
   };
+
+  // PIN → locality fallback. Prefills only fields the customer has left empty;
+  // manual corrections are never overwritten.
+  const pincodeLookup = usePincodeLookup(orderData.shippingAddress.pincode);
+  const appliedPincodeLookupRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const found = pincodeLookup.data;
+    if (!found || !found.pincode) return;
+    if (found.pincode !== orderData.shippingAddress.pincode) return;
+    if (appliedPincodeLookupRef.current === found.pincode) return;
+    appliedPincodeLookupRef.current = found.pincode;
+
+    setOrderData((prev) => {
+      if (prev.shippingAddress.pincode !== found.pincode) return prev;
+      return {
+        ...prev,
+        shippingAddress: {
+          ...prev.shippingAddress,
+          area: prev.shippingAddress.area || found.area,
+          city: prev.shippingAddress.city || found.city,
+          state: prev.shippingAddress.state || found.state,
+        },
+      };
+    });
+  }, [pincodeLookup.data, orderData.shippingAddress.pincode]);
+
+  const pincodeLookupStatus: "idle" | "loading" | "found" | "not-found" | "error" =
+    orderData.shippingAddress.pincode.length !== 6
+      ? "idle"
+      : pincodeLookup.isDebouncing || pincodeLookup.isFetching
+        ? "loading"
+        : pincodeLookup.isError
+          ? "error"
+          : pincodeLookup.isSuccess
+            ? pincodeLookup.data
+              ? "found"
+              : "not-found"
+            : "idle";
 
   const [showAddressPrompt, setShowAddressPrompt] = useState(false);
 
@@ -308,12 +337,18 @@ export default function Checkout() {
   // AbortController cleanup, and background refetching.
   const {
     data: shippingEstimate,
-    isFetching,
-    refetch,
+    isFetching: isFetchingShipping,
+    refetch: refetchShipping,
   } = useShippingEstimate(
     orderData.shippingAddress.pincode,
     estimateItems,
   );
+
+  // An explicit "no courier" answer must block payment. A temporary carrier
+  // failure is different: the server can still apply its published fallback.
+  const deliveryUnavailable =
+    shippingEstimate?.available === false &&
+    shippingEstimate.temporaryUnavailable !== true;
 
   // Helper to load address from profile
   const loadProfileAddress = () => {
@@ -330,6 +365,7 @@ export default function Checkout() {
         city: user.address?.city || "",
         state: user.address?.state || "",
         pincode: user.address?.pincode || "",
+        landmark: prev.shippingAddress.landmark || "",
         instructions: user.address?.instructions || "",
       },
     }));
@@ -374,6 +410,7 @@ export default function Checkout() {
             state: prev.shippingAddress.state || user.address?.state || "",
             pincode:
               prev.shippingAddress.pincode || user.address?.pincode || "",
+            landmark: prev.shippingAddress.landmark || "",
             instructions:
               prev.shippingAddress.instructions ||
               user.address?.instructions ||
@@ -383,26 +420,6 @@ export default function Checkout() {
       }
     }
   }, [user, isLoggedIn]);
-
-  // Handle guest checkout - open login modal and store mobile for callback
-  const handleGuestCheckout = () => {
-    // Save current order data to sessionStorage before navigating
-    sessionStorage.setItem("checkoutOrderData", JSON.stringify(orderData));
-
-    // Store mobile number in localStorage for google callback to use
-    if (orderData.shippingAddress.phone) {
-      localStorage.setItem("checkoutMobile", orderData.shippingAddress.phone);
-    }
-    // Store return URL to come back after login
-    localStorage.setItem(
-      "googleLoginReturnTo",
-      `/checkout?type=${purchaseType}`,
-    );
-    // Open login modal with delay to prevent dialog conflict (if coming from COD dialog)
-    setTimeout(() => {
-      dispatch(openLoginModal());
-    }, 300);
-  };
 
   // Load Razorpay script with retry
   const loadRazorpayScript = async (retries = 2): Promise<boolean> => {
@@ -428,20 +445,19 @@ export default function Checkout() {
     try {
       const isGuest = !isLoggedIn && !getAuthToken();
 
-      if (testError(orderData, isGuest)) {
+      if (testError(orderData)) {
         setTimeout(() => {
           setAlert({
-            title: `Please Fill ${testError(orderData, isGuest)}`,
+            title: `Please Fill ${testError(orderData)}`,
             open: true,
           });
         }, 300);
         return;
       }
 
-      // Check if user is logged in, if not, open login modal
-      if (isGuest) {
-        handleGuestCheckout();
-        return; // User will be redirected back after login
+      if (deliveryUnavailable) {
+        toast.error("Delivery is not available for this PIN code. Please use another address.");
+        return;
       }
 
       setLoading(true);
@@ -453,30 +469,45 @@ export default function Checkout() {
         idempotencyKeyRef.current = generateIdempotencyKey();
       }
 
+      // Guests have no server cart. Send the local cart lines so the server can
+      // re-price and validate each one against the live catalogue.
+      const payloadItems = cartItems
+        .filter((item) => !!item.product?._id)
+        .map((item) => {
+          const variant = item as {
+            color?: { _id?: string };
+            colorId?: string | null;
+            variantId?: string | null;
+          };
+          return {
+            productId: item.product!._id,
+            colorId: variant.color?._id ?? variant.colorId ?? undefined,
+            quantity: item.quantity,
+            ...(variant.variantId ? { variantId: variant.variantId } : {}),
+          };
+        });
+
       const orderPayload = {
         purchaseType,
         ...orderData,
-        ...(purchaseType == "direct" && {
-        items: (Array.isArray(buyNowItem) ? buyNowItem : [buyNowItem]).map(
-          (item) => ({
-            productId: item.productId,
-            colorId: item.colorId ?? undefined,
-            quantity: item.quantity,
-            ...(item.variantId ? { variantId: item.variantId } : {}),
-          }),
-        ),
-      }),
+        ...(isGuest || purchaseType === "direct" ? { items: payloadItems } : {}),
         isCodAdvance,
         idempotencyKey: idempotencyKeyRef.current,
-        shippingCharge: shippingEstimate?.estimatedCharge,
-        shippingCourier: shippingEstimate?.courierName,
-        shippingEtd: shippingEstimate?.etd,
       };
 
-      const createOrderResponse = await createOrder(orderPayload);
+      const createOrderResponse = isGuest
+        ? await createGuestOrder(orderPayload)
+        : await createOrder(orderPayload);
       const { orderId } = createOrderResponse.order;
+      const guestToken: string | undefined = createOrderResponse.order.guestToken;
+      if (isGuest) {
+        if (!guestToken) throw new Error("Guest checkout token missing");
+        saveGuestOrderToken(orderId, guestToken);
+      }
 
-      const razorpayResponse = await createRazorpayOrder(orderId, isCodAdvance);
+      const razorpayResponse = isGuest
+        ? await createGuestRazorpayOrder(orderId, guestToken!, isCodAdvance)
+        : await createRazorpayOrder(orderId, isCodAdvance);
       const { razorpayOrderId, amount, currency, keyId } = razorpayResponse;
 
       const res = await loadRazorpayScript();
@@ -509,18 +540,32 @@ export default function Checkout() {
           // Step 5: Verify payment on backend
           setLoading(true);
           try {
-            const verifyResponse = await verifyPayment({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-              orderId: orderId,
-            });
+            const verifyResponse = isGuest
+              ? await verifyGuestPayment(
+                  {
+                    razorpay_order_id: response.razorpay_order_id,
+                    razorpay_payment_id: response.razorpay_payment_id,
+                    razorpay_signature: response.razorpay_signature,
+                    orderId: orderId,
+                  },
+                  guestToken!,
+                )
+              : await verifyPayment({
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature: response.razorpay_signature,
+                  orderId: orderId,
+                });
 
             if (verifyResponse.success) {
               setLoading(false);
+              if (isGuest) {
+                dispatch(clearGuestCart());
+                sessionStorage.removeItem("checkoutOrderData");
+              }
               // Redirect to order success page
               router.push(
-                `/order-success?orderId=${orderId}&otp=${verifyResponse.order.deliveryOTP}&packageId=${verifyResponse.order.packageId}`,
+                `/order-success?orderId=${orderId}&otp=${verifyResponse.order.deliveryOTP}&packageId=${verifyResponse.order.packageId}${isGuest ? "&guest=1" : ""}`,
               );
             } else {
               setAlert({
@@ -705,20 +750,18 @@ export default function Checkout() {
               setShowAddressPrompt={setShowAddressPrompt}
               loadProfileAddress={loadProfileAddress}
               shippingEstimate={shippingEstimate}
-              isFetching={isFetching}
-              onCheckPincode={() => refetch()}
+              isFetching={isFetchingShipping}
+              onCheckPincode={() => {
+                refetchShipping();
+                void pincodeLookup.refetch();
+              }}
               geolocationSupported={geolocationSupported}
               detectingLocation={detectingLocation}
               locationFilled={locationFilled}
               onDetectLocation={handleDetectLocation}
               isLoggedIn={isLoggedIn}
-              onEmailClick={() => {
-                sessionStorage.setItem("checkoutOrderData", JSON.stringify(orderData));
-                localStorage.setItem("googleLoginReturnTo", `/checkout?type=${purchaseType}`);
-                setTimeout(() => {
-                  dispatch(openLoginModal());
-                }, 300);
-              }}
+              pincodeLookupStatus={pincodeLookupStatus}
+              deliveryUnavailable={deliveryUnavailable}
             />
 
             {purchaseType == "direct" &&
@@ -797,6 +840,14 @@ export default function Checkout() {
                   onPayOnline={() => handlePayment(false)}
                   onCashOnDelivery={() => handlePayment(true)}
                   loading={loading}
+                  disabled={deliveryUnavailable || isFetchingShipping}
+                  disabledReason={
+                    deliveryUnavailable
+                      ? "Delivery is not available for this PIN code. Please change your address."
+                      : isFetchingShipping
+                        ? "Checking delivery availability for your PIN code…"
+                        : undefined
+                  }
                 />
             </div>
           </div>
@@ -901,30 +952,21 @@ export default function Checkout() {
   );
 }
 
-const testError = (orderData: CheckoutFormData, isGuest = false) => {
+const testError = (orderData: CheckoutFormData) => {
   const { shippingAddress } = orderData;
 
-  // For guest checkout, email is not required as it comes from Google Sign-In
-  const requiredFields = isGuest
-    ? {
-        fullName: "Full Name",
-        phone: "Phone Number",
-        street: "Street Address",
-        area: "Area/Locality",
-        city: "City",
-        state: "State",
-        pincode: "Pincode",
-      }
-    : {
-        fullName: "Full Name",
-        phone: "Phone Number",
-        email: "Email Address",
-        street: "Street Address",
-        area: "Area/Locality",
-        city: "City",
-        state: "State",
-        pincode: "Pincode",
-      };
+  // Email is collected once for the receipt, whether or not the buyer has an
+  // account. No account is created and no marketing opt-in is implied.
+  const requiredFields = {
+    fullName: "Full Name",
+    phone: "Phone Number",
+    email: "Email Address",
+    street: "Street Address",
+    area: "Area/Locality",
+    city: "City",
+    state: "State",
+    pincode: "Pincode",
+  };
 
   for (const [field, fieldName] of Object.entries(requiredFields) as [keyof typeof requiredFields, string][]) {
     const value = shippingAddress[field];

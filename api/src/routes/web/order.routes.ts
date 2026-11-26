@@ -429,12 +429,22 @@ import {
   confirmCODOrder,
   cancelOrderByAdmin,
   syncStuckPayments,
+  getGuestOrder,
 } from "../../controller/web/order.controller.js";
 import protect, { adminOnly } from "../../middleware/authMiddleware.js";
 import { uploadNone } from "../../middleware/uploadMiddleware.js";
 import rateLimit from "../../middleware/rateLimit.js";
 
 const router = Router();
+
+// ── Guest checkout ─────────────────────────────────────────────────────
+// No account/session. Each order is scoped to a one-time token returned by
+// /guest/create; handlers verify its hash before allowing payment/read access.
+router.post("/guest/create", rateLimit.orderCreate, createOrder);
+router.post("/guest/create-razorpay-order", rateLimit.orderCreate, createRazorpayOrder);
+router.post("/guest/verify-payment", rateLimit.orderVerify, verifyPayment);
+router.post("/guest/buy-with-cod", rateLimit.orderCOD, confirmCODOrder);
+router.get("/guest/:orderId", rateLimit.orderRead, getGuestOrder);
 
 // Create order (from cart or direct purchase)
 router.post("/create", protect, rateLimit.orderCreate, createOrder);

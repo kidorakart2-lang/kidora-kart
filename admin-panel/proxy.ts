@@ -11,12 +11,12 @@ export async function proxy(request: NextRequest) {
   const adminValid = !!adminToken;
 
   // Already logged in and visiting login page → redirect to dashboard
-  if (isPublicPath && adminValid) {
+  if (isPublicPath && adminValid && !request.nextUrl.searchParams.has("expired")) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   // Not logged in and visiting a protected page → redirect to login
-  if (!isPublicPath && !adminValid) {
+  if (!isPublicPath && !adminValid && !request.cookies.has("adminRefreshToken")) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 

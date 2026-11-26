@@ -73,7 +73,7 @@ export async function generateMetadata({ params }: ProductDetailsPageProps) {
     `Buy ${product.name} from ${
       siteConfig.name
     }, your trusted jewellery store in ${siteConfig.address.city}, ${siteConfig.address.state}. ${
-      product.short_description || ""
+      ""
     } Shop premium quality ${categoryName} at the best prices in ${siteConfig.address.city}.`;
 
   return {
@@ -168,7 +168,7 @@ export async function generateProductSchema(product: ProductData, productUrl: st
       description:
         product.description ||
         `Buy ${product.name} from ${siteConfig.name} in Jodhpur, Rajasthan. ${
-          product.short_description || ""
+          ""
         }`,
       sku: product.sku || product._id,
       mpn: product.sku || product._id,

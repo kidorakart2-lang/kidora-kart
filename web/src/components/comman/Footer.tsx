@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { useSelector } from "react-redux";
 import type { RootState } from "@/redux/store/store";
-import { useEffect, useState } from "react";
 import { InstagramIcon, FacebookIcon, WhatsAppIcon } from "../icons";
 import BrandLogo from "./BrandLogo";
 import { siteConfig, getFullAddress } from "@/lib/utils";
@@ -46,7 +45,7 @@ interface NavCategory {
 const FEATURES = [
   { Icon: Truck, title: "Free Shipping", desc: "On orders over ₹499" },
   { Icon: Shield, title: "Secure Payment", desc: "100% Protected" },
-  { Icon: Award, title: "Certified Quality", desc: "Hallmarked & Tested" },
+  { Icon: Award, title: "Jewellery Care", desc: "Care tips available" },
   { Icon: Heart, title: "Lifetime Support", desc: "24/7 Customer Care" },
 ];
 
@@ -68,33 +67,10 @@ const POLICY_LINKS = [
 /* ── Component ──────────────────────────────────────────────────────────── */
 
 export default function Footer({
-  featuredProducts: _featuredProducts,
+  featuredProducts = [],
 }: {
-  featuredProducts?: any[];
+  featuredProducts?: FeaturedProduct[];
 }) {
-  const [featuredProducts, setFeaturedProducts] = useState<FeaturedProduct[]>(
-    _featuredProducts ?? [],
-  );
-
-  const fetchFeaturedProducts = async () => {
-    try {
-      const res = await fetch(        "/api/website/product/featured-for-footer",
-      );
-      const data = await res.json();
-      // A failed/empty response must not replace the list with undefined —
-      // the render below calls .length on it.
-      setFeaturedProducts(Array.isArray(data?._data) ? data._data : []);
-    } catch {
-      /* ignore */
-    }
-  };
-
-  useEffect(() => {
-    if (!_featuredProducts || _featuredProducts.length === 0) {
-      fetchFeaturedProducts();
-    }
-  }, [_featuredProducts]);
-
   const categories = useSelector(
     (state: RootState) =>
       state?.ui?.navigation?._data as NavCategory[] | undefined,
@@ -103,7 +79,7 @@ export default function Footer({
   const logo = useSelector((state: RootState) => state.logo.logo);
 
   return (
-    <footer className="bg-section text-muted-foreground border-t border-border">
+    <footer className="bg-section text-muted-foreground border-t border-border pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
       {/* ── Features Bar ──────────────────────────────────────────────── */}
       <div className="border-b border-border bg-[color-mix(in_srgb,var(--brand-primary)_6%,transparent)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -111,16 +87,16 @@ export default function Footer({
             {FEATURES.map(({ Icon, title, desc }) => (
               <div
                 key={title}
-                className="flex items-center gap-3 p-3 rounded-lg hover:bg-background/60 transition-colors duration-200"
+                className="flex items-start gap-2 p-2 sm:items-center sm:gap-3 sm:p-3 rounded-lg hover:bg-background/60 transition-colors duration-200"
               >
-                <div className="flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-br from-[var(--brand-primary-light)] to-[var(--brand-gradient-from)] flex items-center justify-center">
-                  <Icon className="w-5 h-5 text-[var(--brand-primary-foreground)]" />
+                <div className="flex-shrink-0 size-7 sm:size-10 rounded-full bg-gradient-to-br from-[var(--brand-primary-light)] to-[var(--brand-gradient-from)] flex items-center justify-center">
+                  <Icon className="size-4 sm:size-5 text-[var(--brand-primary-foreground)]" />
                 </div>
                 <div className="min-w-0">
-                  <p className="fw-heading text-sm text-foreground truncate">
+                  <p className="fw-heading text-sm text-foreground">
                     {title}
                   </p>
-                  <p className="text-xs text-muted-foreground truncate">
+                  <p className="text-xs text-muted-foreground">
                     {desc}
                   </p>
                 </div>
@@ -216,7 +192,7 @@ export default function Footer({
                         />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h5 className="fw-body text-sm text-foreground truncate group-hover:text-[var(--brand-primary-dark)] transition-colors">
+                        <h5 className="fw-body text-sm text-foreground group-hover:text-[var(--brand-primary-dark)] transition-colors">
                           {product.name}
                         </h5>
                         <p className="text-sm fw-body text-[var(--brand-primary-dark)] flex items-center">
@@ -278,7 +254,7 @@ export default function Footer({
         <div className="border-t border-border" />
 
         {/* ── Bottom row: Help + Policies + Contact ────────────────────── */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 pt-8">
+        <div className="grid grid-cols-2 lg:grid-cols-12 gap-6 lg:gap-8 pt-8">
           {/* Help */}
           <div className="sm:col-span-1 lg:col-span-3">
             <h4 className="fw-heading text-sm text-foreground uppercase tracking-widest mb-4">
@@ -318,7 +294,7 @@ export default function Footer({
           </div>
 
           {/* Contact */}
-          <div className="sm:col-span-2 lg:col-span-6">
+          <div className="col-span-2 lg:col-span-6">
             <h4 className="fw-heading text-sm text-foreground uppercase tracking-widest mb-4">
               Get in Touch
             </h4>

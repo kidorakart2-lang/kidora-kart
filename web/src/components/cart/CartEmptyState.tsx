@@ -6,7 +6,7 @@ import { motion } from "motion/react";
 
 export default function CartEmptyState() {
   return (
-    <main className="flex min-h-[70vh] items-center justify-center bg-[var(--brand-cream)] px-4 py-16">
+    <div className="flex min-h-[70vh] items-center justify-center bg-[var(--brand-cream)] px-4 py-16">
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
@@ -39,6 +39,6 @@ export default function CartEmptyState() {
           New arrivals added weekly
         </p>
       </motion.div>
-    </main>
+    </div>
   );
 }
