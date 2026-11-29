@@ -17,6 +17,7 @@ import OrederSummery from "@/components/comman/OrederSummery";
 import { useProductsByIds, useProduct } from "@/lib/useProduct";
 import { useShippingEstimate } from "@/lib/useShippingEstimate";
 import { usePincodeLookup } from "@/lib/usePincodeLookup";
+import { useCheckoutPhoneOtp } from "@/lib/useCheckoutPhoneOtp";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -41,6 +42,7 @@ import { ArrowLeft, Trash2, AlertTriangle } from "lucide-react";
 import ShippingAddressForm from "@/components/checkout/ShippingAddressForm";
 import GiftOptions from "@/components/checkout/GiftOptions";
 import PaymentOptions from "@/components/checkout/PaymentOptions";
+import CheckoutPhoneVerification from "@/components/checkout/CheckoutPhoneVerification";
 
 // Generates a fresh UUID v4 per checkout attempt.
 // An idempotency key MUST represent one specific checkout attempt — never derive
@@ -62,7 +64,7 @@ export default function Checkout() {
   const searchParams = useSearchParams();
 
   // Ensure profile data is loaded if a valid cookie exists
-  useProfileBootstrap();
+  const { isLoading: checkingSession } = useProfileBootstrap();
 
   const [alert, setAlert] = useState<{
     title: string;
@@ -160,8 +162,9 @@ export default function Checkout() {
   // it (server returns the cached order). Resetting happens at the next page
   // mount / new checkout — which is exactly "a new attempt", per spec.
   const idempotencyKeyRef = useRef<string>("");
-  const user = useSelector((state: RootState) => state.auth.details);
-  const isLoggedIn = useSelector((state: RootState) => state.auth.isLogin);
+  const profile = useSelector((state: RootState) => state.auth.details);
+  const isLoggedIn = Boolean(getAuthToken());
+  const user = isLoggedIn ? profile : undefined;
 
   useEffect(() => {
     if (!purchaseType) {
@@ -224,6 +227,13 @@ export default function Checkout() {
   };
 
   const [orderData, setOrderData] = useState(getInitialOrderData);
+
+  const otpScope = purchaseType === "direct"
+    ? JSON.stringify(["direct", buyNowItem.productId, buyNowItem.variantId, buyNowItem.colorId, buyNowItem.quantity])
+    : JSON.stringify(cartItemsState.map(({ productId, colorId, quantity }) => [productId, colorId, quantity]));
+  const phoneOtp = useCheckoutPhoneOtp(orderData.shippingAddress.phone, !isLoggedIn, otpScope);
+  const phoneVerificationBlocksPayment = !isLoggedIn &&
+    (phoneOtp.required === undefined || (phoneOtp.required && !phoneOtp.verified));
 
   // Save orderData to sessionStorage whenever it changes (for guests only)
   useEffect(() => {
@@ -443,7 +453,7 @@ export default function Checkout() {
   // Handle payment
   const handlePayment = async (isCodAdvance = false) => {
     try {
-      const isGuest = !isLoggedIn && !getAuthToken();
+      const isGuest = !getAuthToken();
 
       if (testError(orderData)) {
         setTimeout(() => {
@@ -457,6 +467,17 @@ export default function Checkout() {
 
       if (deliveryUnavailable) {
         toast.error("Delivery is not available for this PIN code. Please use another address.");
+        return;
+      }
+
+      const phoneProof = isGuest && phoneOtp.required ? phoneOtp.getProofForPayment() : undefined;
+      if (isGuest && phoneOtp.required === undefined) {
+        void phoneOtp.refreshConfig();
+        toast.error("Checking phone verification. Please try again in a moment.");
+        return;
+      }
+      if (isGuest && phoneOtp.required && !phoneProof) {
+        toast.error("Verify your mobile number to continue to payment.");
         return;
       }
 
@@ -493,6 +514,7 @@ export default function Checkout() {
         ...(isGuest || purchaseType === "direct" ? { items: payloadItems } : {}),
         isCodAdvance,
         idempotencyKey: idempotencyKeyRef.current,
+        ...phoneProof,
       };
 
       const createOrderResponse = isGuest
@@ -562,6 +584,7 @@ export default function Checkout() {
               if (isGuest) {
                 dispatch(clearGuestCart());
                 sessionStorage.removeItem("checkoutOrderData");
+                phoneOtp.clear();
               }
               // Redirect to order success page
               router.push(
@@ -606,12 +629,16 @@ export default function Checkout() {
       const err = error as {
         response?: {
           data?: {
+            code?: string;
             message?: string;
             errors?: Array<{ productId: string; type: string; message: string; quantity: number }>;
           };
         };
         message?: string;
       };
+      if (err.response?.data?.code === "PHONE_VERIFICATION_REQUIRED") {
+        phoneOtp.invalidateProof();
+      }
       const serverMessage =
         err?.response?.data?.message ||
         err?.message ||
@@ -760,6 +787,10 @@ export default function Checkout() {
               locationFilled={locationFilled}
               onDetectLocation={handleDetectLocation}
               isLoggedIn={isLoggedIn}
+              phoneVerification={!isLoggedIn && <CheckoutPhoneVerification
+                key={phoneOtp.challengeId ?? "phone"}
+                otp={phoneOtp}
+              />}
               pincodeLookupStatus={pincodeLookupStatus}
               deliveryUnavailable={deliveryUnavailable}
             />
@@ -840,13 +871,21 @@ export default function Checkout() {
                   onPayOnline={() => handlePayment(false)}
                   onCashOnDelivery={() => handlePayment(true)}
                   loading={loading}
-                  disabled={deliveryUnavailable || isFetchingShipping}
+                  disabled={deliveryUnavailable || isFetchingShipping || checkingSession || phoneVerificationBlocksPayment}
                   disabledReason={
                     deliveryUnavailable
                       ? "Delivery is not available for this PIN code. Please change your address."
                       : isFetchingShipping
                         ? "Checking delivery availability for your PIN code…"
-                        : undefined
+                        : checkingSession
+                          ? "Checking your session…"
+                          : phoneVerificationBlocksPayment
+                            ? phoneOtp.required
+                              ? "Verify your mobile number to continue to payment."
+                              : phoneOtp.configError
+                                ? "Retry phone verification in the shipping form."
+                                : "Checking phone verification…"
+                            : undefined
                   }
                 />
             </div>

@@ -431,6 +431,11 @@ import {
   syncStuckPayments,
   getGuestOrder,
 } from "../../controller/web/order.controller.js";
+import {
+  getCheckoutPhoneOtpConfig,
+  sendCheckoutPhoneCode,
+  verifyCheckoutPhoneCode,
+} from "../../controller/web/checkoutPhoneOtp.controller.js";
 import protect, { adminOnly } from "../../middleware/authMiddleware.js";
 import { uploadNone } from "../../middleware/uploadMiddleware.js";
 import rateLimit from "../../middleware/rateLimit.js";
@@ -440,6 +445,9 @@ const router = Router();
 // ── Guest checkout ─────────────────────────────────────────────────────
 // No account/session. Each order is scoped to a one-time token returned by
 // /guest/create; handlers verify its hash before allowing payment/read access.
+router.get("/guest/phone-verification", getCheckoutPhoneOtpConfig);
+router.post("/guest/phone-verification/start", rateLimit.checkoutPhoneSend, sendCheckoutPhoneCode);
+router.post("/guest/phone-verification/verify", rateLimit.checkoutPhoneVerify, verifyCheckoutPhoneCode);
 router.post("/guest/create", rateLimit.orderCreate, createOrder);
 router.post("/guest/create-razorpay-order", rateLimit.orderCreate, createRazorpayOrder);
 router.post("/guest/verify-payment", rateLimit.orderVerify, verifyPayment);

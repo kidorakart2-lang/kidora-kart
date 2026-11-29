@@ -8,6 +8,9 @@ import { sendEmail } from "../../lib/nodemailer.js";
 import { hashOtp } from "../../lib/jwt.js";
 import { env } from "../../config/env.js";
 import { logger } from "../../lib/logger.js";
+import { normalizeIndianPhone } from "../../lib/phone.js";
+import { checkoutPhoneVerifiedAt } from "../../services/checkoutPhoneOtp.service.js";
+import { checkoutPhoneOtpRequired } from "../../services/twoFactorOtp.service.js";
 import { enqueue } from "../../lib/jobQueue.js";
 import { getStorePickupPincode } from "../../lib/storeSettings.js";
 import {
@@ -107,17 +110,6 @@ const parseWeightKg = (raw: unknown): number => {
   return cleaned.includes("kg") ? value : value / 1000;
 };
 
-const normalizeIndianPhone = (raw: unknown): string | null => {
-  if (typeof raw !== "string" && typeof raw !== "number") return null;
-  const digits = String(raw).replace(/\D/g, "");
-  const national = digits.length === 12 && digits.startsWith("91")
-    ? digits.slice(2)
-    : digits.length === 11 && digits.startsWith("0")
-      ? digits.slice(1)
-      : digits;
-  return /^[6-9]\d{9}$/.test(national) ? national : null;
-};
-
 /** Normalize and validate before any pricing, inventory or payment work. */
 const sanitizeShippingAddress = (
   raw: unknown,
@@ -200,6 +192,7 @@ export const createOrder = async (
       giftWrap,
       isCodAdvance,
       idempotencyKey,
+      phoneVerificationToken,
     } = req.body as {
       purchaseType: "cart" | "direct";
       items?: Array<{
@@ -226,6 +219,7 @@ export const createOrder = async (
       giftWrap?: boolean;
       isCodAdvance?: boolean;
       idempotencyKey?: string;
+      phoneVerificationToken?: string;
     };
 
     const userId = req.user?._id;
@@ -247,6 +241,18 @@ export const createOrder = async (
       return;
     }
     const safeShippingAddress = sanitizedAddress.value;
+
+    const guestPhoneVerifiedAt = isGuest && checkoutPhoneOtpRequired
+      ? checkoutPhoneVerifiedAt(phoneVerificationToken, safeShippingAddress.phone, idempotencyKey)
+      : undefined;
+    if (isGuest && checkoutPhoneOtpRequired && !guestPhoneVerifiedAt) {
+      res.status(422).json({
+        success: false,
+        code: "PHONE_VERIFICATION_REQUIRED",
+        message: "Verify your mobile number to continue to payment.",
+      });
+      return;
+    }
 
     let validatedItems: Awaited<ReturnType<typeof validateAndPriceCart>>;
 
@@ -479,6 +485,7 @@ export const createOrder = async (
     const order = new Order({
       ...(userId ? { userId } : {}),
       guestCheckout: isGuest,
+      ...(guestPhoneVerifiedAt ? { guestPhoneVerifiedAt, guestPhoneAttemptId: idempotencyKey } : {}),
       ...(guestContactHash ? { guestContactHash } : {}),
       ...(guestAccess
         ? {
@@ -519,11 +526,17 @@ export const createOrder = async (
 
     try {
       await order.save();
-    } catch (err) {
-      // There is no unique index on (userId, idempotencyKey), so 11000 errors
-      // for idempotency key collisions cannot occur.  Any remaining 11000 would
-      // come from the orderId field — a UUID collision that is virtually impossible.
-      throw err;
+    } catch (error) {
+      if (guestPhoneVerifiedAt && error instanceof Error && "code" in error && error.code === 11000 &&
+          "keyPattern" in error && error.keyPattern && typeof error.keyPattern === "object" &&
+          "guestPhoneAttemptId" in error.keyPattern) {
+        res.status(409).json({
+          success: false,
+          message: "An order already exists for this checkout. Retry with the same order details.",
+        });
+        return;
+      }
+      throw error;
     }
 
     res.status(201).json({

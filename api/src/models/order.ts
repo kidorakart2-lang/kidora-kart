@@ -27,6 +27,9 @@ const orderSchema = new Schema(
       default: false,
       index: true,
     },
+    guestPhoneVerifiedAt: Date,
+    // An OTP proof can authorize only one order for its checkout attempt.
+    guestPhoneAttemptId: { type: String, unique: true, sparse: true, select: false },
     guestAccessTokenHash: {
       type: String,
       select: false,

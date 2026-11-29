@@ -9,6 +9,8 @@ interface RateLimiters {
   sendDeliveryOTP: RequestHandler;
   verifyDeliveryOTP: RequestHandler;
   sendEmailOTP: RequestHandler;
+  checkoutPhoneSend: RequestHandler;
+  checkoutPhoneVerify: RequestHandler;
   verifyEmail: RequestHandler;
   refreshToken: RequestHandler;
   orderCreate: RequestHandler;
@@ -130,6 +132,20 @@ const rateLimiters: RateLimiters = {
     windowMs: 15 * 60 * 1000,
     max: 10,
     message: jsonMessage("Too many order creation attempts, please try again later"),
+  }),
+
+  checkoutPhoneSend: rateLimit({
+    ...defaults,
+    windowMs: 15 * 60 * 1000,
+    max: 12,
+    message: jsonMessage("Too many verification codes requested. Please try again later."),
+  }),
+
+  checkoutPhoneVerify: rateLimit({
+    ...defaults,
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    message: jsonMessage("Too many verification attempts. Please try again later."),
   }),
 
   orderVerify: rateLimit({

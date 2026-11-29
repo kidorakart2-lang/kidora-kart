@@ -8,6 +8,8 @@ const envSchema = z.object({
 
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
+  TWO_FACTOR_API_KEY: z.string().trim().optional(),
+  TWO_FACTOR_OTP_TEMPLATE: z.string().trim().optional(),
 
   APP_URL: z.string().url().default("http://localhost:3000"),
   FRONTEND_URL: z.string().url().default("http://localhost:3000"),

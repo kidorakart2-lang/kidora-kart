@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { INDIAN_STATES, siteConfig } from "@/lib/utils";
 import { MapPin, Loader2, Truck } from "lucide-react";
 import type { CheckoutFormData } from "@/types";
+import type { ReactNode } from "react";
 
 interface ShippingAddressFormProps {
   orderData: CheckoutFormData;
@@ -20,6 +21,7 @@ interface ShippingAddressFormProps {
   locationFilled?: boolean;
   onDetectLocation?: () => void;
   isLoggedIn?: boolean;
+  phoneVerification?: ReactNode;
   pincodeLookupStatus?: "idle" | "loading" | "found" | "not-found" | "error";
   deliveryUnavailable?: boolean;
 }
@@ -28,7 +30,7 @@ export default function ShippingAddressForm({
   orderData, setOrderData, showAddressPrompt, setShowAddressPrompt,
   loadProfileAddress, shippingEstimate, isFetching, onCheckPincode,
   geolocationSupported = false, detectingLocation = false, locationFilled = false,
-  onDetectLocation, isLoggedIn = false, pincodeLookupStatus = "idle",
+  onDetectLocation, isLoggedIn = false, phoneVerification, pincodeLookupStatus = "idle",
   deliveryUnavailable = false,
 }: ShippingAddressFormProps) {
   const sa = orderData.shippingAddress;
@@ -112,14 +114,15 @@ export default function ShippingAddressForm({
           </div>
         )}
         <div className="space-y-1">
-          <label className="text-[11px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">Phone *</label>
+          <label htmlFor="checkout-phone" className="text-[11px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">Phone *</label>
           <div className="relative">
             <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
               <span className="text-muted-foreground text-sm">{siteConfig.contact.countryCode}</span>
             </div>
-            <input type="tel" value={sa.phone} onChange={(e) => { const v = e.target.value.replace(/\D/g, ""); if (v.length <= 10) update("phone", v); }}
+            <input id="checkout-phone" type="tel" autoComplete="tel-national" value={sa.phone} onChange={(e) => { const v = e.target.value.replace(/\D/g, ""); if (v.length <= 10) update("phone", v); }}
               className="w-full rounded-lg border border-[var(--brand-gold)]/30 bg-white py-2.5 pl-12 pr-4 text-[var(--brand-ink)] transition-all focus:border-[var(--brand-gold)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-gold)]/30" maxLength={10} required />
           </div>
+          {phoneVerification}
         </div>
         <div className="space-y-1">
           <label className="text-[11px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">Pincode *</label>
