@@ -1,59 +1,68 @@
-# Ratnavya checkout and sign-in plan
+# Ratnavya checkout sign-in and WhatsApp verification
 
-## Findings from 29 November 2026
+Updated 30 November 2026. This is the authentication workstream for the [commerce overhaul](ratnavya-commerce-overhaul-plan.md). The earlier guest-order and 2Factor.in acceptance tests remain historical evidence in the [staging QA record](ratnavya-staging-qa.md).
 
-- The public checkout page returns HTTP 200. Its JavaScript still opens a login modal when a guest attempts payment. The public API is reachable, but an anonymous guest order route probe returned the API's generic “Route not found” response. Both observations match behavior before the guest checkout work in commit `2bb5396`. The exact deployed revisions and environment settings are still to be confirmed.
-- The current source opens checkout to guests and supplies public guest order and payment routes. The earlier guest checkout, address and Razorpay checks ran against an isolated staging setup. [Staging QA record](ratnavya-staging-qa.md)
-- The Google sign-in button skips saving the return path on `/login`, and the callback falls back to `/profile`. The login modal's link to the login page also drops the original query string. [Google button](../web/src/components/comman/GoogleLoginBtn.tsx) · [Callback](../web/src/app/(pages)/auth/google/callback/page.tsx) · [Login modal](../web/src/components/comman/LoginModal.tsx)
-- The existing session code combines persisted Redux state, a JavaScript-readable access cookie, and an HttpOnly cookie checked by the route proxy. Profile, cart and wishlist reads can clear auth state on a 401. Order requests can also clear it when refresh hits a network error. Customer access tokens last seven days and refresh tokens last five days. [Profile query](../web/src/lib/useProfile.ts) · [Order client](../web/src/lib/orderService.ts) · [Cookie options](../api/src/lib/tokens.ts)
+## Current state
 
-## 1. Restore guest checkout with 2Factor.in
-
-The guest checkout link and Buy Now both use the public checkout page. Keep the guest cart, address, PIN lookup, and server-side delivery quote through the phone verification and payment steps. Use 2Factor.in SMS to confirm the shipping phone and keep Google sign-in optional.
-
-- The implementation sends a code after the customer requests one and checks it with the 2Factor.in session kept on the server. It applies a five-minute code lifetime, a one-minute resend delay, five sends per phone per hour, five checks per code, and per-IP limits. The verified proof expires after 30 minutes and is scoped to the phone and checkout attempt. The order API validates it before creating a guest order and records the verification time. [2Factor.in phone verification guide](https://dial2verify.com/corp/support-system/tkt/knowledgebase.php?article=19)
-- When `TWO_FACTOR_API_KEY` is absent, checkout proceeds with an unverified phone. When the key is set and the provider fails, the shopper can retry from the shipping form. Keep the checkout draft during either path. A guest order uses its existing order-scoped token for payment and confirmation.
-- Deploy the matching web and API builds together on staging. Confirm that `GET /api/website/orders/guest/phone-verification` returns the expected `required` flag and verify the new MongoDB indexes. Configure the staging SMS key, use the approved template if applicable, and verify receipt on a real Indian mobile number. Confirm both prepaid and the existing COD advance option in Razorpay Test Mode.
-
-## 2. Return Google users to the same page
-
-1. Capture the full storefront path and query at the sign-in entry point. From the login page, read and validate `returnTo`. Preserve `/checkout?type=cart` and `/checkout?type=direct`, product filters, and other relevant query parameters.
-2. Store the destination with an expiring, single-use OAuth state tied to the browser that started the request. Accept only relative destinations on the storefront. Use the canonical storefront callback for both Google authorization and code exchange. Handle cancellation by returning to the original page with the draft intact. [Google OAuth documentation](https://developers.google.com/identity/protocols/oauth2/web-server)
-3. On success, confirm that the storefront session is usable, sync the guest cart and wishlist, and replace the callback page with the saved destination. Use the home page if sign-in began without a return destination. Preserve manual shipping edits and the Buy Now item. Confirm cart sync before clearing local cart items.
-
-## 3. Restore and renew the storefront session
-
-1. Keep browser auth calls on the storefront host through the `/api` rewrite. Confirm the callback response sets the expected cookies for the storefront and that a following request to `/api/website/user/profile` succeeds from checkout.
-2. Give the storefront one session check. Let header, checkout and protected pages distinguish a session check in progress, a signed-in customer, a guest, and a temporary API failure. Treat persisted client state as UI data and use the server session as the source of truth.
-3. Coordinate refresh in one path, allow the refresh cookie to outlive the access token, and retry a failed authenticated request once after renewal. Keep the draft and session UI during temporary failures. Clear the session after confirmed invalidation or logout. Use the existing order attempt when retrying payment to preserve order and charge idempotency.
-4. Verify session restoration on refresh, browser Back, return from Google, a new tab, and after access-token expiry. Test cookie handling and payment return on iOS Safari and Android Chrome.
-
-## 4. Verify deployed environment settings
-
-| Setting | What to verify |
+| Area | Verified status |
 | --- | --- |
-| Web `NEXT_PUBLIC_API_URL` | Points at the matching deployed API root. The rewrite now accepts the base URL with or without a final slash. Rebuild the web deployment after changing it. |
-| API `FRONTEND_URL` | Use `https://ratnavya.in` as the production storefront origin. Google must have the exact `https://ratnavya.in/auth/google/callback` redirect registered. Use the corresponding origin and Google client in staging. |
-| API `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` | Use the credentials for the matching redirect registration. Keep the secret on the API. |
-| API `JWT_SECRET`, `NEW_DB_URL` and `NODE_ENV` | Use the same session signing secret and database across replicas in each environment. Use `NODE_ENV=production` and HTTPS for production cookies. |
-| API `CORS_ORIGINS` | Check the exact allowed origins if clients intentionally call the API host directly. Storefront auth should use the same-origin rewrite. |
-| API `TWO_FACTOR_API_KEY` and `TWO_FACTOR_OTP_TEMPLATE` | Set the API key on the API host. The template name is optional and must match the approved name if used. Check provider readiness and delivery before enabling SMS in production. [2Factor.in custom template guide](https://dial2verify.com/corp/support-system/tkt/knowledgebase.php?article=21) |
+| Login | The working tree accepts an email address or phone as a password-login identifier. Signup includes the old phone proof and still requires email and password. The customer model also requires both fields. |
+| OTP | The existing code sends 2Factor.in SMS or uses the development file channel. A Meta Cloud API adapter and its runtime configuration are still needed. The production legacy OTP capability reports `required: false`. |
+| Checkout | Current checkout still branches to `/orders/guest/create` and guest payment calls. A quote foundation exists locally, but checkout and the order handler do not use it as the accepted price. Automatic resume through either sign-in still needs implementation. |
+| Google | The existing OAuth callback issues a session. The button ignores `returnTo` when it starts from `/login`, and the callback falls back to `/profile`. It still reads legacy browser handoff keys. |
+| Track by phone | The UI and lookup routes exist locally. The live proxy redirects signed-out visits to `/order-track` to `/login`. The new lookup returns results using a guest phone proof and does not issue a customer session. |
+| Order ownership | The new lookup filters by recipient phone, and the guest claim helper can attach historical matches solely by that phone. The signup fallback can call the claim helper with an unverified number. Correct both paths before making phone lookup public. |
+| Verification | API and admin type checks passed. Web type checking is blocked at `web/src/lib/home-data.ts:139` because a `null` testimonial result conflicts with the array type. The new quote config route is absent on both deployed hosts. |
 
-To isolate session loss, follow one Google login from the callback through checkout. If the callback carries cookies and `/profile` returns a user while the UI appears signed out, investigate frontend session restoration. If cookies are absent on the request, check the origin, cookie attributes and rewrite. If they arrive and the API responds 401, check token expiry, refresh, and the database and signing configuration on the active API.
+## 1. One authentication flow for three entrances
 
-## 5. Release checks
+| Entrance | Start | After verification or Google sign-in |
+| --- | --- | --- |
+| Checkout submit | Preserve the checkout intent. Offer mobile WhatsApp or Google inside the checkout flow or a dedicated sign-in page with a return intent. | Establish the customer session and resume the reviewed submission once. |
+| Sign-in page | Offer a mobile number and WhatsApp code or Google. Preserve valid existing login support during migration. | Establish the session and return to the validated internal destination. |
+| Track Orders | Let visitors enter mobile on the public landing page, then explicitly agree to receive one WhatsApp code for sign-in and tracking. | Establish the same customer session and show the authenticated user’s order history. |
 
-| Flow | Pass condition |
-| --- | --- |
-| Guest cart and Buy Now | An incognito mobile user can edit and retain the address, confirm PIN serviceability, verify the phone, pay and open the order confirmation. |
-| SMS verification | A real SMS arrives. Wrong, expired, replayed and rate-limited codes are handled. Changing the shipping number requires a matching proof. An unset key permits an unverified guest order and a configured provider outage keeps the address and offers a retry. |
-| Session after Google | Sign-in from checkout, a product page, and the dedicated login page returns to the exact intended page. Checkout recognizes the user after Back, refresh and token renewal. |
-| Payment and access | Repeating the checkout request yields the same order. Webhook retries preserve one stock change and one payment. Guest order access requires the scoped token and account order history requires ownership. |
-| Production routing | The deployed storefront and API use the intended revisions. The public guest capability route answers through the canonical storefront host. Confirm the launch gates before promoting either deployment. |
+Make account action and checkout submit the entry points. Keep browsing and adding to cart available signed out. Replace the global phone prompt with deliberate profile editing and checkout controls.
 
-## Checks completed in this workspace
+## 2. Meta WhatsApp Cloud API
 
-- API and storefront type checks passed.
-- The API checks used isolated MongoDB databases and mocked provider responses. They covered missing configuration, provider failure, concurrent resends, wrong and expired codes, replay, phone and attempt binding, guest order creation and idempotent retries.
-- Mobile Chromium at 390 px exercised the shipping form, retry after send failure, code entry, refresh, a changed phone and the payment handoff. The browser test used fixture responses for the API and Razorpay.
-- Real 2Factor.in delivery, Google return and session renewal, and the deployed checkout remain release checks.
+1. Set up the Ratnavya WhatsApp Business Account and sender in Meta. Create an approved `AUTHENTICATION` template with a copy code button for the browser flow. Confirm the template name, language and displayed expiry, then send with the Cloud API for that sender number ID. Use a supported Graph version pinned in server configuration. [Meta Cloud API setup and message format](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/) · [Meta authentication template example](https://www.postman.com/meta/whatsapp-business-platform/request/qzriq9r/create-authentication-template-w-otp-copy-code-button)
+2. Add server-only settings such as `META_WHATSAPP_ACCESS_TOKEN`, `META_WHATSAPP_PHONE_NUMBER_ID`, `META_WHATSAPP_OTP_TEMPLATE`, `META_WHATSAPP_OTP_LANGUAGE` and `META_GRAPH_API_VERSION`. Use the Business Account ID for template management, if needed. Keep the app secret server-only for signed delivery webhooks. Use separate test and production sender configuration and authorized test recipients. Confirm the exact approved components, including the OTP button parameter, against the signed-off template.
+3. Display the channel and purpose before any send. Tracking copy can say “We’ll send a one-time code to your WhatsApp to sign you in and show your orders.” An explicit `Send WhatsApp code` action records when the shopper agreed and which purpose and copy version were shown. Dismissing the prompt sends nothing. Use this permission for the requested code and keep marketing consent separate. [WhatsApp Business Messaging Policy](https://business.whatsapp.com/policy)
+4. Generate the code in Ratnavya with a cryptographic random generator. Send the code through `POST /{phone-number-id}/messages` with the approved template. Store a keyed digest bound to the opaque challenge ID, purpose and normalized phone. Verify in the API and consume the challenge atomically on success. An accepted Meta message ID or delivery webhook is a delivery signal. The user’s matching code is the proof.
+5. Use a short expiry, resend cooldown, per-number and per-IP send budgets, and a failed-attempt cap. Start from the existing five-minute expiry, 60-second resend and five tries and confirm values with staging evidence. Invalidate superseded codes and prevent repeated verification from creating another session, another claim or an order. Use generic error copy before verification so a request does not reveal whether a number has an account. Keep delivery state, codes and account session state separate.
+6. Reuse the existing input and countdown pieces where they help. Remove the old 2Factor.in route and the response/file channel for real OTPs after the switch. Local automated tests can inject a fake delivery adapter. Preserve a pending checkout during missing Meta configuration, rejection, outage or timeout. Offer Google and retry. A failed delivery cannot grant a session or submit an order.
+
+Proposed auth endpoints are `POST /api/website/user/phone-auth/start` and `POST /api/website/user/phone-auth/verify`. Bind the challenge to the current browser and intended flow on the server. The start endpoint returns a challenge ID and the timing needed for the UI. The verify endpoint issues normal customer session cookies and returns a safe next destination and account state. Keep customer auth separate from the admin session.
+
+## 3. Phone identity and Gmail linking
+
+- Normalize verified phones to E.164 in one place. Introduce a unique indexed customer phone identity tied to the account’s stable ID. Inventory duplicate and unverified legacy numbers before enabling the index. Never infer historical verification from a bare numeric mobile or shipping field.
+- First successful phone sign-in can create one customer with a verified phone and no email or password. Concurrent verified attempts resolve to one account. Adjust the customer schema, profile DTO, account editing, password reset and email sending for optional contact fields. Keep validation appropriate for existing password accounts and admin users. Use a display fallback until a name is provided. Preserve the recipient name on the order.
+- Use the same session issuance and renewal code for phone and Google. After verification, set the storefront cookies through the same-origin API rewrite and confirm the session before loading account data. Recheck persisted client state on Back and refresh. Coordinate refresh and avoid discarding the session for a temporary network failure.
+- A customer whose only verified contact is the phone sees a dismissible toast after sign-in and a continuing Profile notice. Use `Add your Gmail to secure your account` with an `Add Gmail` action. Avoid interrupting order submission or payment. Clear the notice after a successful verified link.
+- Make linking a separate, authenticated Google intent. Bind it to the existing Ratnavya account and originating browser. Verify Google’s stable subject and email claim, then attach the verified Google/Gmail identity to the same account ID. If it is linked elsewhere, show a safe resolution path and preserve both accounts and their orders. Keep receipt email entry separate from account linking. [Google OpenID Connect identity guidance](https://developers.google.com/identity/openid-connect/openid-connect)
+- Allow a customer who originally used Google to link their own verified mobile from Profile. Future WhatsApp sign-in and tracking can then find that same account. Keep a clear Google sign-in path for orders whose account has no linked mobile. A number entered for delivery does not become a sign-in identity automatically.
+
+## 4. Resume checkout after sign-in
+
+1. When a signed-out shopper presses the final order button, save a short-lived intent with cart or Buy Now lines, draft shipping fields, promo selection, payment mode, the reviewed quote ID and amount, and an idempotency key. Keep the intent on the server or behind a scoped opaque reference. Keep the original draft through a page change or Google round trip.
+2. For Google, create a one-time OAuth state tied to the intent, a browser nonce and the validated return path and query. Use the exact production callback `https://ratnavya.in/auth/google/callback`. After exchange and cookie issuance, return to the checkout intent. On cancellation, return to the draft and let the shopper try again. [Google OAuth web server flow](https://developers.google.com/identity/protocols/oauth2/web-server)
+3. Confirm the session before continuing. Claim the intent once into the account. Preserve the submitted cart and selected Buy Now item. Merge unrelated guest cart data deliberately and keep UI selections until sync succeeds. Revalidate recipient details, quote, stock, quantity caps, address/PIN and promo eligibility for that authenticated customer. A valid Google session satisfies the sign-in requirement. The recipient phone is still required for delivery.
+4. For complete, unchanged terms, automatically create or reuse the pending order and the matching Razorpay intent. Keep the original idempotency key. A changed or expired quote, missing address or newly ineligible promo returns to review with the saved details. An OAuth popup that needs another click opens the payment for that same existing order. Only verified payment confirms the order.
+5. Protect new order submission server-side. Disable new guest writes with the coordinated storefront cutover. Existing guest orders keep scoped read links, pending payment completion, refund and support access until they are drained.
+
+## 5. Tracking consent and authorized history
+
+- Keep the landing route public. Protect any list, detail, retry or carrier endpoints that return order data. The public page displays a number field and clear consent choice. On OTP success, sign the shopper in and load order results from the same account authorization used by My Orders. Keep personalized responses private and review the existing public cache header on `/order-track` before it renders any account data.
+- Query new orders by authenticated account ID. A recipient’s shipping phone supports delivery and does not control the buyer’s history. Keep a verified buyer phone identity where useful for recovery. Review the existing recipient-phone lookup and auto-claim helper before releasing the working-tree tracking UI.
+- Keep old guest links scoped to their original order. Link a selected old order only when the customer proves the account and the specific purchase, such as with its existing secure confirmation link. Keep an audit record for intentional linkage. Offer support recovery when ownership proof is unavailable. Avoid bulk reassignment from matching recipient contacts.
+- If the number resolves to a different account while someone is already signed in, require an explicit account switch. If the verified customer has no orders, show that state only after sign-in. Confirmation, tracking and account pages must agree about the active session after refresh.
+
+## 6. Rollout and acceptance
+
+1. Fix the storefront’s testimonial fallback to match its array contract and lock the old lookup to safe ownership. Add phone identities, normal session issuance and the Meta adapter on staging.
+2. Run authorized Meta test messages with the approved template. Verify consent before send, delivery, correct/wrong code, expiry, resend, replay, timeout and missing configuration. Confirm account creation once under concurrent tests and ensure verification and session data are not cached.
+3. Exercise checkout as signed out through both WhatsApp and Google from cart and Buy Now. Verify same total and payment method, one order after refresh/retry, cancel/resume, and changed quote behavior. Verify signed-in checkout skips the sign-in step and confirm both prepaid and COD in Razorpay Test Mode.
+4. Verify a phone-only user sees the toast and Profile notice, can continue without linking, can link the correct Gmail to the same account, and can handle identity conflicts safely. Test order tracking consent decline, correct verification, authenticated browsing afterwards, no orders, an unrelated recipient sharing the number, and legacy order recovery.
+5. Confirm deployed storefront/API revisions, canonical callback and cookie handling, then enable the new submission and tracking flow together. Keep reconciliation and legacy order access during rollback. Log send, verify, resume and settlement outcomes with redacted identifiers. Keep production release on hold until the tests above and the wider payment gates pass.

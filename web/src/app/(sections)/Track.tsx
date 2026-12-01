@@ -1,8 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useOrderById } from "@/lib/useOrders";
-import { retryPayment, verifyPayment } from "@/lib/orderService";
+import { useOrderById, useUserOrders } from "@/lib/useOrders";
+import { useUserProfile } from "@/lib/useProfile";
+import WhatsAppSignIn from "@/components/comman/WhatsAppSignIn";
+import GoogleLoginBtn from "@/components/comman/GoogleLoginBtn";
+import {
+  retryPayment,
+  verifyPayment,
+} from "@/lib/orderService";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -27,6 +33,8 @@ export default function OrderTracking() {
   const [retryLoading, setRetryLoading] = useState(false);
   const [trackingData, setTrackingData] = useState<{ shiprocketTracking?: ShiprocketTrackingData; currentStatus?: string } | null>(null);
   const [trackingLoading, setTrackingLoading] = useState(false);
+  const { data: user, isLoading: sessionLoading } = useUserProfile();
+  const isLoggedIn = Boolean(user?._id);
 
   const searchParams = useSearchParams();
   const urlOrderId = searchParams?.get("orderId") || "";
@@ -36,7 +44,9 @@ export default function OrderTracking() {
     data: orderDetails,
     isLoading,
     refetch,
-  } = useOrderById(effectiveOrderId || null);
+  } = useOrderById(isLoggedIn ? effectiveOrderId : null);
+  const recentOrders = useUserOrders({ page: 1, limit: 10 }, isLoggedIn && !effectiveOrderId);
+  const activeOrderId = orderDetails?.order?.orderId ?? effectiveOrderId;
 
   useEffect(() => {
     if (urlOrderId) {
@@ -142,12 +152,12 @@ export default function OrderTracking() {
 
   // ── Fetch Shiprocket tracking data when order has tracking info ──
   useEffect(() => {
-    if (effectiveOrderId && orderDetails?.order?.shipping?.trackingNumber) {
-      fetchShiprocketTracking(effectiveOrderId);
+    if (activeOrderId && orderDetails?.order?.shipping?.trackingNumber && !orderDetails?.order?.shipping?.manual) {
+      fetchShiprocketTracking(activeOrderId);
     } else {
       setTrackingData(null);
     }
-  }, [effectiveOrderId, orderDetails?.order?.shipping?.trackingNumber]);
+  }, [activeOrderId, orderDetails?.order?.shipping?.trackingNumber, orderDetails?.order?.shipping?.manual]);
 
   const fetchShiprocketTracking = async (orderId: string) => {
     setTrackingLoading(true);
@@ -172,8 +182,14 @@ export default function OrderTracking() {
   const handleTrackOrder = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (orderNumber.trim()) {
-      setSearchOrderId(orderNumber);
+      setSearchOrderId(orderNumber.trim());
     }
+  };
+
+  const resetLookup = () => {
+    setSearchOrderId("");
+    setOrderNumber("");
+    window.history.replaceState(null, "", "/order-track");
   };
 
   const handlePrint = () => {
@@ -188,8 +204,22 @@ export default function OrderTracking() {
   };
 
 
-  if (isLoading) {
-    return <LoadingOverlay hidden={isLoading} />;
+  if (sessionLoading || isLoading) {
+    return <LoadingOverlay hidden />;
+  }
+
+  if (!isLoggedIn) {
+    const returnTo = urlOrderId ? `/order-track?orderId=${encodeURIComponent(urlOrderId)}` : "/order-track";
+    return (
+      <main className="mx-auto max-w-lg px-4 py-10 md:py-16">
+        <h1 className="display-heading mb-3 text-3xl md:text-4xl">Track your order</h1>
+        <p className="mb-6 text-sm text-muted-foreground">Sign in with your mobile number or Google to find your orders.</p>
+        <div className="space-y-6 rounded-xl border border-[var(--brand-gold)]/25 bg-white p-5 sm:p-7">
+          <WhatsAppSignIn purpose="tracking" />
+          <GoogleLoginBtn returnTo={returnTo} />
+        </div>
+      </main>
+    );
   }
 
   if (effectiveOrderId && !orderDetails?.order) {
@@ -205,7 +235,7 @@ export default function OrderTracking() {
           <p className="mb-6 text-sm text-[var(--brand-ink)]/70">
             We couldn&apos;t find an order with that ID. Please check and try again.
           </p>
-          <Button onClick={() => setSearchOrderId("")} className="btn-gold !text-[11px] uppercase tracking-[0.18em]">
+          <Button onClick={resetLookup} className="btn-gold !text-[11px] uppercase tracking-[0.18em]">
             Try Another Order
           </Button>
         </motion.div>
@@ -223,7 +253,7 @@ export default function OrderTracking() {
 
   return (
     <div className="min-h-screen bg-white px-4 py-10 md:px-8 md:py-14">
-      {effectiveOrderId == "" || !effectiveOrderId ? (
+      {!effectiveOrderId ? (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -240,15 +270,16 @@ export default function OrderTracking() {
 
           <div className="mb-10 rounded-xl border border-[var(--brand-gold)]/25 bg-white p-6 sm:p-8">
             <div className="mb-4">
-              <Label className="mb-1.5 block text-[11px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
+              <Label htmlFor="track-order-number" className="mb-1.5 block text-[11px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
                 Order Number
               </Label>
               <Input
                 type="text"
+                id="track-order-number"
                 placeholder="ORD-1234567890-ABC123"
                 value={orderNumber}
                 onChange={(e) => setOrderNumber(e.target.value)}
-                onKeyPress={(e) => e.key === "Enter" && handleTrackOrder()}
+                onKeyDown={(e) => e.key === "Enter" && handleTrackOrder()}
                 className="w-full rounded-lg border border-[var(--brand-gold)]/30 bg-white px-4 py-2.5 text-[var(--brand-ink)] transition-all focus:border-[var(--brand-gold)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-gold)]/30"
               />
             </div>
@@ -260,6 +291,25 @@ export default function OrderTracking() {
               Track Order
             </Button>
           </div>
+
+          <section aria-labelledby="recent-orders-heading" className="space-y-3">
+            <h2 id="recent-orders-heading" className="display-heading text-xl">Your recent orders</h2>
+            {recentOrders.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading orders…</p>
+              : recentOrders.isError ? <p role="alert" className="text-sm text-destructive">We couldn&apos;t load your orders. Try again shortly.</p>
+              : recentOrders.data.orders.length ? (
+                <ul className="divide-y rounded-lg border">
+                  {recentOrders.data.orders.map((order) => (
+                    <li key={order.orderId}>
+                      <button type="button" onClick={() => setSearchOrderId(order.orderId)}
+                        className="flex min-h-12 w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left text-sm hover:bg-muted">
+                        <span>{order.orderId}</span>
+                        <span className="capitalize text-muted-foreground">{order.status.replaceAll("_", " ")}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-sm text-muted-foreground">There are no orders on this account yet.</p>}
+          </section>
         </motion.div>
       ) : (
         <>
@@ -781,9 +831,10 @@ export default function OrderTracking() {
               <Input
                 type="text"
                 placeholder="Enter Order Number"
+                aria-label="Order number"
                 value={orderNumber}
                 onChange={(e) => setOrderNumber(e.target.value)}
-                onKeyPress={(e) => e.key === "Enter" && handleTrackOrder()}
+                onKeyDown={(e) => e.key === "Enter" && handleTrackOrder()}
                 className="min-w-[200px] flex-1 rounded-lg border border-[var(--brand-gold)]/30 bg-white px-4 py-2.5 text-[var(--brand-ink)] transition-all focus:border-[var(--brand-gold)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-gold)]/30"
               />
               <Button

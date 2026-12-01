@@ -53,7 +53,9 @@ export default function GenderCategorySection({
         for (const sub of cat.subCategories || []) {
           const subId = sub._id || "";
           const subSlug = sub.slug || subId;
-          const subSubs = (sub as any).subSubCategories || [];
+          const subSubs =
+              (sub as { subSubCategories?: Array<{ _id?: string; name?: string; slug?: string; image?: string }> })
+                .subSubCategories || [];
           for (const ssub of subSubs) {
             const ssubId = ssub._id || "";
             if (ssubId && selectedItemIds.includes(ssubId)) {

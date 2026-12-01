@@ -63,7 +63,7 @@ export default function VariantSelector({
                     ₹{variant.mrp!.toLocaleString()}
                   </span>
                 )}
-                <span className="text-sm fw-heading text-foreground">
+                <span className="text-sm font-semibold text-foreground">
                   ₹{variant.price.toLocaleString()}
                 </span>
               </div>

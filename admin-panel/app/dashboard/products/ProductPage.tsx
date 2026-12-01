@@ -19,7 +19,7 @@ import Image from "next/image";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { invalidateCache } from "@/lib/invalidate-cache";
 import ProductForm from "@/components/product/ProductForm";
-import { fetchColors, fetchCategories, fetchSubCategories, fetchSubSubCategories, fetchProducts, deleteProduct, changeProductStatus, saveProduct, restoreProduct, buildProductFormData, buildUpdateFormData, INITIAL_FORM_STATE, isValidVideoUrl } from "@/lib/products-api";
+import { fetchColors, fetchCategories, fetchSubCategories, fetchProducts, deleteProduct, changeProductStatus, saveProduct, restoreProduct, buildProductFormData, buildUpdateFormData, INITIAL_FORM_STATE, isValidVideoUrl } from "@/lib/products-api";
 import type { Product, ProductFormData } from "@/lib/types";
 import { Plus, IndianRupee, Video } from "lucide-react";
 
@@ -27,14 +27,13 @@ export default function ProductsPage() {
   const isMobile = useIsMobile();
   const [selectedCategory, setSelectedCategory] = useState<string[]>([]);
   const [selectedSubCategory, setSelectedSubCategory] = useState<string[]>([]);
-  const [selectedSubSubCategory, setSelectedSubSubCategory] = useState<string[]>([]);
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
   const [removeImagesUrl, setRemoveImagesUrl] = useState<string[]>([]);
   const [removeGiftImagesUrl, setRemoveGiftImagesUrl] = useState<string[]>([]);
   // Snapshots for partial-update tracking
   const [initialFormData, setInitialFormData] = useState<ProductFormData | null>(null);
   const [initialSelections, setInitialSelections] = useState<{
-    category: string[]; subCategory: string[]; subSubCategory: string[];
+    category: string[]; subCategory: string[];
     colors: string[];
   } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -54,7 +53,6 @@ export default function ProductsPage() {
   const { data: colors = [] } = useQuery({ queryKey: ["colors"], queryFn: fetchColors, staleTime: 5 * 60 * 1000 });
   const { data: categories = [] } = useQuery({ queryKey: ["categories"], queryFn: fetchCategories, staleTime: 5 * 60 * 1000 });
   const { data: subCategories = [] } = useQuery({ queryKey: ["subCategories"], queryFn: fetchSubCategories, staleTime: 5 * 60 * 1000 });
-  const { data: subSubCategories = [] } = useQuery({ queryKey: ["subSubCategories"], queryFn: fetchSubSubCategories, staleTime: 5 * 60 * 1000 });
 
   const [deletedFilter, setDeletedFilter] = useState<string>("active");
   const [videoFilter, setVideoFilter] = useState<string>("all");
@@ -158,7 +156,7 @@ export default function ProductsPage() {
       invalidateCache(tags);
       toast({ title: `Product ${editingProduct ? "updated" : "created"} successfully` });
       setDrawerOpen(false); setEditingProduct(null);
-      setSelectedCategory([]); setSelectedSubCategory([]); setSelectedSubSubCategory([]);
+       setSelectedCategory([]); setSelectedSubCategory([]);
       setSelectedColors([]);;
       setFormData(INITIAL_FORM_STATE); setRemoveImagesUrl([]); setRemoveGiftImagesUrl([]);
       setInitialFormData(null); setInitialSelections(null);
@@ -170,51 +168,49 @@ export default function ProductsPage() {
     const dp = { ...product };
     setEditingProduct(dp);
     setFormData({
-      name: dp.name, price: String(dp.price), stock: String(dp.stock), weight: dp.weight,
-      type: dp.type || "", sku: dp.sku || "", tags: dp.tags || [], videoUrl: dp.videoUrl || "",
+      name: dp.name, price: String(dp.price), stock: String(dp.stock),
+      sku: dp.sku || "", tags: dp.tags || [], videoUrl: dp.videoUrl || "",
       code: dp.code, discount_price: String(dp.discount_price), description: dp.description,
       estimated_delivery_time: dp.estimated_delivery_time,
       status: typeof dp.status === "boolean" ? (dp.status ? "active" : "inactive") : (dp.status || "draft"),
-      isFeatured: dp.isFeatured ?? false, isNewArrival: dp.isNewArrival ?? false,
-      isBestSeller: dp.isBestSeller ?? false, isTopRated: dp.isTopRated ?? false,
-      isUpsell: dp.isUpsell ?? false, isOnSale: dp.isOnSale ?? false,
+      isNewArrival: dp.isNewArrival ?? false,
+      isBestSeller: dp.isBestSeller ?? false,
       isPersonalized: dp.isPersonalized ?? false, isGift: dp.isGift ?? false,
       order: dp.order, variants: Array.isArray(dp.variants) ? dp.variants.map((v) => ({ ...v })) : [],
+      colorGalleries: (dp.colorGalleries ?? []).map((entry) => ({ colorId: String((entry.colorId as unknown as { _id?: string })?._id ?? entry.colorId), images: [...entry.images] })),
       mainImage: null,
       mainImagePreview: dp.image || "",
-      additionalImagePreviews: Array.isArray(dp.images) ? [...dp.images, ...Array(5 - dp.images.length).fill("")] : ["", "", "", "", ""],
+      additionalImagePreviews: Array.isArray(dp.images) ? [...dp.images, ...Array(Math.max(0, 5 - dp.images.length)).fill("")] : ["", "", "", "", ""],
       additionalImages: Array(5).fill(null),
-      giftImagePreviews: Array.isArray(dp.giftImages) ? [...dp.giftImages, ...Array(5 - dp.giftImages.length).fill("")] : ["", "", "", "", ""],
+      giftImagePreviews: Array.isArray(dp.giftImages) ? [...dp.giftImages, ...Array(Math.max(0, 5 - dp.giftImages.length)).fill("")] : ["", "", "", "", ""],
       giftImages: Array(5).fill(null),
     });
     const mapIds = (items: Array<{ _id: string } | string> | undefined) =>
       Array.isArray(items) ? items.map((i) => typeof i === "string" ? i : i._id).filter(Boolean) : [];
     const cats = mapIds(dp.category);
     const subs = mapIds(dp.subCategory);
-    const subsubs = mapIds(dp.subSubCategory);
     const cols = mapIds(dp.colors);
     setSelectedCategory(cats);
     setSelectedSubCategory(subs);
-    setSelectedSubSubCategory(subsubs);
     setSelectedColors(cols);
     // Snapshot for partial-update tracking (built inline, not from stale formData state)
     setInitialFormData({
-      name: dp.name, price: String(dp.price), stock: String(dp.stock), weight: dp.weight,
-      type: dp.type || "", sku: dp.sku || "", tags: [...(dp.tags || [])], videoUrl: dp.videoUrl || "",
+      name: dp.name, price: String(dp.price), stock: String(dp.stock),
+      sku: dp.sku || "", tags: [...(dp.tags || [])], videoUrl: dp.videoUrl || "",
       code: dp.code, discount_price: String(dp.discount_price), description: dp.description,
       estimated_delivery_time: dp.estimated_delivery_time,
       status: typeof dp.status === "boolean" ? (dp.status ? "active" : "inactive") : (dp.status || "draft"),
-      isFeatured: dp.isFeatured ?? false, isNewArrival: dp.isNewArrival ?? false,
-      isBestSeller: dp.isBestSeller ?? false, isTopRated: dp.isTopRated ?? false,
-      isUpsell: dp.isUpsell ?? false, isOnSale: dp.isOnSale ?? false,
+      isNewArrival: dp.isNewArrival ?? false,
+      isBestSeller: dp.isBestSeller ?? false,
       isPersonalized: dp.isPersonalized ?? false, isGift: dp.isGift ?? false,
       order: dp.order,
       variants: Array.isArray(dp.variants) ? dp.variants.map((v) => ({ ...v })) : [],
+      colorGalleries: (dp.colorGalleries ?? []).map((entry) => ({ colorId: String((entry.colorId as unknown as { _id?: string })?._id ?? entry.colorId), images: [...entry.images] })),
       mainImage: null, mainImagePreview: "",
       additionalImages: Array(5).fill(null), additionalImagePreviews: ["", "", "", "", ""],
       giftImages: Array(5).fill(null), giftImagePreviews: ["", "", "", "", ""],
     });
-    setInitialSelections({ category: [...cats], subCategory: [...subs], subSubCategory: [...subsubs], colors: [...cols] });
+    setInitialSelections({ category: [...cats], subCategory: [...subs], colors: [...cols] });
     setDrawerOpen(true);
   };
 
@@ -223,8 +219,6 @@ export default function ProductsPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const weightNum = parseInt(formData.weight, 10);
-    if (isNaN(weightNum) || weightNum < 10) { toast({ title: "Validation Error", description: "Weight must be at least 10 grams", variant: "destructive" }); return; }
     const priceHasVal = formData.price.trim() !== "";
     const discountHasVal = formData.discount_price.trim() !== "";
     if (priceHasVal !== discountHasVal) { toast({ title: "Validation Error", description: "Both price and discount price must be filled together", variant: "destructive" }); return; }
@@ -247,18 +241,18 @@ export default function ProductsPage() {
       ? buildUpdateFormData(
           formData,
           initialFormData,
-          { category: selectedCategory, subCategory: selectedSubCategory, subSubCategory: selectedSubSubCategory, colors: selectedColors },
+          { category: selectedCategory, subCategory: selectedSubCategory, colors: selectedColors },
           initialSelections,
           removeImagesUrl,
           removeGiftImagesUrl,
         )
-      : buildProductFormData(formData, selectedCategory, selectedSubCategory, selectedSubSubCategory, selectedColors, removeImagesUrl, removeGiftImagesUrl);
+      : buildProductFormData(formData, selectedCategory, selectedSubCategory, selectedColors, removeImagesUrl, removeGiftImagesUrl);
     saveMutation.mutate({ formData: fd, editingProduct });
   };
 
   const closeDrawer = useCallback(() => {
     setDrawerOpen(false); setEditingProduct(null);
-    setSelectedCategory([]); setSelectedSubCategory([]); setSelectedSubSubCategory([]);
+    setSelectedCategory([]); setSelectedSubCategory([]);
     setSelectedColors([]);;
     setFormData(INITIAL_FORM_STATE); setRemoveImagesUrl([]); setRemoveGiftImagesUrl([]);
     setInitialFormData(null); setInitialSelections(null);
@@ -427,11 +421,10 @@ export default function ProductsPage() {
           formData={formData} setFormData={setFormData}
           selectedCategory={selectedCategory} setSelectedCategory={setSelectedCategory}
           selectedSubCategory={selectedSubCategory} setSelectedSubCategory={setSelectedSubCategory}
-          selectedSubSubCategory={selectedSubSubCategory} setSelectedSubSubCategory={setSelectedSubSubCategory}
           selectedColors={selectedColors} setSelectedColors={setSelectedColors}
           removeImagesUrl={removeImagesUrl} toggleRemoveImagesUrl={toggleRemoveImagesUrl}
           removeGiftImagesUrl={removeGiftImagesUrl} toggleRemoveGiftImagesUrl={toggleRemoveGiftImagesUrl}
-          categories={categories} subCategories={subCategories} subSubCategories={subSubCategories}
+           categories={categories} subCategories={subCategories}
           colors={colors}
           tagLoading={tagLoading} handleAutoTag={handleAutoTag}
           handleMainImageChange={handleMainImageChange} handleAdditionalImageChange={handleAdditionalImageChange}

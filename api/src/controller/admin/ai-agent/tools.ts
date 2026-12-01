@@ -281,29 +281,22 @@ export const agentTools: Record<string, ToolDefinition> = {
       const parsed = productDraftSchema.parse(args);
       if (parsed.discount_price !== undefined && parsed.discount_price > parsed.price)
         return { error: "Discount price must be less than or equal to the original price" };
-      if (parsed.minimumAge !== undefined && parsed.maximumAge !== undefined && parsed.minimumAge >= parsed.maximumAge)
-        return { error: "Minimum age must be less than maximum age" };
-
       const existingProduct = await findExistingProduct(parsed.name);
       if (existingProduct) {
         invalidateCache("newArrivals", "trendingProducts", "bestSellers");
         return { id: existingProduct._id, name: existingProduct.name, reused: true };
       }
 
-      const [categories, subCategories, colors, subSubCategories, materials] = await Promise.all([
+      const [categories, subCategories, colors] = await Promise.all([
         Promise.all(parsed.category.map((id: string) => CategoryModel.findById(id).select("_id").lean())),
         Promise.all(parsed.subCategory.map((id: string) => SubCategoryModel.findById(id).select("_id").lean())),
         Promise.all(parsed.colors.map((id: string) => ColorModel.findById(id).select("_id").lean())),
-        Promise.all(parsed.subSubCategory.map((id: string) => SubSubCategoryModel.findById(id).select("_id").lean())),
-        Promise.all(parsed.material.map((id: string) => MaterialModel.findById(id).select("_id").lean())),
       ]);
 
       const missing = [
         ...parsed.category.map((id: string, i: number) => !categories[i] ? `Category "${id}"` : null),
         ...parsed.subCategory.map((id: string, i: number) => !subCategories[i] ? `SubCategory "${id}"` : null),
         ...parsed.colors.map((id: string, i: number) => !colors[i] ? `Color "${id}"` : null),
-        ...parsed.subSubCategory.map((id: string, i: number) => !subSubCategories[i] ? `SubSubCategory "${id}"` : null),
-        ...parsed.material.map((id: string, i: number) => !materials[i] ? `Material "${id}"` : null),
       ].filter(Boolean);
       if (missing.length > 0) return { error: `Not found: ${missing.join(", ")}` };
 
@@ -376,7 +369,7 @@ export const agentTools: Record<string, ToolDefinition> = {
   },
 
   updateProduct: {
-    description: "Update an existing product's fields (status, price, stock, flags). Executes immediately.",
+    description: "Update an existing product's status, price, stock or current collection flags. Executes immediately.",
     inputSchema: updateProductSchema,
     execute: async (args: Record<string, unknown>) => {
       const parsed = updateProductSchema.parse(args);
@@ -387,10 +380,8 @@ export const agentTools: Record<string, ToolDefinition> = {
       if (parsed.price !== undefined) updateFields.price = parsed.price;
       if (parsed.discount_price !== undefined) updateFields.discount_price = parsed.discount_price;
       if (parsed.stock !== undefined) updateFields.stock = parsed.stock;
-      if (parsed.isFeatured !== undefined) updateFields.isFeatured = parsed.isFeatured;
       if (parsed.isNewArrival !== undefined) updateFields.isNewArrival = parsed.isNewArrival;
       if (parsed.isBestSeller !== undefined) updateFields.isBestSeller = parsed.isBestSeller;
-      if (parsed.isOnSale !== undefined) updateFields.isOnSale = parsed.isOnSale;
       if (parsed.isGift !== undefined) updateFields.isGift = parsed.isGift;
       if (parsed.isPersonalized !== undefined) updateFields.isPersonalized = parsed.isPersonalized;
       const updated = await ProductModel.findByIdAndUpdate(parsed.productId, { $set: updateFields }, { new: true, runValidators: true });

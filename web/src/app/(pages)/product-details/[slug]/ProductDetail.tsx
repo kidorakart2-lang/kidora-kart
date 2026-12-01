@@ -27,7 +27,6 @@ import type { RootState } from "@/redux/store/store";
 import type { ColorItem } from "@/types";
 
 import ProductFaqSection from "@/components/product/ProductFaqSection";
-import ProductSpecifications from "@/components/product/ProductSpecifications";
 import ColorPicker from "@/components/product/ColorPicker";
 import QuantitySelector from "@/components/product/QuantitySelector";
 import VariantSelector from "@/components/product/VariantSelector";
@@ -196,13 +195,13 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
     }
   };
 
-  const allImages: string[] = useMemo(
-    () =>
-      (product.images?.length ?? 0) > 0
-        ? [product.image, ...(product.images ?? [])].flatMap((img) => img ?? [])
-        : [product.image].flatMap((img) => img ?? []),
-    [product]
-  );
+  const allImages: string[] = useMemo(() => {
+    const selected = product.colorGalleries?.find((gallery) =>
+      String(gallery.colorId) === selectedColor);
+    return selected?.images?.length
+      ? selected.images
+      : [product.image, ...(product.images ?? [])].filter((image): image is string => !!image);
+  }, [product, selectedColor]);
 
   const cartObj: Record<string, unknown> = {
     productId: product._id,
@@ -289,52 +288,54 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
         />
       </div>
 
-      {/* ── Editorial product header ── */}
-      <header className="mx-auto max-w-7xl px-4 pb-7 pt-5 text-center sm:px-6 lg:px-8 lg:pt-7">
-        {product.category?.[0]?.name && (
-          <p className="eyebrow">{product.category[0].name}</p>
-        )}
-
-        <h1 className="display-heading mx-auto mt-3 max-w-4xl text-[2.25rem] leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.35rem]">
-          {product.name}
-        </h1>
-
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[12.5px] text-[var(--brand-ink)]/70">
-          <span className="inline-flex items-center gap-2">
-            <span className="flex items-center gap-0.5">
-              {renderStars(product.rating ?? 0)}
-            </span>
-            <span>
-              {product.rating ? Number(product.rating).toFixed(1) : "0.0"} ·{" "}
-              {product.reviewCount || 0}{" "}
-              {product.reviewCount === 1 ? "review" : "reviews"}
-            </span>
-          </span>
-          <span className="hidden size-1 rounded-full bg-[var(--brand-gold)]/60 sm:block" />
-          <span className="text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
-            SKU {product.sku || product._id.slice(-6)}
-          </span>
-          <button
-            type="button"
-            onClick={handleShare}
-            className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--brand-plum)]"
-          >
-            <Share2 size={13} /> Share
-          </button>
-        </div>
-      </header>
-
       {/* ── Product hero section ── */}
       <section className="mx-auto max-w-7xl px-4 pb-10 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:gap-12">
+          {/* Mobile: gallery first, then the single product heading. Desktop
+              keeps the editorial heading above both columns. */}
+          <header className="order-2 w-full pb-7 pt-5 text-center lg:order-none lg:col-span-2 lg:pt-7">
+            {product.category?.[0]?.name && (
+              <p className="eyebrow">{product.category[0].name}</p>
+            )}
+
+            <h1 className="display-heading mx-auto mt-3 max-w-4xl text-[2.25rem] leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.35rem]">
+              {product.name}
+            </h1>
+
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[12.5px] text-[var(--brand-ink)]/70">
+              <span className="inline-flex items-center gap-2">
+                <span className="flex items-center gap-0.5">
+                  {renderStars(product.rating ?? 0)}
+                </span>
+                <span>
+                  {product.rating ? Number(product.rating).toFixed(1) : "0.0"} ·{" "}
+                  {product.reviewCount || 0}{" "}
+                  {product.reviewCount === 1 ? "review" : "reviews"}
+                </span>
+              </span>
+              <span className="hidden size-1 rounded-full bg-[var(--brand-gold)]/60 sm:block" />
+              <span className="text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
+                SKU {product.sku || product._id.slice(-6)}
+              </span>
+              <button
+                type="button"
+                onClick={handleShare}
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--brand-plum)]"
+              >
+                <Share2 size={13} /> Share
+              </button>
+            </div>
+          </header>
+
           {/* ── Left: Images ── */}
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.6 }}
-            className="min-w-0"
+            className="order-1 min-w-0 lg:order-none"
           >
             <ImageSlider
+              key={selectedColor ?? "default"}
               images={allImages}
               productName={product.name}
               isNewArrival={product.isNewArrival ?? false}
@@ -350,7 +351,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.6, delay: 0.1 }}
-            className="flex min-w-0 flex-col lg:sticky lg:top-28 lg:self-start"
+            className="order-3 flex min-w-0 flex-col lg:order-none lg:sticky lg:top-28 lg:self-start"
           >
             <div className="rounded-[4px] border border-[var(--brand-gold)]/25 bg-white p-5 shadow-[0_30px_70px_-52px_rgba(74,37,66,0.55)] sm:p-6 lg:p-7">
               <div className="mb-5 flex items-center justify-between gap-4">
@@ -374,7 +375,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
                 {selectedVariant ? (
                   <>
                     <span
-                      className="display-heading text-3xl tracking-tight text-[var(--brand-plum)] sm:text-4xl"
+                      className="font-semibold text-3xl tracking-tight text-[var(--brand-plum)] sm:text-4xl"
                     >
                       ₹{selectedVariant.price.toLocaleString()}
                     </span>
@@ -392,7 +393,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
                 ) : product.discount_price ? (
                   <>
                     <span
-                      className="display-heading text-3xl tracking-tight text-[var(--brand-plum)] sm:text-4xl"
+                      className="font-semibold text-3xl tracking-tight text-[var(--brand-plum)] sm:text-4xl"
                     >
                       ₹{product.discount_price.toLocaleString()}
                     </span>
@@ -404,7 +405,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
                     </span>
                   </>
                 ) : (
-                  <span className="text-4xl sm:text-5xl fw-heading text-foreground tracking-tight">
+                  <span className="text-4xl sm:text-5xl font-semibold text-foreground tracking-tight">
                     ₹{product.price?.toLocaleString() || "N/A"}
                   </span>
                 )}
@@ -553,7 +554,6 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
             <h2 className="display-heading mt-3 text-3xl leading-tight sm:text-4xl">
               Considered in every detail.
             </h2>
-            <ProductSpecifications product={product} />
 
             <div className="mt-5 border-t border-[var(--brand-gold)]/20 pt-4 text-[11.5px]">
               <p className="mb-1 text-[10px] uppercase tracking-[0.2em] text-[var(--brand-ink)]/65">
@@ -714,7 +714,6 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
         <RelatedProducts
           id={product._id}
           subCategory={(product.subCategory ?? []).map((c) => c._id)}
-          subSubCategory={(product.subSubCategory ?? []).map((c) => c._id)}
         />
       </div>
 

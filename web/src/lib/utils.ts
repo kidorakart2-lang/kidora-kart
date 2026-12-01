@@ -7,6 +7,68 @@ export function cn(...inputs: ClassValue[]) {
 
 // --- Site Configuration Types ---
 
+const CANONICAL_SITE_URL = "https://ratnavya.in";
+const DEFAULT_CONTACT_EMAIL = "info@ratnavya.in";
+const DEFAULT_CONTACT_PHONE = "+91-6378643867";
+
+/**
+ * Keep local and deliberate staging origins, but never publish the retired
+ * Kidora host or the non-canonical www host in metadata, robots or sitemaps.
+ */
+function resolveSiteUrl(value?: string): string {
+  const fallback = CANONICAL_SITE_URL;
+  const raw = value?.trim();
+  if (!raw) return fallback;
+
+  try {
+    const parsed = new URL(raw);
+    const host = parsed.hostname.toLowerCase();
+    const isLocal =
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "0.0.0.0" ||
+      host.endsWith(".local") ||
+      /^10\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host);
+
+    if (isLocal) return parsed.origin;
+    if (host.includes("kidora")) return fallback;
+    if (host === "www.ratnavya.in") return fallback;
+
+    return parsed.origin;
+  } catch {
+    return fallback;
+  }
+}
+
+function resolveContactEmail(value?: string): string {
+  const email = value?.trim();
+  if (!email || /kidora/i.test(email)) return DEFAULT_CONTACT_EMAIL;
+  return email;
+}
+
+function resolveContactPhone(value?: string): string {
+  const phone = value?.trim();
+  if (!phone) return DEFAULT_CONTACT_PHONE;
+
+  const digits = phone.replace(/\D/g, "");
+  const national = digits.length > 10 ? digits.slice(-10) : digits;
+  if (national === "7300293208") return DEFAULT_CONTACT_PHONE;
+
+  return phone;
+}
+
+function toWhatsAppNumber(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length === 10 ? `91${digits}` : digits;
+}
+
+const siteUrl = resolveSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
+const contactPhone = resolveContactPhone(
+  process.env.NEXT_PUBLIC_BUSINESS_PHONE,
+);
+
 interface SiteContact {
   email: string;
   phone: string;
@@ -69,16 +131,14 @@ export const siteConfig: SiteConfig = {
   legalName: "Ratnavya",
   description:
     "Ratnavya is a modern Indian jewellery house offering everyday silver, pearl and gold-plated pieces alongside bridal sets — crafted for real life and made to last.",
-  url: (process.env.NEXT_PUBLIC_SITE_URL || "https://ratnavya.in").replace(/\/+$/, ""),
-  domain: (process.env.NEXT_PUBLIC_SITE_URL || "https://ratnavya.in")
-    .replace(/^https?:\/\//, "")
-    .replace(/\/+$/, ""),
+  url: siteUrl,
+  domain: new URL(siteUrl).hostname,
 
   contact: {
-    email: process.env.NEXT_PUBLIC_BUSINESS_EMAIL || "info@ratnavya.in",
-    phone: process.env.NEXT_PUBLIC_BUSINESS_PHONE || "+91-6378643867",
-    mobile: process.env.NEXT_PUBLIC_BUSINESS_PHONE || "+91-6378643867",
-    whatsapp: process.env.NEXT_PUBLIC_BUSINESS_PHONE || "+916378643867",
+    email: resolveContactEmail(process.env.NEXT_PUBLIC_BUSINESS_EMAIL),
+    phone: contactPhone,
+    mobile: contactPhone,
+    whatsapp: toWhatsAppNumber(contactPhone),
     countryCode: "+91",
   },
 

@@ -31,6 +31,11 @@ type JobPayload = SendEmailPayload | UpdateProfilePayload | UpdateRatingPayload;
 const handlers: Record<JobType, (payload: JobPayload) => Promise<void>> = {
   "send-email": async (payload) => {
     const { to, template, data } = payload as SendEmailPayload;
+    // Receipt email is optional at checkout; skip instead of retrying forever.
+    if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) {
+      logger.info({ template }, "Skipped email without a receipt address");
+      return;
+    }
     const result = await sendEmail(to, template, data);
     if (!result) {
       throw new Error(`Failed to send email: ${template} to ${to}`);

@@ -5,31 +5,10 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: false,
   },
   images: {
-    formats: ["image/avif", "image/webp"],
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "pub-fd92fbed57584d69b870af038bded473.r2.dev",
-      },
-      {
-        protocol: "https",
-        hostname: process.env.NEXT_PUBLIC_CDN_HOST || "cdn.jewelbox.com",
-      },
-      {
-        protocol: "https",
-        hostname: "lh3.googleusercontent.com",
-      },
-      {
-        protocol: "https",
-        hostname: "placehold.co",
-      },
-      {
-        protocol: "https",
-        hostname: "*.r2.cloudflarestorage.com",
-      },
-    ],
-    deviceSizes: [360, 640, 750, 1080, 1200, 1920],
-    imageSizes: [16, 32, 48, 64, 96, 128, 256],
+    // Uploaded assets are already optimized and served by the public R2 CDN.
+    // Bypass /_next/image so the app does not depend on the optimizer or its
+    // remote-pattern allowlist.
+    unoptimized: true,
   },
   experimental: {
     optimizePackageImports: [

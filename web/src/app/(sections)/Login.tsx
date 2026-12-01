@@ -1,22 +1,12 @@
 "use client";
 import GoogleLoginBtn from "@/components/comman/GoogleLoginBtn";
+import WhatsAppSignIn from "@/components/comman/WhatsAppSignIn";
 import InputPassword from "@/components/ui/input-password";
-import { login, setProfile } from "@/redux/features/auth";
-import { clearGuestCart } from "@/redux/features/cart";
-
-import { clearGuestWishlist } from "@/redux/features/wishlist";
-import {
-  syncGuestCartToServer,
-  syncGuestWishlistToServer,
-} from "@/lib/syncGuestData";
-import { useQueryClient } from "@tanstack/react-query";
-import { cartKeys } from "@/lib/useCart";
-import { wishlistKeys } from "@/lib/useWishlist";
-import { userKeys } from "@/lib/useProfile";
+import { safeReturnPath, useCompleteCustomerSignIn } from "@/lib/customer-sign-in";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
 import type { RootState } from "@/redux/store/store";
 
 import { Label } from "@/components/ui/label";
@@ -33,7 +23,7 @@ import BrandLogo from "@/components/comman/BrandLogo";
 
 const LoginPage = () => {
   const [formData, setFormData] = useState({
-    email: "",
+    identifier: "",
     password: "",
   });
 
@@ -44,22 +34,22 @@ const LoginPage = () => {
 
   const [apiError, setApiError] = useState(""); // 👈 new: server error message
 
-  const dispatch = useDispatch();
-  const queryClient = useQueryClient();
+  const complete = useCompleteCustomerSignIn();
   const router = useRouter();
-  const returnTo = useSearchParams().get("returnTo");
-
-  // Read guest data from Redux state (persisted in localStorage via redux-persist)
-  const guestCartItems = useSelector((state: RootState) => state.cart.cartItems);
-  const guestWishlistItems = useSelector((state: RootState) => state.wishlist.wishlistItems);
+  const returnTo = safeReturnPath(useSearchParams().get("returnTo"));
 
   const validate = () => {
     const errors: Record<string, string> = {};
 
-    if (!formData.email.trim()) {
-      errors.email = "Email is required";
-    } else if (!/^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$/.test(formData.email)) {
-      errors.email = "Enter a valid email";
+    const id = formData.identifier.trim();
+    if (!id) {
+      errors.identifier = "Email or mobile number is required";
+    } else if (id.includes("@")) {
+      if (!/^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$/.test(id)) {
+        errors.identifier = "Enter a valid email";
+      }
+    } else if (!/^(\+91|91)?[6-9]\d{9}$/.test(id.replace(/[\s-]/g, ""))) {
+      errors.identifier = "Enter a valid 10-digit mobile number";
     }
 
     if (!formData.password.trim()) {
@@ -106,28 +96,8 @@ const LoginPage = () => {
         );
       }
 
-      if (!data._status) {
-        return setApiError(data._message || "Invalid credentials");
-      }
-
-      dispatch(login());
-      dispatch(setProfile(data._data));
-      // Sync guest cart and wishlist to server (read from Redux state persisted in localStorage)
-      if ((guestCartItems?.length ?? 0) > 0 || (guestWishlistItems?.length ?? 0) > 0) {
-        await Promise.all([
-          syncGuestCartToServer(data._token, guestCartItems),
-          syncGuestWishlistToServer(data._token, guestWishlistItems),
-        ]);
-        dispatch(clearGuestCart());
-        dispatch(clearGuestWishlist());
-      }
-
-      // Invalidate React Query caches — hooks in Header/GuestDataInitializer auto-refetch
-      queryClient.invalidateQueries({ queryKey: cartKeys.all });
-      queryClient.invalidateQueries({ queryKey: wishlistKeys.all });
-      queryClient.invalidateQueries({ queryKey: userKeys.all });
-
-      router.push(returnTo || "/");
+      await complete(data._data);
+      router.replace(returnTo);
     } catch (error) {
       return setApiError(error instanceof Error ? error.message : "Failed to login. Please try again.");
     } finally {
@@ -163,42 +133,47 @@ const LoginPage = () => {
             Log in to your account and continue shopping
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-5">
+          <WhatsAppSignIn purpose="login" onComplete={() => router.replace(returnTo)} />
+          <GoogleLoginBtn returnTo={returnTo} />
+          <details className="rounded-lg border border-[var(--brand-gold)]/25 px-4 py-3">
+            <summary className="cursor-pointer text-sm font-medium text-[var(--brand-plum)]">Sign in with a password</summary>
           <form
             onSubmit={handleSubmit}
-            className="space-y-5"
+            className="mt-4 space-y-5"
             aria-label="Login form"
           >
-            {/* Email */}
+            {/* Email or mobile */}
             <div>
               <Label
-                htmlFor="email"
+                htmlFor="identifier"
                 className="mb-2 block text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65"
               >
-                Email Address
+                Email or mobile number
               </Label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <Mail size={16} className="z-10 text-[var(--brand-gold-dark)]" strokeWidth={1.6} />
                 </div>
                 <input
-                  type="email"
-                  id="email"
-                  name="email"
-                  value={formData.email}
+                  type="text"
+                  id="identifier"
+                  name="identifier"
+                  autoComplete="username"
+                  value={formData.identifier}
                   onChange={handleChange}
-                  placeholder="example@mail.com"
+                  placeholder="example@mail.com or 98765 43210"
 className={`w-full rounded-lg border border-[var(--brand-gold)]/30 bg-white py-3 pl-10 pr-4 text-[var(--brand-ink)] transition-all duration-300 focus:border-[var(--brand-gold)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-gold)]/30 ${
-                       formState.errors.email ? "border-destructive" : ""
+                       formState.errors.identifier ? "border-destructive" : ""
                      }`}
                   aria-required="true"
-                  aria-invalid={!!formState.errors.email}
-                  aria-describedby={formState.errors.email ? "email-error" : undefined}
+                  aria-invalid={!!formState.errors.identifier}
+                  aria-describedby={formState.errors.identifier ? "identifier-error" : undefined}
                 />
               </div>
-              {formState.errors.email && (
-                <p id="email-error" className="text-destructive text-xs mt-1" role="alert" aria-live="polite">
-                  {formState.errors.email}
+              {formState.errors.identifier && (
+                <p id="identifier-error" className="text-destructive text-xs mt-1" role="alert" aria-live="polite">
+                  {formState.errors.identifier}
                 </p>
               )}
             </div>
@@ -292,25 +267,12 @@ className={`w-full rounded-lg border border-[var(--brand-gold)]/30 bg-white py-3
             </button>
           </form>
 
-          <div className="my-6 relative" role="separator" aria-label="or">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-[var(--brand-gold)]/25"></div>
-            </div>
-            <div className="relative flex justify-center text-[10px] uppercase tracking-[0.18em]">
-              <span className="bg-white px-4 text-[var(--brand-ink)]/65">
-                Or continue with
-              </span>
-            </div>
-          </div>
-
-          <div className="mb-6">
-            <GoogleLoginBtn />
-          </div>
+          </details>
 
           <p className="text-center text-[12px] text-[var(--brand-ink)]/65">
-            Don't have an account?{" "}
+            Don&apos;t have an account?{" "}
             <Link
-              href="/signup"
+              href={returnTo ? `/signup?returnTo=${encodeURIComponent(returnTo)}` : "/signup"}
               className="text-[var(--brand-plum)] underline decoration-[var(--brand-gold)]/60 underline-offset-4 transition-colors hover:no-underline"
               aria-label="Navigate to sign up page"
             >

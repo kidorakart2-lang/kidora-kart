@@ -23,18 +23,15 @@ const productSchema = new Schema(
         required: [true, "Please Enter A Image"],
       },
     ],
+    colorGalleries: [{
+      colorId: { type: Schema.Types.ObjectId, ref: "colors", required: true },
+      images: { type: [String], default: [] },
+    }],
     colors: [
       {
         type: Schema.Types.ObjectId,
         ref: "colors",
         required: [true, "Please Enter A Color"],
-      },
-    ],
-    material: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: "materials",
-        required: [true, "Please Enter A Material"],
       },
     ],
     category: [
@@ -51,58 +48,9 @@ const productSchema = new Schema(
         required: [true, " Sub Category is required"],
       },
     ],
-    subSubCategory: [
-      {
-        type: Schema.Types.ObjectId,
-        ref: "SubSubCategories",
-      },
-    ],
     description: {
       type: String,
       required: [true, "Please enter a description"],
-    },
-    shortDescription: {
-      type: String,
-      default: "",
-    },
-    weight: {
-      type: String,
-      required: [true, "Please enter a weight greater than or equal to 10 grams"],
-    },
-    length: {
-      type: Number,
-      default: null,
-    },
-    height: {
-      type: Number,
-      default: null,
-    },
-    breadth: {
-      type: Number,
-      default: null,
-    },
-    minimumAge: {
-      type: Number,
-      default: null,
-    },
-    idealAge: {
-      type: Number,
-      default: null,
-      validate: {
-        validator: function (this: any, value: number) {
-          // Skip validation if any age field is null/undefined
-          if (value == null || this.minimumAge == null || this.maximumAge == null) return true;
-          return value >= this.minimumAge && value <= this.maximumAge;
-        },
-        message: "Ideal age must be between minimum age and maximum age",
-      },
-    },
-    maximumAge: {
-      type: Number,
-      default: null,
-    },
-    type: {
-      type: String,
     },
     sku: {
       type: String,
@@ -185,12 +133,8 @@ const productSchema = new Schema(
     },
     isPersonalized: { type: Boolean, default: false },
     isGift: { type: Boolean, default: false },
-    isFeatured: { type: Boolean, default: false },
     isNewArrival: { type: Boolean, default: false },
     isBestSeller: { type: Boolean, default: false },
-    isTopRated: { type: Boolean, default: false },
-    isUpsell: { type: Boolean, default: false },
-    isOnSale: { type: Boolean, default: false },
     rating: { type: Number, default: null },
     reviewCount: { type: Number, default: 0 },
     order: {
@@ -206,10 +150,6 @@ const productSchema = new Schema(
   },
 );
 
-// Unique indexes
-productSchema.index({ slug: 1 }, { unique: true });
-productSchema.index({ sku: 1 }, { unique: true, sparse: true });
-
 // Primary query indexes
 productSchema.index({ slug: 1, status: 1, deletedAt: 1 });
 productSchema.index({ deletedAt: 1, status: 1, order: -1, createdAt: -1 });
@@ -217,35 +157,22 @@ productSchema.index({ deletedAt: 1, status: 1, order: -1, createdAt: -1 });
 // Category hierarchy indexes
 productSchema.index({ category: 1, status: 1, deletedAt: 1, order: -1, createdAt: -1 });
 productSchema.index({ subCategory: 1, status: 1, deletedAt: 1, order: -1, createdAt: -1 });
-productSchema.index({ subSubCategory: 1, status: 1, deletedAt: 1, order: -1, createdAt: -1 });
 
 // Filter indexes
 productSchema.index({ colors: 1, status: 1, deletedAt: 1 });
-productSchema.index({ material: 1, status: 1, deletedAt: 1 });
 
 // Feature flag indexes
 productSchema.index({ deletedAt: 1, status: 1, isNewArrival: 1, order: -1, createdAt: -1 });
 productSchema.index({ deletedAt: 1, status: 1, isBestSeller: 1, order: -1, createdAt: -1 });
-productSchema.index({ deletedAt: 1, status: 1, isFeatured: 1, order: -1, createdAt: -1 });
-productSchema.index({ deletedAt: 1, status: 1, isUpsell: 1, order: -1, createdAt: -1 });
-productSchema.index({ deletedAt: 1, status: 1, isOnSale: 1, order: -1, createdAt: -1 });
 
 // Price filter index
 productSchema.index({ deletedAt: 1, status: 1, discount_price: 1, order: -1, createdAt: -1 });
 
 // Common indexes
 productSchema.index({ name: 1 });
-productSchema.index({ code: 1 }, { unique: true, sparse: true });
 productSchema.index({ order: -1, createdAt: -1 });
 
-// Full-text search index for product search
-productSchema.index(
-  { name: "text", description: "text", shortDescription: "text", tags: "text" },
-  {
-    weights: { name: 10, tags: 5, shortDescription: 3, description: 1 },
-    name: "product_text_search",
-  },
-);
+// Existing production text index is retained in MongoDB until a backed-up migration.
 
 export type IProduct = InferSchemaType<typeof productSchema>;
 

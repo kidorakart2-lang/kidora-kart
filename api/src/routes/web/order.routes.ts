@@ -413,7 +413,6 @@
 
 import { Router, raw } from "express";
 import {
-  createOrder,
   createRazorpayOrder,
   retryPayment,
   verifyPayment,
@@ -426,45 +425,39 @@ import {
   getAllOrders,
   getOrder,
   sendDeliveryOTP,
-  confirmCODOrder,
   cancelOrderByAdmin,
   syncStuckPayments,
   getGuestOrder,
+  attachLegacyGuestOrder,
 } from "../../controller/web/order.controller.js";
-import {
-  getCheckoutPhoneOtpConfig,
-  sendCheckoutPhoneCode,
-  verifyCheckoutPhoneCode,
-} from "../../controller/web/checkoutPhoneOtp.controller.js";
 import protect, { adminOnly } from "../../middleware/authMiddleware.js";
+import { storefrontMutation } from "../../lib/customerAuthFlow.js";
 import { uploadNone } from "../../middleware/uploadMiddleware.js";
 import rateLimit from "../../middleware/rateLimit.js";
 
 const router = Router();
+router.use((_req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  next();
+});
 
-// ── Guest checkout ─────────────────────────────────────────────────────
-// No account/session. Each order is scoped to a one-time token returned by
-// /guest/create; handlers verify its hash before allowing payment/read access.
-router.get("/guest/phone-verification", getCheckoutPhoneOtpConfig);
-router.post("/guest/phone-verification/start", rateLimit.checkoutPhoneSend, sendCheckoutPhoneCode);
-router.post("/guest/phone-verification/verify", rateLimit.checkoutPhoneVerify, verifyCheckoutPhoneCode);
-router.post("/guest/create", rateLimit.orderCreate, createOrder);
+// Existing guest orders can still be opened and paid with their scoped token.
+router.post(["/create", "/guest/create", "/buy-with-cod", "/guest/buy-with-cod"], (_req, res) => {
+  res.status(410).json({ success: false, code: "CHECKOUT_UPDATED", message: "Open checkout to review and place a new order." });
+});
 router.post("/guest/create-razorpay-order", rateLimit.orderCreate, createRazorpayOrder);
 router.post("/guest/verify-payment", rateLimit.orderVerify, verifyPayment);
-router.post("/guest/buy-with-cod", rateLimit.orderCOD, confirmCODOrder);
+router.post("/guest/:orderId/link", storefrontMutation, rateLimit.orderRead, protect, attachLegacyGuestOrder);
 router.get("/guest/:orderId", rateLimit.orderRead, getGuestOrder);
 
-// Create order (from cart or direct purchase)
-router.post("/create", protect, rateLimit.orderCreate, createOrder);
-
 // Create Razorpay order
-router.post("/create-razorpay-order", protect, rateLimit.orderCreate, createRazorpayOrder);
+router.post("/create-razorpay-order", storefrontMutation, protect, rateLimit.orderCreate, createRazorpayOrder);
 
 // Retry payment for failed orders
-router.post("/retry-payment/:orderId", protect, rateLimit.orderCreate, retryPayment);
+router.post("/retry-payment/:orderId", storefrontMutation, protect, rateLimit.orderCreate, retryPayment);
 
 // Verify payment
-router.post("/verify-payment", protect, rateLimit.orderVerify, verifyPayment);
+router.post("/verify-payment", storefrontMutation, protect, rateLimit.orderVerify, verifyPayment);
 
 // Get all user orders (with pagination and filters)
 router.get("/my-orders", rateLimit.orderRead, protect, uploadNone, getUserOrders);
@@ -476,7 +469,7 @@ router.get("/:orderId", rateLimit.orderRead, protect, uploadNone, getOrderById);
 router.post("/delivery/:orderId", rateLimit.orderRead, protect, uploadNone, getOrder);
 
 // Cancel order
-router.put("/:orderId/cancel", protect, uploadNone, rateLimit.cancelOrder, cancelOrder);
+router.put("/:orderId/cancel", storefrontMutation, protect, uploadNone, rateLimit.cancelOrder, cancelOrder);
 
 // Razorpay webhook
 router.post(
@@ -498,9 +491,7 @@ router.post(
   sendDeliveryOTP,
 );
 
-router.post("/buy-with-cod", protect, rateLimit.orderCOD, uploadNone, confirmCODOrder);
-
-router.post("/cancel-by-admin", protect, adminOnly, uploadNone, cancelOrderByAdmin);
+router.post("/cancel-by-admin", storefrontMutation, protect, adminOnly, uploadNone, cancelOrderByAdmin);
 
 // Sync stuck payments — checks all pending orders against Razorpay for captured payments
 router.post("/sync-stuck-payments", protect, adminOnly, uploadNone, syncStuckPayments);

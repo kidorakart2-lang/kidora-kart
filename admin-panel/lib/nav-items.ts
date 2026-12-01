@@ -50,6 +50,7 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: ShoppingCart,
     items: [
       { label: "Orders", href: "/dashboard/orders", icon: ShoppingBag },
+      { label: "Promotions", href: "/dashboard/promotions", icon: Tags },
     ],
   },
   {

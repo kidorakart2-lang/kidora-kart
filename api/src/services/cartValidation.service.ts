@@ -1,4 +1,5 @@
 import Product from "../models/product.js";
+import { COMMERCE_POLICY } from "../config/commercePolicy.js";
 
 export interface CartItemInput {
   productId: string;
@@ -23,11 +24,13 @@ export interface ValidatedItem {
   priceAtPurchase: number;
   subtotal: number;
   variantName?: string;
+  variantId?: string;
+  categoryIds: string[];
 }
 
 export interface ItemError {
   productId: string;
-  type: "deleted" | "inactive" | "invalid_color" | "insufficient_stock" | "invalid_variant";
+  type: "deleted" | "inactive" | "invalid_color" | "insufficient_stock" | "invalid_variant" | "product_limit";
   message: string;
   quantity: number;
   availableStock?: number;
@@ -52,6 +55,17 @@ export class CartValidationError extends Error {
   }
 }
 
+export function checkProductQuantity(quantity: number, stock: number, name: string) {
+  const max = COMMERCE_POLICY.maxUnitsPerProduct;
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > max) {
+    return { type: "product_limit" as const, message: `You can order up to ${max} units of ${name} across all colours and variants.` };
+  }
+  if (quantity > stock) {
+    return { type: "insufficient_stock" as const, message: `Only ${stock} units of ${name} are available.`, availableStock: stock };
+  }
+  return null;
+}
+
 export async function validateAndPriceCart(
   items: CartItemInput[],
 ): Promise<ValidatedItem[]> {
@@ -68,7 +82,7 @@ export async function validateAndPriceCart(
     _id: { $in: productIds },
   })
     .select(
-      "name description image images code stock status isPersonalized price discount_price colors deletedAt variants",
+      "name description image images colorGalleries code stock status isPersonalized price discount_price colors deletedAt variants category",
     )
     .lean();
 
@@ -189,13 +203,12 @@ export async function validateAndPriceCart(
       packTotal = Math.round(Number(variant.price) * 100) / 100;
     }
 
-    if (product.stock < resolvedQuantity) {
+    const quantityError = checkProductQuantity(resolvedQuantity, product.stock, product.name);
+    if (quantityError) {
       errors.push({
         productId: item.productId,
-        type: "insufficient_stock",
-        message: `Insufficient stock for "${product.name}". Available: ${product.stock}, requested: ${resolvedQuantity}`,
+        ...quantityError,
         quantity: resolvedQuantity,
-        availableStock: product.stock,
       });
       continue;
     }
@@ -204,20 +217,34 @@ export async function validateAndPriceCart(
     const subtotal =
       packTotal != null ? packTotal : Math.round(priceAtPurchase * resolvedQuantity * 100) / 100;
 
+    const colorImages = product.colorGalleries?.find((gallery) =>
+      String(gallery.colorId) === colorIdStr)?.images ?? [];
     validItems.push({
       productId: String(product._id),
       colorId: item.colorId,
       name: product.name,
       description: product.description ?? "",
-      image: product.image,
-      images: product.images ?? [],
+      image: colorImages[0] ?? product.image,
+      images: colorImages.length ? colorImages : [product.image, ...(product.images ?? [])],
       sku: product.code,
       quantity: resolvedQuantity,
       isPersonalized: product.isPersonalized ?? false,
       priceAtPurchase,
       subtotal,
       variantName,
+      variantId: item.variantId,
+      categoryIds: (product.category ?? []).map(String),
     });
+  }
+
+  const quantities = new Map<string, number>();
+  for (const item of validItems) {
+    quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + item.quantity);
+  }
+  for (const [productId, quantity] of quantities) {
+    const product = productMap.get(productId)!;
+    const error = checkProductQuantity(quantity, product.stock, product.name);
+    if (error) errors.push({ ...error, productId, quantity });
   }
 
   if (errors.length > 0) {

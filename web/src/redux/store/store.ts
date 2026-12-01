@@ -10,6 +10,7 @@ import wishlistReducer from "../features/wishlist";
 import filtersReducer from "../features/filters";
 import uiReducer from "../features/uiSlice";
 import logoReducer from "../features/logo";
+import storage from "redux-persist/lib/storage";
 
 const rootReducer = combineReducers({
   auth: authReducer,
@@ -31,8 +32,7 @@ const createSafeStorage = (): PersistConfig<RootState>["storage"] => {
       removeItem: async () => {},
     };
   }
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { default: storage } = require("redux-persist/lib/storage");
+
   return {
     ...storage,
     setItem: async (key: string, value: string) => {

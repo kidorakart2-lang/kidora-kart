@@ -81,7 +81,7 @@ export default function OrderSummaryPanel({
               key={estimatedTotal}
               initial={{ scale: 1.06 }}
               animate={{ scale: 1 }}
-              className="display-heading text-2xl text-[var(--brand-plum)]"
+              className="text-2xl font-semibold text-[var(--brand-plum)]"
             >
               ₹{estimatedTotal.toFixed(2)}
             </motion.span>

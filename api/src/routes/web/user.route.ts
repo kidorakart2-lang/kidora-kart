@@ -385,11 +385,12 @@ import {
   changePassword,
   googleAuthInit,
   googleAuthCallback,
-  googleLogin,
   reLogin,
   logoutUser,
 } from "../../controller/web/user.controller.js";
 import protect, { optionalAuth } from "../../middleware/authMiddleware.js";
+import { getPhoneAuthConfig, startPhoneAuth, verifyPhoneAuth } from "../../controller/web/phoneAuth.controller.js";
+import { storefrontMutation } from "../../lib/customerAuthFlow.js";
 import rateLimit from "../../middleware/rateLimit.js";
 import { uploadAvatar, uploadNone } from "../../middleware/uploadMiddleware.js";
 
@@ -436,11 +437,12 @@ router.post("/verify-user", protect, rateLimit.sendEmailOTP, uploadNone, verifyU
 
 router.post("/complete-verify", protect, rateLimit.verifyEmail, uploadNone, completeVerify);
 
-router.post("/google-auth-init", rateLimit.googleAuth, uploadNone, googleAuthInit);
+router.get("/phone-auth/config", getPhoneAuthConfig);
+router.post("/phone-auth/start", storefrontMutation, rateLimit.checkoutPhoneSend, optionalAuth, startPhoneAuth);
+router.post("/phone-auth/verify", storefrontMutation, rateLimit.checkoutPhoneVerify, optionalAuth, verifyPhoneAuth);
 
-router.post("/google-login", rateLimit.googleAuth, uploadNone, googleLogin);
-
-router.post("/google-callback", rateLimit.googleAuth, uploadNone, googleAuthCallback);
+router.post("/google-auth-init", storefrontMutation, rateLimit.googleAuth, optionalAuth, uploadNone, googleAuthInit);
+router.post("/google-callback", storefrontMutation, rateLimit.googleAuth, optionalAuth, uploadNone, googleAuthCallback);
 
 router.post("/re-login", protect, uploadNone, reLogin);
 

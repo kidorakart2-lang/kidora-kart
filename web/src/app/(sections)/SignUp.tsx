@@ -1,22 +1,11 @@
 "use client";
 import { useState, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useDispatch } from "react-redux";
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
-import { register, setProfile } from "@/redux/features/auth";
-import { clearGuestCart } from "@/redux/features/cart";
-
-import { clearGuestWishlist } from "@/redux/features/wishlist";
-import {
-  syncGuestCartToServer,
-  syncGuestWishlistToServer,
-} from "@/lib/syncGuestData";
-import { useQueryClient } from "@tanstack/react-query";
-import { cartKeys } from "@/lib/useCart";
-import { wishlistKeys } from "@/lib/useWishlist";
-import { userKeys } from "@/lib/useProfile";
+import { safeReturnPath, useCompleteCustomerSignIn } from "@/lib/customer-sign-in";
 import Link from "next/link";
 import GoogleLoginBtn from "@/components/comman/GoogleLoginBtn";
+import WhatsAppSignIn from "@/components/comman/WhatsAppSignIn";
 import BrandLogo from "@/components/comman/BrandLogo";
 import StrongPasswordInput from "@/components/comman/StrongPasswordInput";
 import { Label } from "@/components/ui/label";
@@ -33,6 +22,7 @@ import type { RootState } from "@/redux/store/store";
 import Image from "next/image";
 
 const SignUpPage = () => {
+  const searchParams = useSearchParams();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -45,13 +35,8 @@ const SignUpPage = () => {
   const turnstileRef = useRef<TurnstileInstance | null>(null);
 
   const router = useRouter();
-  const dispatch = useDispatch();
-  const queryClient = useQueryClient();
-  const returnTo = useSearchParams().get("returnTo");
-
-  // Read guest data from Redux state (persisted in localStorage via redux-persist)
-  const guestCartItems = useSelector((state: RootState) => state.cart.cartItems);
-  const guestWishlistItems = useSelector((state: RootState) => state.wishlist.wishlistItems);
+  const complete = useCompleteCustomerSignIn();
+  const returnTo = safeReturnPath(searchParams.get("returnTo"));
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setError(""); // clear error when typing again
@@ -72,7 +57,10 @@ const SignUpPage = () => {
       const response = await fetch("/api/website/user/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...formData, turnstileToken }),
+          body: JSON.stringify({
+            ...formData,
+            turnstileToken,
+          }),
         }
       );
 
@@ -91,24 +79,8 @@ const SignUpPage = () => {
         );
       }
 
-      dispatch(register());
-      dispatch(setProfile(data._data));
-      // Sync guest cart and wishlist to server (read from Redux state persisted in localStorage)
-      if ((guestCartItems?.length ?? 0) > 0 || (guestWishlistItems?.length ?? 0) > 0) {
-        await Promise.all([
-          syncGuestCartToServer(data._token, guestCartItems),
-          syncGuestWishlistToServer(data._token, guestWishlistItems),
-        ]);
-        dispatch(clearGuestCart());
-        dispatch(clearGuestWishlist());
-      }
-
-      // Invalidate React Query caches — hooks in Header/GuestDataInitializer auto-refetch
-      queryClient.invalidateQueries({ queryKey: cartKeys.all });
-      queryClient.invalidateQueries({ queryKey: wishlistKeys.all });
-      queryClient.invalidateQueries({ queryKey: userKeys.all });
-
-      router.push(returnTo || "/profile?tab=profile");
+      await complete(data._data);
+      router.replace(returnTo);
     } catch (err: unknown) {
       return setError(
         err instanceof Error ? err.message : "Failed to sign up. Please try again later."
@@ -322,7 +294,10 @@ const SignUpPage = () => {
             </div>
 
             <div className="mb-6">
-              <GoogleLoginBtn />
+              <div className="space-y-4">
+                <WhatsAppSignIn purpose="login" onComplete={() => router.replace(returnTo)} />
+                <GoogleLoginBtn returnTo={returnTo} />
+              </div>
             </div>
 
             <p className="text-center text-[12px] text-[var(--brand-ink)]/65">

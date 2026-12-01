@@ -217,9 +217,8 @@ const router = Router();
 
 // All shipping endpoints require authentication and admin role
 router.post("/create", protect, adminOnly, createShippingOrder);
-// No auth required — guests can track by providing their order ID
-// Rate limited to prevent abuse of the public endpoint
-router.get("/track/:orderId", rateLimiters.trackShipment, trackShippingOrder);
+// Tracking requires a signed-in customer and is scoped to their order.
+router.get("/track/:orderId", protect, rateLimiters.trackShipment, trackShippingOrder);
 router.post("/cancel", protect, adminOnly, cancelShippingOrder);
 // Unified cancel + RTO endpoint — tries cancel, falls back to RTO if autoRto=true
 router.post("/cancel-or-rto", protect, adminOnly, cancelOrRto);

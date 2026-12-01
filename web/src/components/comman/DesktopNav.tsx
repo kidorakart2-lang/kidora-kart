@@ -218,9 +218,9 @@ export default function DesktopNav({ categories }: DesktopNavProps) {
           className={`absolute left-1/2 top-full z-[300] -translate-x-1/2 animate-in fade-in slide-in-from-top-1 duration-200 ${
             isPages
               ? "mt-2 w-[min(560px,calc(100vw-2rem))]"
-                                : isSparse
-                    ? "mt-2 w-[min(620px,calc(100vw-2rem))]"
-                    : "w-screen"
+              : isSparse
+                ? "mt-2 w-[min(620px,calc(100vw-2rem))]"
+                : "w-[min(1400px,calc(100vw-2rem))]"
           }`}
           onMouseEnter={clearCloseTimer}
           onMouseLeave={scheduleClose}

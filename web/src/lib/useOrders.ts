@@ -1,6 +1,8 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSelector } from "react-redux";
+import type { RootState } from "@/redux/store/store";
 import { getUserOrders, getOrderById, cancelOrder } from "./orderService";
 import type {
   OrderData,
@@ -28,9 +30,11 @@ interface UserOrdersResult {
 /**
  * Fetch paginated user orders with optional status filter.
  */
-export function useUserOrders(params: { page: number; limit?: number; status?: string }) {
+export function useUserOrders(params: { page: number; limit?: number; status?: string }, enabled = true) {
+  const accountId = useSelector((state: RootState) => state.auth.details._id);
   return useQuery<UserOrdersResult>({
-    queryKey: orderKeys.list(params),
+    queryKey: [...orderKeys.list(params), accountId],
+    enabled: Boolean(enabled && accountId),
     queryFn: async () => {
       const res = (await getUserOrders(params)) as OrderListApiResponse;
       const orders = res.orders ?? [];
@@ -49,13 +53,14 @@ export function useUserOrders(params: { page: number; limit?: number; status?: s
  * Fetch a single order by ID (orderNumber or MongoDB _id).
  */
 export function useOrderById(id: string | null | undefined) {
+  const accountId = useSelector((state: RootState) => state.auth.details._id);
   return useQuery<OrderTrackingResponse | null>({
-    queryKey: orderKeys.detail(id ?? ""),
+    queryKey: [...orderKeys.detail(id ?? ""), accountId],
     queryFn: async () => {
       const res = (await getOrderById(id as string)) as OrderDetailApiResponse;
       return res.order ? { order: res.order } : null;
     },
-    enabled: !!id,
+    enabled: Boolean(id && accountId),
     staleTime: 30 * 1000,
     retry: 2,
   });

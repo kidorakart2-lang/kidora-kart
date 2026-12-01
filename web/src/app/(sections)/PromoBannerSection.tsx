@@ -52,7 +52,9 @@ export function PromoBannerSection({
         const res = await fetch("/api/website/banner")
         const data = await res.json()
         const allBanners = data._data ?? []
-        const found = allBanners.find((b: any) => b._id === selectedBannerId)
+        const found = allBanners.find(
+          (b: { _id?: string; image?: string }) => b._id === selectedBannerId,
+        )
 
         if (found?.image && !initialBannerImage) {
           setBannerImage(found.image)

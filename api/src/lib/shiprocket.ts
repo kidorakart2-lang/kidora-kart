@@ -1,5 +1,6 @@
 import { env } from "../config/env.js";
 import { logger } from "./logger.js";
+import { COMMERCE_POLICY } from "../config/commercePolicy.js";
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -95,6 +96,7 @@ async function getToken(): Promise<string> {
   const response = await fetch(`${BASE_URL}/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(COMMERCE_POLICY.providerTimeoutMs),
     body: JSON.stringify({
       email: env.SHIPROCKET_EMAIL,
       password: env.SHIPROCKET_PASSWORD,
@@ -127,6 +129,7 @@ async function shiprocketFetch<T>(
 
   const response = await fetch(url, {
     ...options,
+    signal: options.signal ?? AbortSignal.timeout(COMMERCE_POLICY.providerTimeoutMs),
     headers: {
       ...options.headers,
       "Content-Type": "application/json",

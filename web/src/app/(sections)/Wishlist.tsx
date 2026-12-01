@@ -343,7 +343,7 @@ function WishlistCard({
 
         {/* Price */}
         <div className="flex items-baseline gap-1.5">
-          <span className="display-heading text-[16px] text-[var(--brand-plum)]">
+          <span className="text-[16px] font-semibold text-[var(--brand-plum)]">
             ₹{(item.discount_price || item.price || 0).toLocaleString()}
           </span>
           {item.price && item.discount_price && item.price > item.discount_price && (

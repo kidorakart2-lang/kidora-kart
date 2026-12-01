@@ -5,7 +5,7 @@ const csp = `
   default-src 'self';
   script-src 'self' https://checkout.razorpay.com https://challenges.cloudflare.com 'unsafe-inline' 'unsafe-eval';
   style-src 'self' 'unsafe-inline';
-  img-src 'self' data: blob: https://*.r2.dev https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.jewelbox.com"} https://lh3.googleusercontent.com https://cdn.jsdelivr.net;
+  img-src 'self' data: blob: https://*.r2.dev https://cdn.ratnavya.in https://cdn.jewelbox.com https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.ratnavya.in"} https://lh3.googleusercontent.com https://cdn.jsdelivr.net;
   font-src 'self' data:;
   connect-src 'self' https://challenges.cloudflare.com;
   frame-src https://*.razorpay.com https://challenges.cloudflare.com https://www.youtube.com;
@@ -19,46 +19,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   cacheLife: CACHE,
   images: {
-    formats: ["image/avif", "image/webp"],
-    dangerouslyAllowSVG: true,
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "pub-50951b7722e041bebc7b86688a160a35.r2.dev",
-      },
-      {
-        protocol: "https",
-        hostname: "lh3.googleusercontent.com",
-      },
-      {
-        protocol: "https",
-        hostname: "cdn.jewelbox.com",
-      },
-      {
-        protocol: "https",
-        hostname: process.env.NEXT_PUBLIC_CDN_HOST || "cdn.jewelbox.com",
-      },
-      // Extra image CDN (e.g. a legacy/local test DB's host) — set
-      // NEXT_PUBLIC_EXTRA_IMAGE_HOST in .env to allow its images.
-      ...(process.env.NEXT_PUBLIC_EXTRA_IMAGE_HOST
-        ? [
-            {
-              protocol: "https" as const,
-              hostname: process.env.NEXT_PUBLIC_EXTRA_IMAGE_HOST,
-            },
-          ]
-        : []),
-      {
-        protocol: "https",
-        hostname: "placehold.co",
-      },
-      {
-        protocol: "https",
-        hostname: "*.r2.cloudflarestorage.com",
-      },
-    ],
-    deviceSizes: [360, 640, 750, 1080, 1200, 1920],
-    imageSizes: [16, 32, 48, 64, 96, 128, 256],
+    // Assets are optimized at upload time and served from the R2 CDN. Let the
+    // browser load those URLs directly instead of proxying them through
+    // /_next/image (which rejects the production CDN host).
+    unoptimized: true,
   },
   async headers() {
     return [
@@ -100,7 +64,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/(contact-us|faq|our-policy|order-track)",
+        source: "/(contact-us|faq|our-policy)",
         headers: [
           {
             key: "Cache-Control",
@@ -118,7 +82,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/(cart|checkout|order-success|profile)",
+        source: "/(cart|checkout|order-success|profile|order-track|login|signup)",
         headers: [
           {
             key: "Cache-Control",

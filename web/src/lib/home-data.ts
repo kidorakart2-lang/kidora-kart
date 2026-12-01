@@ -16,7 +16,7 @@ import {
   TAG_NAVIGATION,
 } from "@/lib/revalidation-tags";
 import { serverFetch } from "@/lib/server-fetch";
-import type { BannerItem } from "@/types";
+import type { BannerItem, ProductData } from "@/types";
 
 // ── Navigation ─────────────────────────────────────────────────────────
 
@@ -81,7 +81,7 @@ export async function getWebsiteBanners(): Promise<BannerItem[]> {
 export async function fetchProducts(
   source: string,
   limit: number,
-): Promise<any[]> {
+): Promise<ProductData[]> {
   "use cache";
   cacheLife("products");
   cacheTag(TAG_PRODUCTS);
@@ -98,7 +98,7 @@ export async function fetchProducts(
 
 export async function fetchProductsBySearch(
   term: string,
-): Promise<any[]> {
+): Promise<ProductData[]> {
   "use cache";
   cacheLife("search");
   cacheTag(TAG_PRODUCTS);
@@ -118,7 +118,15 @@ export async function fetchProductsBySearch(
 
 // ── Testimonials ───────────────────────────────────────────────────────
 
-export async function fetchTestimonials(): Promise<any> {
+export interface TestimonialItem {
+  id?: string;
+  image?: string;
+  title?: string;
+  description?: string;
+  rating?: number;
+}
+
+export async function fetchTestimonials(): Promise<TestimonialItem[]> {
   "use cache";
   cacheLife("testimonials");
   cacheTag(TAG_TESTIMONIALS, TAG_HOMEPAGE);
@@ -126,8 +134,8 @@ export async function fetchTestimonials(): Promise<any> {
   try {
     const res = await serverFetch("/api/website/testimonial", { timeout: 5000 });
     const data = await res.json();
-    return data._data;
+    return Array.isArray(data._data) ? data._data : [];
   } catch {
-    return null;
+    return [];
   }
 }

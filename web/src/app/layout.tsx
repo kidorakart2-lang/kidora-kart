@@ -42,7 +42,9 @@ export const metadata = {
   ...defaultMetadata,
   title: {
     default: `${siteConfig.name} - Fashion Jewellery`,
-    template: `%s | ${siteConfig.name}`,
+    // Page-level titles already include the brand. Keep this pass-through to
+    // avoid duplicate suffixes such as "Product | Ratnavya | Ratnavya".
+    template: `%s`,
   },
   description: siteConfig.description,
   icons: {

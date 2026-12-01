@@ -2,14 +2,12 @@ import type { Request, Response } from "express";
 import Product from "../../models/product.js";
 import Category from "../../models/category.js";
 import SubCategory from "../../models/subCategory.js";
-import SubSubCategory from "../../models/subSubCategory.js";
-import Material from "../../models/material.js";
 import cache from "../../lib/cache.js";
 import { success, fail } from "../../utils/responses.js";
 import { logger } from "../../lib/logger.js";
 
 const PRODUCT_SELECT =
-  "name slug images price image stock discount_price weight type sku tags videoUrl giftImages colors category subCategory subSubCategory description variants";
+  "name slug images colorGalleries price image stock discount_price sku tags videoUrl giftImages colors category subCategory description variants estimated_delivery_time isNewArrival isBestSeller isPersonalized isGift rating reviewCount";
 
 /**
  * Escape regex metacharacters so user search terms are treated literally.
@@ -31,12 +29,6 @@ const POPULATE_SUBCATEGORY = {
   match: { deletedAt: null, status: true },
 } as const;
 
-const POPULATE_SUBSUBCATEGORY = {
-  path: "subSubCategory",
-  select: "name slug",
-  match: { deletedAt: null, status: true },
-} as const;
-
 const POPULATE_COLORS = {
   path: "colors",
   select: "name code",
@@ -44,37 +36,10 @@ const POPULATE_COLORS = {
   options: { sort: { order: -1 } },
 } as const;
 
-const POPULATE_MATERIAL = {
-  path: "material",
-  select: "name",
-  match: { deletedAt: null, status: true },
-  options: { sort: { order: -1 } },
-} as const;
-
-const POPULATE_CATEGORY_GIFT = {
-  path: "category",
-  match: {
-    name: { $regex: "gift items", $options: "i" },
-    deletedAt: null,
-    status: true,
-  },
-  select: "name slug",
-} as const;
-
-const POPULATE_SUBCATEGORY_GIFT = {
-  path: "subCategory",
-  match: {
-    name: { $regex: "gift items", $options: "i" },
-    deletedAt: null,
-    status: true,
-  },
-  select: "name slug",
-} as const;
 
 const PRODUCT_POPULATE = [
   POPULATE_CATEGORY,
   POPULATE_SUBCATEGORY,
-  POPULATE_SUBSUBCATEGORY,
   POPULATE_COLORS,
 ];
 
@@ -86,14 +51,15 @@ export const getOne = async (req: Request, res: Response): Promise<Response> => 
       status: "active",
       deletedAt: null,
     })
-      .select("-__v -deletedAt -shortDescription -material -length -height -breadth -minimumAge -idealAge -maximumAge")
+      .select(PRODUCT_SELECT)
       .populate(PRODUCT_POPULATE)
       .lean();
 
-    if (!product) throw new Error("Product not found");
+    if (!product) return fail(res, "Product not found", 404);
 
     return success(res, product, "Product fetched successfully");
   } catch (err) {
+    logger.error({ err }, "Failed to fetch product details");
     return fail(
       res,
       err instanceof Error ? err.message : "Something went wrong",
@@ -107,7 +73,7 @@ export const getByCategory = async (
   res: Response,
 ): Promise<Response> => {
   try {
-    const { categorySlug, subCategorySlug, subSubCategorySlug } = req.params;
+    const { categorySlug, subCategorySlug } = req.params;
     const {
       page = "1",
       limit = "20",
@@ -121,15 +87,12 @@ export const getByCategory = async (
     const cappedLimit = Math.min(Number(limit), 100);
     const skip = (Number(page) - 1) * cappedLimit;
 
-    const [category, subCategory, subSubCategory] = await Promise.all([
+    const [category, subCategory] = await Promise.all([
       categorySlug
         ? Category.findOne({ slug: categorySlug }).select("_id").lean()
         : Promise.resolve(null),
       subCategorySlug
         ? SubCategory.findOne({ slug: subCategorySlug }).select("_id").lean()
-        : Promise.resolve(null),
-      subSubCategorySlug
-        ? SubSubCategory.findOne({ slug: subSubCategorySlug }).select("_id").lean()
         : Promise.resolve(null),
     ]);
 
@@ -137,8 +100,6 @@ export const getByCategory = async (
     if (category) filters.push({ category: { $in: [category._id] } });
     if (subCategory)
       filters.push({ subCategory: { $in: [subCategory._id] } });
-    if (subSubCategory)
-      filters.push({ subSubCategory: { $in: [subSubCategory._id] } });
 
     if (filters.length === 0) {
       return success(res, [], "No Products Found", 200, {
@@ -152,7 +113,6 @@ export const getByCategory = async (
       Product.find(query)
         .populate(POPULATE_CATEGORY)
         .populate(POPULATE_SUBCATEGORY)
-        .populate(POPULATE_SUBSUBCATEGORY)
         .select(PRODUCT_SELECT)
         .sort(sort)
         .limit(cappedLimit)
@@ -186,24 +146,16 @@ export const getProductByFilter = async (
   try {
     const q = req.query;
 
-    const isFeatured = q.isFeatured === "true" ? true : undefined;
     const isNewArrival = q.isNewArrival === "true" ? true : undefined;
     const isBestSeller = q.isBestSeller === "true" ? true : undefined;
-    const isTopRated = q.isTopRated === "true" ? true : undefined;
-    const isUpsell = q.isUpsell === "true" ? true : undefined;
-    const isOnSale = q.isOnSale === "true" ? true : undefined;
 
     const colorIds = typeof q.colorIds === "string" ? q.colorIds.split(",").filter(Boolean) : undefined;
-    const materialIds = typeof q.materialIds === "string" ? q.materialIds.split(",").filter(Boolean) : undefined;
 
     const categorySlug = q.categorySlug as string | undefined;
     const subCategorySlug = q.subCategorySlug as string | undefined;
-    const subSubCategorySlug = q.subSubCategorySlug as string | undefined;
 
     const priceFrom = q.priceFrom ? Number(q.priceFrom) : undefined;
     const priceTo = q.priceTo ? Number(q.priceTo) : undefined;
-    const ageFrom = q.ageFrom ? Number(q.ageFrom) : undefined;
-    const ageTo = q.ageTo ? Number(q.ageTo) : undefined;
     const searchQuery = q.searchQuery as string | undefined;
     const limit = q.limit ? Number(q.limit) : 20;
     const page = q.page ? Number(q.page) : 1;
@@ -286,15 +238,11 @@ export const getProductByFilter = async (
       query.$or = regexPatterns.flatMap((p) => p.$or);
     }
 
-    if (isFeatured !== undefined) query.isFeatured = isFeatured;
     if (isNewArrival !== undefined) query.isNewArrival = isNewArrival;
     if (isBestSeller !== undefined) query.isBestSeller = isBestSeller;
-    if (isTopRated !== undefined) query.isTopRated = isTopRated;
-    if (isUpsell !== undefined) query.isUpsell = isUpsell;
-    if (isOnSale !== undefined) query.isOnSale = isOnSale;
 
-    if (categorySlug || subCategorySlug || subSubCategorySlug) {
-      const [cats, subCats, subSubCats] = await Promise.all([
+    if (categorySlug || subCategorySlug) {
+      const [cats, subCats] = await Promise.all([
         categorySlug
           ? Category.find({
               slug: Array.isArray(categorySlug)
@@ -313,15 +261,6 @@ export const getProductByFilter = async (
               .select("_id")
               .lean()
           : Promise.resolve([]),
-        subSubCategorySlug
-          ? SubSubCategory.find({
-              slug: Array.isArray(subSubCategorySlug)
-                ? { $in: subSubCategorySlug }
-                : subSubCategorySlug,
-            })
-              .select("_id")
-              .lean()
-          : Promise.resolve([]),
       ]);
       if (cats.length > 0) {
         query.category = { $in: cats.map((c) => c._id) };
@@ -329,14 +268,8 @@ export const getProductByFilter = async (
       if (subCats.length > 0) {
         query.subCategory = { $in: subCats.map((c) => c._id) };
       }
-      if (subSubCats.length > 0) {
-        query.subSubCategory = { $in: subSubCats.map((c) => c._id) };
-      }
     }
     if (colorIds && colorIds.length > 0) query.colors = { $in: colorIds };
-    if (materialIds && materialIds.length > 0) {
-      query.material = { $in: materialIds };
-    }
     if (priceFrom !== undefined && priceTo !== undefined) {
       query.discount_price = {
         $gte: Number(priceFrom),
@@ -346,27 +279,6 @@ export const getProductByFilter = async (
       query.discount_price = { $gte: Number(priceFrom) };
     } else if (priceTo !== undefined) {
       query.discount_price = { $lte: Number(priceTo) };
-    }
-
-    if (ageFrom !== undefined || ageTo !== undefined) {
-      const effectiveAgeFrom = ageFrom ?? 0;
-      const effectiveAgeTo = ageTo ?? 18;
-      // ponytail: products with no age data pass the age filter (unknown = matches all),
-      // otherwise exclude only products whose age range doesn't overlap the selection
-      const andClause = Array.isArray(query.$and) ? query.$and : [];
-      andClause.push({
-        $or: [
-          {
-            minimumAge: { $lte: effectiveAgeTo },
-            maximumAge: { $gte: effectiveAgeFrom },
-          },
-          { minimumAge: null },
-          { maximumAge: null },
-          { minimumAge: { $exists: false } },
-          { maximumAge: { $exists: false } },
-        ],
-      });
-      query.$and = andClause;
     }
 
     const cappedLimit = Math.min(Number(limit), 100);
@@ -427,23 +339,8 @@ export const relatedProducts = async (
   try {
     const subCategoryIdsRaw = typeof req.query.subCategoryIds === "string" ? (req.query.subCategoryIds as string).split(",").filter(Boolean) : undefined;
     const subCategoryIds = subCategoryIdsRaw?.slice(0, 20);
-    const subSubCategoryIdsRaw = typeof req.query.subSubCategoryIds === "string" ? (req.query.subSubCategoryIds as string).split(",").filter(Boolean) : undefined;
-    const subSubCategoryIds = subSubCategoryIdsRaw?.slice(0, 20);
 
     let products: Array<Record<string, unknown>> = [];
-
-    if (subSubCategoryIds && subSubCategoryIds.length > 0) {
-      products = await Product.find({
-        deletedAt: null,
-        status: "active",
-        subSubCategory: { $in: subSubCategoryIds },
-      })
-        .limit(10)
-        .populate(PRODUCT_POPULATE)
-        .select(PRODUCT_SELECT)
-        .sort({ order: -1, createdAt: -1 })
-        .lean();
-    }
 
     if (
       products.length < 10 &&
@@ -518,7 +415,7 @@ export const trendingProducts = async (
     if (cache.has("trendingProducts")) {
       return success(res, cache.get("trendingProducts"), "Products fetched successfully");
     }
-    const products = await fetchFeaturedList({ isUpsell: true }, 20);
+    const products = await fetchFeaturedList({ isBestSeller: true }, 20);
     cache.set("trendingProducts", products);
     return success(res, products, "Products fetched successfully");
   } catch (err) {
@@ -561,17 +458,15 @@ export const featuredForFooter = async (
       return success(res, cache.get("featuredForFooter"), "Products fetched successfully");
     }
     const products = await Product.find({
-      isFeatured: true,
+      isBestSeller: true,
       deletedAt: null,
       status: "active",
     })
       .populate("category", "name slug")
       .populate("subCategory", "name slug")
-      .populate("subSubCategory", "name slug")
       .populate(POPULATE_COLORS)
-      .populate(POPULATE_MATERIAL)
       .select(
-        "name slug images price image stock discount_price colors material category subCategory subSubCategory",
+        PRODUCT_SELECT,
       )
       .sort({ order: -1, createdAt: -1 })
       .limit(2)
@@ -589,93 +484,21 @@ export const featuredForFooter = async (
   }
 };
 
-export const tabProducts = async (
-  _req: Request,
-  res: Response,
-): Promise<Response> => {
+export const tabProducts = async (_req: Request, res: Response): Promise<Response> => {
   try {
-    if (cache.has("tabProducts")) {
-      return success(
-        res,
-        cache.get("tabProducts"),
-        "Tab products fetched successfully",
-      );
-    }
-    const [goldMat, silverMat] = await Promise.all([
-      Material.findOne({
-        name: { $regex: "gold", $options: "i" },
-        status: true,
-        deletedAt: null,
-      }).select("_id"),
-      Material.findOne({
-        name: { $regex: "silver", $options: "i" },
-        status: true,
-        deletedAt: null,
-      }).select("_id"),
+    const [newArrivals, bestSellers, gifts] = await Promise.all([
+      fetchFeaturedList({ isNewArrival: true }, 4),
+      fetchFeaturedList({ isBestSeller: true }, 4),
+      fetchFeaturedList({ isGift: true }, 4),
     ]);
-
-    if (!goldMat || !silverMat) {
-      throw new Error("Gold or silver material not found");
-    }
-
-    const [goldProducts, silverProducts, giftProducts] = await Promise.all([
-      Product.find({ deletedAt: null, status: "active", material: goldMat._id })
-        .populate(POPULATE_MATERIAL)
-        .populate(POPULATE_CATEGORY)
-        .populate(POPULATE_SUBCATEGORY)
-        .populate(POPULATE_SUBSUBCATEGORY)
-        .populate(POPULATE_COLORS)
-        .select(PRODUCT_SELECT)
-        .sort({ order: -1, createdAt: -1 })
-        .limit(4)
-        .lean(),
-
-      Product.find({ deletedAt: null, status: "active", material: silverMat._id })
-        .populate(POPULATE_MATERIAL)
-        .populate(POPULATE_CATEGORY)
-        .populate(POPULATE_SUBCATEGORY)
-        .populate(POPULATE_SUBSUBCATEGORY)
-        .populate(POPULATE_COLORS)
-        .sort({ order: -1, createdAt: -1 })
-        .limit(4)
-        .lean(),
-
-      Product.find({ deletedAt: null, status: "active", isGift: true })
-        .populate(POPULATE_CATEGORY_GIFT)
-        .populate(POPULATE_SUBCATEGORY_GIFT)
-        .populate(POPULATE_SUBSUBCATEGORY)
-        .populate(POPULATE_COLORS)
-        .populate(POPULATE_MATERIAL)
-        .sort({ order: -1, createdAt: -1 })
-        .limit(4)
-        .lean(),
-    ]);
-
-    // material is an array (ObjectId[]) in the schema, filter by non-empty array
-    const goldFiltered = goldProducts.filter((p) => p.material && p.material.length > 0);
-    const silverFiltered = silverProducts.filter((p) => p.material && p.material.length > 0);
-    // category is also an array (ObjectId[]), filter by non-empty array
-    const giftFiltered = giftProducts.filter((p) => p.category && p.category.length > 0);
-
-    const data = { gold: goldFiltered, silver: silverFiltered, gift: giftFiltered };
-    cache.set("tabProducts", data);
-
-    return success(res, data, "Tab products fetched successfully");
+    return success(res, { newArrivals, bestSellers, gifts }, "Collections fetched successfully");
   } catch (err) {
-    return fail(
-      res,
-      err instanceof Error ? err.message : "Something went wrong",
-      500,
-      { gold: [], silver: [], gift: [] },
-    );
+    logger.error({ err }, "Failed to fetch curated collections");
+    return fail(res, "Could not fetch collections", 500, {
+      newArrivals: [], bestSellers: [], gifts: [],
+    });
   }
 };
-
-/**
- * POST /api/website/product/batch
- * Accepts { ids: string[] } and returns matching products.
- * Useful for guest cart/wishlist — fetch multiple products in one request.
- */
 export const getByIds = async (
   req: Request,
   res: Response,

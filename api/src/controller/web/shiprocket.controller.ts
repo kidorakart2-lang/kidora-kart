@@ -1,30 +1,9 @@
 import type { Request, Response } from "express";
 import Order from "../../models/order.js";
-import Product from "../../models/product.js";
+import { COMMERCE_POLICY } from "../../config/commercePolicy.js";
 import { env } from "../../config/env.js";
 import { logger } from "../../lib/logger.js";
 import { getStorePickupPincode } from "../../lib/storeSettings.js";
-
-/**
- * Parse a product weight string into grams.
- * Handles formats like "500", "500g", "0.5 kg", "500 grams", "500 gm".
- * Returns the numeric weight in grams, or null if unparseable.
- */
-function parseWeightGrams(raw: string | undefined | null): number | null {
-  if (!raw) return null;
-  const cleaned = raw.trim().toLowerCase();
-  // Try to extract the numeric portion while stripping units
-  const match = cleaned.match(/^([\d.]+)\s*(?:g|kg|grams?|gms?)?$/);
-  if (!match) return null;
-  const value = parseFloat(match[1]!);
-  if (isNaN(value)) return null;
-  // If the input included "kg" explicitly, convert to grams
-  if (/kg\s*$/.test(cleaned) || cleaned.includes("kg")) {
-    return value * 1000;
-  }
-  // Otherwise assume grams (handles bare numbers, "g", "gm", "grams")
-  return value;
-}
 
 import {
   createOrder as shiprocketCreateOrder,
@@ -64,6 +43,10 @@ export const createShippingOrder = async (
 
     if (!order) {
       res.status(404).json({ success: false, message: "Order not found" });
+      return;
+    }
+    if (order.shipping?.manual) {
+      res.status(409).json({ success: false, message: "Create this shipment in Shiprocket, then record it in the admin order." });
       return;
     }
 
@@ -138,30 +121,11 @@ export const createShippingOrder = async (
       return;
     }
 
-    // Fetch product weights from DB
-    const productIds = order.items.map((item) => String(item.productId));
-    const productDocs = await Product.find({
-      _id: { $in: productIds },
-    })
-      .select("weight")
-      .lean();
-
-    const weightMap = new Map<string, number>();
-    for (const doc of productDocs) {
-      const id = String(doc._id);
-      // Weight is stored in grams (e.g. "500" = 500g), convert to kg for Shiprocket
-      const weightGrams = parseWeightGrams(doc.weight);
-      const weightKg = weightGrams !== null ? weightGrams / 1000 : 0.5;
-      weightMap.set(id, weightKg);
-    }
-
-    // Calculate total weight in kg
-    let totalWeightKg = 0;
-    for (const item of order.items) {
-      const itemWeight = weightMap.get(String(item.productId)) || 0.5;
-      totalWeightKg += itemWeight * item.quantity;
-    }
-    totalWeightKg = Math.max(totalWeightKg, 0.5);
+    const totalWeightKg = Math.max(
+      COMMERCE_POLICY.parcelMinKg,
+      order.items.reduce((total, item) =>
+        total + COMMERCE_POLICY.unknownItemWeightKg * item.quantity, 0),
+    );
 
     const shiprocketInput: ShiprocketOrderInput = {
       orderId: order.orderId,
@@ -320,8 +284,8 @@ export const trackShippingOrder = async (
   try {
     const { orderId } = req.params;
 
-    const order = await Order.findOne({ orderId })
-      .select("orderId shipping.trackingNumber shipping.carrier shipping.trackingUrl status")
+    const order = await Order.findOne({ orderId, userId: req.user?._id })
+      .select("orderId shipping.trackingNumber shipping.carrier shipping.trackingUrl shipping.manual status")
       .lean();
 
     if (!order) {
@@ -339,6 +303,14 @@ export const trackShippingOrder = async (
           status: order.status,
         },
       });
+      return;
+    }
+    if (order.shipping.manual) {
+      res.status(200).json({ success: true, data: {
+        orderId: order.orderId, trackingNumber: order.shipping.trackingNumber,
+        trackingUrl: order.shipping.trackingUrl, carrier: order.shipping.carrier,
+        currentStatus: order.status,
+      } });
       return;
     }
 
@@ -783,28 +755,11 @@ export const getShippingEstimate = async (
       return;
     }
 
-    // Fetch product weights
-    const productIds = items.map((i) => i.productId).slice(0, 50);
-    const productDocs = await Product.find({
-      _id: { $in: productIds },
-    })
-      .select("weight")
-      .lean();
-
-    const weightMap = new Map<string, number>();
-    for (const doc of productDocs) {
-      const id = String(doc._id);
-      const weightGrams = parseWeightGrams(doc.weight);
-      const weightKg = weightGrams !== null ? weightGrams / 1000 : 0.5;
-      weightMap.set(id, weightKg);
-    }
-
-    let totalWeightKg = 0;
-    for (const item of items) {
-      const itemWeight = weightMap.get(item.productId) || 0.5;
-      totalWeightKg += itemWeight * (item.quantity || 1);
-    }
-    totalWeightKg = Math.max(totalWeightKg, 0.5);
+    const totalWeightKg = Math.max(
+      COMMERCE_POLICY.parcelMinKg,
+      items.reduce((total, item) =>
+        total + COMMERCE_POLICY.unknownItemWeightKg * (item.quantity || 1), 0),
+    );
 
     const pickupResult = await getPickupLocations();
     const pickupData = (pickupResult as { data?: { pickup_locations?: Array<{ pickup_location: string; pincode: string }> } })?.data;
@@ -902,7 +857,7 @@ export const shiprocketWebhook = async (
       order_id?: string | number;
       [key: string]: unknown;
     };
-    logger.info({ payload }, "Shiprocket webhook received");
+    logger.info("Shiprocket webhook received");
 
     const awbRaw = payload.awb;
     const awb = awbRaw !== undefined && awbRaw !== null ? String(awbRaw) : "";
@@ -911,7 +866,7 @@ export const shiprocketWebhook = async (
     const shiprocketOrderId = payload.order_id !== undefined && payload.order_id !== null ? String(payload.order_id) : "";
 
     if (!awb) {
-      logger.warn({ payload }, "Shiprocket webhook: no AWB in payload");
+      logger.warn("Shiprocket webhook: no AWB in payload");
       res.status(200).json({ status: "ok" });
       return;
     }
@@ -923,6 +878,10 @@ export const shiprocketWebhook = async (
       if (shiprocketOrderId) {
         logger.error({ awb, shiprocketOrderId }, "Shiprocket webhook: orphaned AWB — order not found in local DB");
       }
+      res.status(200).json({ status: "ok" });
+      return;
+    }
+    if (order.shipping?.manual) {
       res.status(200).json({ status: "ok" });
       return;
     }

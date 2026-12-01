@@ -153,21 +153,6 @@ export default async function sitemap() {
             priority: 0.8,
           });
 
-          if (
-            subCategory.subSubCategories &&
-            subCategory.subSubCategories.length > 0
-          ) {
-            subCategory.subSubCategories.forEach((subSubCategory: SitemapSubSubCategory) => {
-              if (!subSubCategory.status || subSubCategory.deletedAt) return;
-
-              urls.push({
-                url: join(`category/${categorySlug}/${subCategory.slug}/${subSubCategory.slug}`),
-                lastModified: new Date(subSubCategory.updatedAt || ""),
-                changeFrequency: "weekly",
-                priority: 0.8,
-              });
-            });
-          }
         });
       }
     });

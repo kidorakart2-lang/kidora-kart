@@ -21,10 +21,14 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import LoadingOverlay from "@/components/comman/LoadingOverlay";
+import WhatsAppSignIn from "@/components/comman/WhatsAppSignIn";
+import GoogleLoginBtn from "@/components/comman/GoogleLoginBtn";
+import { useQueryClient } from "@tanstack/react-query";
 
 import type { UserDetails } from "@/types";
 
 export default function SettingsSection({ data }: { data: UserDetails }) {
+  const cache = useQueryClient();
   const router = useRouter();
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
   const [loading , setLoading] = useState(false)
@@ -87,6 +91,7 @@ export default function SettingsSection({ data }: { data: UserDetails }) {
     Cookies.remove("userToken_client", { path: "/" });
     Cookies.remove("userToken", { path: "/" }); // cleanup old name
     dispatch(logout());
+    cache.clear();
     router.push("/");
   };
 
@@ -98,9 +103,18 @@ export default function SettingsSection({ data }: { data: UserDetails }) {
       {/* Security Section */}
       <div className="space-y-6">
         <h3 className="mb-4 text-[10px] uppercase tracking-[0.2em] text-[var(--brand-ink)]/65">Security</h3>
+        {!data.verifiedPhone && (
+          <details className="rounded-lg border border-[var(--brand-gold)]/25 p-4">
+            <summary className="cursor-pointer font-medium">Link a WhatsApp number</summary>
+            <div className="mt-4">
+              <WhatsAppSignIn purpose="link" initialPhone={data.mobile} onComplete={() => toast.success("Mobile number linked")} />
+            </div>
+          </details>
+        )}
+        {data.email && /@(?:gmail|googlemail)\.com$/i.test(data.email) && <GoogleLoginBtn mode="link" label="Connect Google sign-in" />}
 
         {/* Forgot Password Button */}
-        <Link href="/reset-password">
+        {data.email && <Link href="/reset-password">
           <button
             className="group flex w-full items-center justify-between rounded-lg border border-[var(--brand-gold)]/25 bg-white p-4 transition-all duration-300 hover:border-[var(--brand-gold)]/50 hover:shadow-sm"
           >
@@ -117,10 +131,10 @@ export default function SettingsSection({ data }: { data: UserDetails }) {
             </div>
             <ArrowRight className="h-4 w-4 text-[var(--brand-gold-dark)]/60 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--brand-gold-dark)]" />
           </button>
-        </Link>
+        </Link>}
 
         {/* Change Password Button */}
-        <Link href="/change-password">
+        {data.email && <Link href="/change-password">
           <button
             className="group flex w-full items-center justify-between rounded-lg border border-[var(--brand-gold)]/25 bg-white p-4 transition-all duration-300 hover:border-[var(--brand-gold)]/50 hover:shadow-sm"
           >
@@ -137,10 +151,10 @@ export default function SettingsSection({ data }: { data: UserDetails }) {
             </div>
             <ArrowRight className="h-4 w-4 text-[var(--brand-gold-dark)]/60 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--brand-gold-dark)]" />
           </button>
-        </Link>
+        </Link>}
 
         {/* Verify Email Button */}
-        {data?.isEmailVerified ? null : (
+        {data.email && !data.isEmailVerified && (
           <button
             onClick={() => handleVerifyClick("email")}
             className="group flex w-full items-center justify-between rounded-lg border border-[var(--brand-gold)]/25 bg-white p-4 transition-all duration-300 hover:border-[var(--brand-gold)]/50 hover:shadow-sm"
@@ -191,7 +205,7 @@ export default function SettingsSection({ data }: { data: UserDetails }) {
                 Are you sure you want to sign out?
               </AlertDialogTitle>
               <AlertDialogDescription>
-                You'll need to sign in again to access your account.
+                You&apos;ll need to sign in again to access your account.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

@@ -13,6 +13,10 @@ const orderSchema = new Schema(
     },
     idempotencyKey: { type: String, sparse: true },
     idempotencyHash: { type: String },
+    /** Server-owned quote that produced this order, when one was used. */
+    quoteId: { type: String, index: true, sparse: true },
+    checkoutIntentId: { type: String, unique: true, sparse: true },
+    deductAccountCart: Boolean,
     userId: {
       type: Schema.Types.ObjectId,
       ref: "users",
@@ -28,6 +32,7 @@ const orderSchema = new Schema(
       index: true,
     },
     guestPhoneVerifiedAt: Date,
+    guestClaimedAt: Date,
     // An OTP proof can authorize only one order for its checkout attempt.
     guestPhoneAttemptId: { type: String, unique: true, sparse: true, select: false },
     guestAccessTokenHash: {
@@ -77,7 +82,10 @@ const orderSchema = new Schema(
         isPersonalized: { type: Boolean, default: false },
         personalizedName: { type: String, default: null },
         priceAtPurchase: { type: Number, required: true },
+        priceAtPurchasePaise: { type: Number },
         subtotal: { type: Number, required: true },
+        subtotalPaise: { type: Number },
+        discountAllocatedPaise: { type: Number, default: 0 },
         addedFrom: {
           type: String,
           enum: ["cart", "direct", "wishlist"],
@@ -89,6 +97,9 @@ const orderSchema = new Schema(
       },
     ],
     pricing: {
+      // New orders carry an immutable paise snapshot. The rupee fields remain
+      // for historical orders and existing admin screens.
+      version: { type: String },
       subtotal: { type: Number, required: true },
       advance: { type: Number, default: 0 },
       discount: {
@@ -96,11 +107,26 @@ const orderSchema = new Schema(
       },
       shipping: { type: Number, default: 0 },
       total: { type: Number, required: true },
+      subtotalPaise: { type: Number },
+      promoDiscountPaise: { type: Number },
+      giftWrapPaise: { type: Number },
+      deliveryFeePaise: { type: Number },
+      totalPaise: { type: Number },
+      dueNowPaise: { type: Number },
+      dueOnDeliveryPaise: { type: Number },
+    },
+    promotion: {
+      promotionId: { type: Schema.Types.ObjectId, ref: "Promotion" },
+      code: String,
+      revision: Number,
+      state: { type: String, enum: ["reserved", "redeemed", "released"] },
+      reservedUntil: Date,
     },
     shippingAddress: {
       fullName: { type: String, required: true },
       phone: { type: String, required: true },
-      email: { type: String, required: true },
+      // Receipt email is optional; checkout can complete with only a phone.
+      email: { type: String, default: "" },
       area: { type: String, required: true },
       street: { type: String, required: true },
       addressLine1: { type: String, default: "" },
@@ -152,9 +178,21 @@ const orderSchema = new Schema(
       },
       verified: { type: Boolean, default: false },
       codAdvance: { type: Boolean, default: false },
+      /** How the customer agreed to pay, independent of the gateway used. */
+      collectionMethod: {
+        type: String,
+        enum: ["online", "cod"],
+        default: "online",
+      },
       transactionId: { type: String },
       paidAt: { type: Date },
       codCharges: { type: Number, default: 0 },
+      gatewayLease: { type: String, select: false },
+      gatewayLeaseExpiresAt: { type: Date, select: false },
+      codCollectedAt: Date,
+      codCollectionReference: String,
+      codRemittedAt: Date,
+      codRemittanceReference: String,
     },
     status: {
       type: String,
@@ -194,6 +232,8 @@ const orderSchema = new Schema(
       rtoRequested: { type: Boolean, default: false, required: false },
       rtoOrderId: { type: Number, default: null },
       rtoStatus: { type: String },
+      manual: Boolean,
+      fulfillmentCostPaise: Number,
     },
     invoice: {
       invoiceNumber: { type: String },
@@ -222,6 +262,7 @@ const orderSchema = new Schema(
         enum: ["pending", "initiated", "completed", "failed"],
       },
       refundAmount: { type: Number },
+      refundRequestAt: { type: Date },
       refundedAt: { type: Date },
       refundError: { type: String },
     },
@@ -234,6 +275,7 @@ const orderSchema = new Schema(
 );
 
 orderSchema.index({ userId: 1, createdAt: -1 });
+orderSchema.index({ "promotion.promotionId": 1, "promotion.state": 1, "promotion.reservedUntil": 1, userId: 1 });
 
 orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ "payment.razorpay.orderId": 1 });
@@ -281,11 +323,6 @@ orderSchema.statics.getOrdersByStatus = function (
   if (userId) query.userId = userId;
   return this.find(query).sort({ createdAt: -1 });
 };
-
-// Idempotency is enforced at the application layer within the same checkout
-// session by checking order status (pending / payment_failed).  A DB-level
-// unique index is intentionally omitted so that users can freely re-order
-// the same products days or weeks later without the old key blocking them.
 
 export type IOrder = InferSchemaType<typeof orderSchema>;
 

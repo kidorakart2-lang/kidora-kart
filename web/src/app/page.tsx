@@ -41,10 +41,10 @@ const SignatureEdit = dynamic(() => import("./(sections)/SignatureEdit"));
 const ClosingCta = dynamic(() => import("./(sections)/ClosingCta"));
 
 export const metadata = {
-  title: "Fashion Jewellery for Everyday and Occasion Wear",
+  title: `${siteConfig.name} | Fashion Jewellery for Everyday & Occasion Wear`,
   description: "Shop Ratnavya fashion jewellery, including earrings, necklaces, rings, bangles and occasion sets for everyday wear, celebrations and gifting.",
   openGraph: {
-    title: `${siteConfig.name} in ${siteConfig.address.city} | Best Jewellery Store | ${siteConfig.name}`,
+    title: `${siteConfig.name} in ${siteConfig.address.city} | Best Jewellery Store`,
     description: `Discover the finest collection of jewellery at ${siteConfig.name}, the leading jewellery store in ${siteConfig.address.city}. Shop fashion earrings, necklaces, bangles and occasion jewellery.`,
     url: siteConfig.url,
     siteName: siteConfig.name,
@@ -70,7 +70,7 @@ export const metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: `${siteConfig.name} in ${siteConfig.address.city} | ${siteConfig.name} | Best Jewellery Store`,
+    title: `${siteConfig.name} in ${siteConfig.address.city} | Best Jewellery Store`,
     description: `Explore our exclusive collection of jewellery in ${siteConfig.address.city}. Best prices & latest designs at ${siteConfig.name}. Visit us today!`,
     images: [`${siteConfig.url}/og-image.jpg`],
   },

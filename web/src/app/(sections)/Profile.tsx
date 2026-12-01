@@ -13,6 +13,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
 import SettingsSection from "./SettingsSection";
+import GoogleLoginBtn from "@/components/comman/GoogleLoginBtn";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -290,6 +291,16 @@ export default function AccountPage() {
           </div>
         </div>
 
+        {data?.verifiedPhone && !data.email && (
+          <aside className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--brand-gold)]/30 bg-[var(--brand-cream)] p-5">
+            <div>
+              <h2 className="display-heading text-lg">Add your Gmail to secure your account</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Use Google to sign in if you lose access to WhatsApp.</p>
+            </div>
+            <div className="w-full sm:w-auto"><GoogleLoginBtn mode="link" /></div>
+          </aside>
+        )}
+
         {/* Tabs */}
         <Tabs
           value={activeTab}
@@ -476,6 +487,7 @@ export default function AccountPage() {
                                   <Input
                                     type="text"
                                     name="phone"
+                                    readOnly={Boolean(data?.verifiedPhone)}
                                     value={formData.mobile}
                                     onChange={(e) =>
                                       setFormData({

@@ -56,7 +56,7 @@ export default function QuantitySelector({
               key={quantity}
               initial={{ y: -6, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              className="text-base fw-heading text-foreground tabular-nums"
+              className="text-base font-medium text-foreground tabular-nums"
             >
               {quantity}
             </motion.span>

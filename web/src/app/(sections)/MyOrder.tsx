@@ -310,7 +310,7 @@ export default function MyOrders() {
                       <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--brand-gold)]/20 bg-[var(--brand-cream)]/50">
                         <div className="flex items-baseline gap-2">
                           <span className="text-[9.5px] uppercase tracking-[0.18em] text-[var(--brand-ink)]/65">Total</span>
-                          <span className="display-heading text-lg text-[var(--brand-plum)]">₹{order.pricing.total}</span>
+                          <span className="text-lg font-semibold text-[var(--brand-plum)]">₹{order.pricing.total}</span>
                         </div>
                         <div className="flex gap-2">
                           {order.status === "pending" &&

@@ -154,6 +154,60 @@ export const getGuestOrderById = async (
   return response.json();
 };
 
+export interface GuestOrderSummary {
+  orderId: string;
+  status: string;
+  createdAt: string;
+  total?: number;
+  totalPaise?: number;
+  paymentStatus?: string;
+  paymentMethod?: string;
+  fullName?: string;
+  itemCount: number;
+  firstItemName?: string;
+  firstItemImage?: string;
+}
+
+export interface GuestOrderProofPayload {
+  phone: string;
+  attemptId: string;
+  phoneVerificationToken: string;
+}
+
+/** Guest order history requires a verified mobile number, not an account. */
+export const lookupGuestOrders = async (
+  proof: GuestOrderProofPayload,
+): Promise<{ success: boolean; orders: GuestOrderSummary[] }> => {
+  const response = await fetch(`${API_URL}/orders/guest/lookup`, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(proof),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw { response: { data }, status: response.status };
+  }
+  return response.json();
+};
+
+export const lookupGuestOrderDetail = async (
+  orderId: string,
+  proof: GuestOrderProofPayload,
+): Promise<{ success?: boolean; order?: OrderData; message?: string }> => {
+  const response = await fetch(`${API_URL}/orders/guest/lookup/${orderId}`, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(proof),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw { response: { data }, status: response.status };
+  }
+  return response.json();
+};
+
 export const retryPayment = async (orderId: string) => {
   const response = await authFetch(`/orders/retry-payment/${orderId}`, {
     method: "POST",

@@ -52,7 +52,7 @@ export default function OrderSummaryCard({ pricing, isCodAdvance }: OrderSummary
         )}
         <div className="flex items-baseline justify-between border-t border-[var(--brand-gold)]/25 pt-3">
           <span className="text-[10.5px] uppercase tracking-[0.18em] text-[var(--brand-ink)]/65">Total</span>
-          <span className="display-heading text-xl text-[var(--brand-plum)]">₹{pricing.total.toLocaleString("en-IN")}</span>
+          <span className="text-xl font-semibold text-[var(--brand-plum)]">₹{pricing.total.toLocaleString("en-IN")}</span>
         </div>
       </div>
     </motion.div>

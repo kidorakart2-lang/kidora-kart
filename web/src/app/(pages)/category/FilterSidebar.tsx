@@ -2,7 +2,7 @@
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
-import { IndianRupee, X, Flame, Star, Trophy } from "lucide-react";
+import { IndianRupee, X, Flame, Sparkles } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { useEffect, useRef } from "react";
 import {
@@ -145,9 +145,7 @@ export default function FilterSidebar({ color }: FilterSidebarProps) {
             <div className="grid grid-cols-2 gap-2">
               {[
                 { key: "bestSeller", label: "Best Sellers", icon: Flame },
-                { key: "featured", label: "Featured", icon: Star },
-                // { key: "newArrival", label: "New Arrivals", icon: Sparkles },
-                { key: "topRated", label: "Top Rated", icon: Trophy },
+                { key: "newArrival", label: "New Arrivals", icon: Sparkles },
               ].map((item) => (
                 <button
                   key={item.key}
