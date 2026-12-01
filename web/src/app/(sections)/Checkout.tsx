@@ -6,7 +6,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ShippingAddressForm from "@/components/checkout/ShippingAddressForm";
 import GiftOptions from "@/components/checkout/GiftOptions";
@@ -475,12 +475,37 @@ function QuoteSummary({ quote }: { quote: CheckoutQuote }) {
           <div className="flex justify-between gap-2"><dt>Pay on delivery</dt><dd>{money.format(amounts.dueOnDelivery)}</dd></div>
         </>}
       </dl>
-      <p className="mt-4 border-t pt-3 text-sm" role="status">
-        {estimated ? "Estimated delivery " + deliveryDate.format(new Date(estimated + "T00:00:00+05:30"))
-          : quote.delivery.status === "unserviceable" ? "Delivery is unavailable for this PIN code and payment method."
-          : quote.delivery.status === "unavailable" ? "Estimated delivery is temporarily unavailable."
-          : "Enter your PIN code to check delivery."}
-      </p>
+      <div className="mt-4 border-t pt-4" role="status">
+        {estimated ? (
+          <div className="flex items-center gap-3 rounded-lg border border-[var(--brand-gold)]/45 bg-[var(--brand-cream)] px-4 py-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[var(--brand-gold)]/40 bg-white/70">
+              <Truck className="h-5 w-5 text-[var(--brand-gold-dark)]" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--brand-ink)]/60">
+                Estimated delivery
+              </p>
+              <p className="display-heading break-words text-base leading-snug text-[var(--brand-plum)] sm:text-lg">
+                {deliveryDate.format(new Date(estimated + "T00:00:00+05:30"))}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <p
+            className={
+              quote.delivery.status === "unserviceable"
+                ? "rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+                : "rounded-lg border border-dashed border-[var(--brand-gold)]/40 px-4 py-3 text-sm text-[var(--brand-ink)]/60"
+            }
+          >
+            {quote.delivery.status === "unserviceable"
+              ? "Delivery is unavailable for this PIN code and payment method."
+              : quote.delivery.status === "unavailable"
+                ? "Estimated delivery is temporarily unavailable."
+                : "Enter your PIN code to check delivery."}
+          </p>
+        )}
+      </div>
     </>
   );
 }

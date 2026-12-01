@@ -248,6 +248,13 @@ export const sendEmail = async (
   data: Record<string, unknown> = {},
   meta: EmailMeta = {},
 ): Promise<unknown> => {
+  // Order receipts are optional at checkout, so a missing or malformed address
+  // is expected here. Skip instead of logging a failed row with no recipient.
+  if (!to || !EMAIL_PATTERN.test(to)) {
+    logger.info({ template: templateName }, "Skipped email without a valid recipient");
+    return null;
+  }
+
   let rendered: { subject: string; html: string };
   try {
     rendered = await renderTemplate(templateName, data);
@@ -308,9 +315,16 @@ export const sendEmail = async (
  */
 export const sendCustomEmail = async (
   mail: OutboundEmail,
-  meta: EmailMeta & { template?: string | null } = {},
+  meta: EmailMeta & { template?: string | null; record?: boolean } = {},
 ): Promise<{ logId: string | null; provider: string; providerId: string }> => {
   const result = await deliver(mail);
+
+  // Resending an existing log row updates that row in place, so it must not
+  // insert a second entry for the same email.
+  if (meta.record === false) {
+    return { logId: null, provider: result.provider, providerId: result.providerId };
+  }
+
   const logId = await recordEmail({
     to: mail.to,
     subject: mail.subject,

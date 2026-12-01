@@ -118,11 +118,23 @@ const SignUpPage = () => {
             Save your favourites, track orders and check out faster
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <div>
+        <CardContent className="space-y-5">
+          <WhatsAppSignIn purpose="login" onComplete={() => router.replace(returnTo)} />
+          <GoogleLoginBtn returnTo={returnTo} />
+
+          {/* Same bordered disclosure pattern as the login page. Kept open by
+              default so the Turnstile widget is visible when it initialises. */}
+          <details
+            open
+            className="rounded-lg border border-[var(--brand-gold)]/25 px-4 py-3"
+          >
+            <summary className="cursor-pointer text-sm font-medium text-[var(--brand-plum)]">
+              Create an account with email
+            </summary>
+
             <form
               onSubmit={handleSubmit}
-              className="space-y-5"
+              className="mt-4 space-y-5"
               aria-label="Sign up form"
             >
               {/* Name */}
@@ -281,36 +293,18 @@ const SignUpPage = () => {
                 )}
               </button>
             </form>
+          </details>
 
-            <div className="my-6 relative" role="separator" aria-label="or">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-[var(--brand-gold)]/25"></div>
-              </div>
-              <div className="relative flex justify-center text-[10px] uppercase tracking-[0.18em]">
-                <span className="bg-white px-4 text-[var(--brand-ink)]/65">
-                  Or continue with
-                </span>
-              </div>
-            </div>
-
-            <div className="mb-6">
-              <div className="space-y-4">
-                <WhatsAppSignIn purpose="login" onComplete={() => router.replace(returnTo)} />
-                <GoogleLoginBtn returnTo={returnTo} />
-              </div>
-            </div>
-
-            <p className="text-center text-[12px] text-[var(--brand-ink)]/65">
-              Already have an account?{" "}
-              <Link
-                href="/login"
-                className="text-[var(--brand-plum)] underline decoration-[var(--brand-gold)]/60 underline-offset-4 transition-colors hover:no-underline"
-                aria-label="Navigate to login page"
-              >
-                Log In
-              </Link>
-            </p>
-          </div>
+          <p className="text-center text-[12px] text-[var(--brand-ink)]/65">
+            Already have an account?{" "}
+            <Link
+              href={returnTo ? `/login?returnTo=${encodeURIComponent(returnTo)}` : "/login"}
+              className="text-[var(--brand-plum)] underline decoration-[var(--brand-gold)]/60 underline-offset-4 transition-colors hover:no-underline"
+              aria-label="Navigate to login page"
+            >
+              Log In
+            </Link>
+          </p>
         </CardContent>
       </Card>
     </main>

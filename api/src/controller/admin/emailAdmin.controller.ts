@@ -188,9 +188,11 @@ export const retry = async (request: Request, response: Response): Promise<void>
       }
 
       try {
+        // `record: false` — this resend updates the existing row below instead
+        // of inserting a duplicate entry into the mailbox.
         const sent = await sendCustomEmail(
           { to: email.to, subject: email.subject, html: email.html },
-          { source: "admin-retry", template: email.template, ...adminMeta(request) },
+          { source: "admin-retry", template: email.template, record: false, ...adminMeta(request) },
         );
         email.status = "sent";
         email.provider = sent.provider;
@@ -199,6 +201,9 @@ export const retry = async (request: Request, response: Response): Promise<void>
         email.sentAt = new Date();
         email.attempts += 1;
         email.lastAttemptAt = new Date();
+        // The previous delivery outcome no longer describes this attempt.
+        email.deliveryStatus = null;
+        email.deliveredAt = null;
         email.adminEmail = request.user?.email ?? email.adminEmail;
         await email.save();
         results.push({ id: String(email._id), to: email.to, status: "sent" });
@@ -316,7 +321,8 @@ export const send = async (request: Request, response: Response): Promise<void> 
           await EmailLogModel.create({
             to,
             subject,
-            html,
+            // Same cap as recordEmail() — keep oversized bodies out of the doc.
+            html: html.slice(0, 500_000),
             template: "custom",
             source: "admin-compose",
             status: "failed",
