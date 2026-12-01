@@ -164,7 +164,7 @@ export default function VerifyEmailPage() {
             Verify Your Email
           </CardTitle>
           <CardDescription>
-            We've sent a verification code to{" "}
+            We&apos;ve sent a verification code to{" "}
             <span className="font-medium">{email}</span>
           </CardDescription>
         </CardHeader>
@@ -215,7 +215,7 @@ export default function VerifyEmailPage() {
             </Button>
 
             <div className="text-center text-sm text-muted-foreground">
-              Didn't receive a code?{" "}
+              Didn&apos;t receive a code?{" "}
               <button
                 type="button"
                 onClick={handleResendCode}

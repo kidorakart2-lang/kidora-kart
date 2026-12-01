@@ -3,7 +3,6 @@ import {
   generateProductDescription,
   generateProductTags,
   generateFaqAnswer,
-  generateShortDescription,
   generateGeneralFaqAnswer,
   checkAiHealth,
 } from "../../controller/admin/ai.controller.js";
@@ -41,14 +40,6 @@ router.post(
   adminOnly,
   uploadNone,
   generateFaqAnswer,
-);
-
-router.post(
-  "/generate-short-description",
-  protect,
-  adminOnly,
-  uploadNone,
-  generateShortDescription,
 );
 
 router.post(

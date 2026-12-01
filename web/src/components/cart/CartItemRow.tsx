@@ -101,7 +101,7 @@ export default function CartItemRow({
             </div>
 
             <div className="text-right">
-              <p className="display-heading text-base text-[var(--brand-ink)] sm:text-lg">
+              <p className="text-base font-semibold text-[var(--brand-ink)] sm:text-lg">
                 ₹{totalPrice.toFixed(2)}
               </p>
               {item.product.discount_price && (

@@ -50,7 +50,7 @@ const OurPolicy = () => {
           <div className="mb-4 h-px w-16 bg-[var(--brand-gold)]"></div>
           <p className="text-[12.5px] leading-relaxed text-[var(--brand-ink)]/70">
             At {siteConfig.name}, we are committed to providing you with an
-            exceptional shopping experience. Here's how we ensure your
+            exceptional shopping experience. Here&apos;s how we ensure your
             satisfaction at every step.
           </p>
         </motion.div>
@@ -123,7 +123,7 @@ const OurPolicy = () => {
                 Once your return or cancellation is approved, refunds will be
                 processed within{" "}
                 <strong className="text-foreground">3-5 business days</strong>{" "}
-                according to Razorpay's processing timeline. The amount will be
+                according to Razorpay&apos;s processing timeline. The amount will be
                 credited to your original payment method.
               </p>
             </div>
@@ -177,10 +177,10 @@ const OurPolicy = () => {
               Please note, EMI or installment payment options are currently{" "}
               <strong className="text-foreground">not available</strong>. For
               product care, maintenance, or service inquiries, contact our team
-              directly — we're here to help.
+              directly — we&apos;re here to help.
             </p>
             <p>
-              We're{" "}
+              We&apos;re{" "}
               <strong className="text-foreground">
                 100% Quality Guaranteed
               </strong>
@@ -224,7 +224,7 @@ const OurPolicy = () => {
               </div>
               <p className="pl-7 text-[12.5px] leading-relaxed text-[var(--brand-ink)]/70">
                 Looking for something special? We offer custom jewellery and
-                gifting options. Contact us to discuss your needs and we'll
+                gifting options. Contact us to discuss your needs and we&apos;ll
                 help find the perfect present.
               </p>
             </div>

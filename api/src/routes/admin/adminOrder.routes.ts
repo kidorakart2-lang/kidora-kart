@@ -360,14 +360,16 @@ import {
   markToShipped,
   cancelOrderByAdmin,
 } from "../../controller/web/order.controller.js";
-import protect, { adminOnly } from "../../middleware/authMiddleware.js";
+import protect, { adminOnly, csrfProtection } from "../../middleware/authMiddleware.js";
 import { uploadNone } from "../../middleware/uploadMiddleware.js";
+import manualFulfillmentRoutes from "./manualFulfillment.routes.js";
 
 const router = Router();
+router.use("/manual", manualFulfillmentRoutes);
 
 router.post("/all", protect, adminOnly, getAllOrders);
 router.post("/mark-to-shipped", protect, adminOnly, uploadNone, markToShipped);
-router.post("/cancel-by-admin", protect, adminOnly, uploadNone, cancelOrderByAdmin);
+router.post("/cancel-by-admin", protect, adminOnly, csrfProtection, uploadNone, cancelOrderByAdmin);
 
 // Get all refunded orders (admin only)
 router.get("/refunded", protect, adminOnly, getRefundedOrdersForAdmin);
@@ -390,6 +392,6 @@ router.post("/deliever/order", protect, adminOnly, delieverOrder);
 router.post("/verify-pending-payments", protect, adminOnly, verifyPendingPayments);
 
 // confirm pending payment
-router.post("/confirm-pending-payment", protect, adminOnly, confirmPendingPayment);
+router.post("/confirm-pending-payment", protect, adminOnly, csrfProtection, confirmPendingPayment);
 
 export default router;

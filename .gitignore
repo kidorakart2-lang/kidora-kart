@@ -14,3 +14,9 @@ lhci_reports
 /ui/*
 /data/*
 /data/
+
+# Local mobile OTP codes written by the fallback delivery channel
+/.tmp/
+api/.tmp/
+/doctor.json
+/lint-report.json

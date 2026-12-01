@@ -312,7 +312,7 @@ export function OrderReceipt({ isOpen, onClose, order }: OrderReceiptProps) {
               <div className="text-center space-y-2">
                 <p className="font-semibold">Thank you for your order!</p>
                 <p className="text-sm text-muted-foreground">
-                  Questions about your order? Contact us at {process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@jewelbox.com"}
+                  Questions about your order? Contact us at {process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "info@ratnavya.in"}
                 </p>
                 <p className="text-xs text-muted-foreground mt-4">
                   This is a computer-generated invoice and does not require a

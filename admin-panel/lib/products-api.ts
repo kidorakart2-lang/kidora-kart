@@ -10,12 +10,11 @@ export function isValidVideoUrl(url: string): boolean {
 }
 
 export const INITIAL_FORM_STATE: ProductFormData = {
-  name: "", description: "", weight: "",
-  type: "", sku: "", tags: [], videoUrl: "", code: "", price: "",
+  name: "", description: "",
+  sku: "", tags: [], videoUrl: "", code: "", price: "",
   discount_price: "", stock: "", estimated_delivery_time: "", status: "draft",
-  isFeatured: false, isNewArrival: false, isBestSeller: false, isTopRated: false,
-  isUpsell: false, isOnSale: false, isPersonalized: false, isGift: false,
-  order: 0, variants: [], mainImage: null, additionalImages: [null, null, null, null, null],
+  isNewArrival: false, isBestSeller: false, isPersonalized: false, isGift: false,
+  order: 0, variants: [], colorGalleries: [], mainImage: null, additionalImages: [null, null, null, null, null],
   mainImagePreview: "", additionalImagePreviews: ["", "", "", "", ""],
   giftImages: [null, null, null, null, null], giftImagePreviews: ["", "", "", "", ""],
 };
@@ -32,8 +31,28 @@ export async function fetchSubCategories(): Promise<{ _id: string; name: string 
   try { return (await api.post("/api/admin/subCategory/view", {})) || []; } catch { return []; }
 }
 
-export async function fetchSubSubCategories(): Promise<{ _id: string; name: string }[]> {
-  try { const d = await api.post("/api/admin/subSubCategory/view", {}); return Array.isArray(d) ? d : []; } catch { return []; }
+function appendColorGalleries(fd: FormData, formData: ProductFormData, selectedColors: string[], removeImagesUrl: string[]) {
+  const available = new Set([
+    formData.mainImage ? "@main" : formData.mainImagePreview,
+    ...formData.additionalImagePreviews.map((preview, slot) =>
+      formData.additionalImages[slot] ? `@additional:${slot}` : preview),
+  ].filter((ref) => ref && !removeImagesUrl.includes(ref)));
+  const gallery = formData.colorGalleries
+    .filter((entry) => selectedColors.includes(entry.colorId))
+    .map((entry) => ({
+      colorId: entry.colorId,
+      images: entry.images.filter((ref) => available.has(ref)).map((ref) => {
+        if (ref === "@main") return { upload: "image" };
+        if (ref.startsWith("@additional:")) {
+          const slot = Number(ref.slice("@additional:".length));
+          const index = formData.additionalImages.slice(0, slot).filter(Boolean).length;
+          if (!formData.additionalImages[slot]) throw new Error("A selected colour photo was removed");
+          return { upload: "images", index };
+        }
+        return { url: ref };
+      }),
+    }));
+  fd.append("colorGalleries", JSON.stringify(gallery));
 }
 
 export async function fetchProducts(isDeletedAt?: string, page = 1, limit = 50, search = "") {
@@ -66,7 +85,6 @@ export function buildProductFormData(
   formData: ProductFormData,
   selectedCategory: string[],
   selectedSubCategory: string[],
-  selectedSubSubCategory: string[],
   selectedColors: string[],
   removeImagesUrl: string[],
   removeGiftImagesUrl: string[] = [],
@@ -74,8 +92,6 @@ export function buildProductFormData(
   const fd = new FormData();
   fd.append("name", formData.name);
   fd.append("description", formData.description);
-  fd.append("weight", formData.weight);
-  if (formData.type) fd.append("type", formData.type);
   if (formData.sku) fd.append("sku", formData.sku);
   if (formData.tags.length > 0) formData.tags.forEach((tag) => fd.append("tags[]", tag));
   if (formData.videoUrl) fd.append("videoUrl", formData.videoUrl);
@@ -86,18 +102,14 @@ export function buildProductFormData(
   fd.append("estimated_delivery_time", formData.estimated_delivery_time);
   fd.append("order", String(formData.order));
   fd.append("status", formData.status);
-  fd.append("isFeatured", String(formData.isFeatured));
   fd.append("isNewArrival", String(formData.isNewArrival));
   fd.append("isPersonalized", String(formData.isPersonalized));
   fd.append("isGift", String(formData.isGift));
   fd.append("isBestSeller", String(formData.isBestSeller));
-  fd.append("isTopRated", String(formData.isTopRated));
-  fd.append("isUpsell", String(formData.isUpsell));
-  fd.append("isOnSale", String(formData.isOnSale));
   selectedCategory.forEach((cat) => fd.append("category[]", cat));
   selectedSubCategory.forEach((sub) => fd.append("subCategory[]", sub));
-  selectedSubSubCategory.forEach((ssc) => fd.append("subSubCategory[]", ssc));
   selectedColors.forEach((c) => fd.append("colors[]", c));
+  appendColorGalleries(fd, formData, selectedColors, removeImagesUrl);
   if (formData.mainImage) fd.append("image", formData.mainImage);
   formData.additionalImages?.forEach((file) => { if (file) fd.append("images", file); });
   formData.giftImages?.forEach((file) => { if (file) fd.append("giftImages", file); });
@@ -134,13 +146,11 @@ export function buildUpdateFormData(
   selections: {
     category: string[];
     subCategory: string[];
-    subSubCategory: string[];
     colors: string[];
   },
   initialSelections: {
     category: string[];
     subCategory: string[];
-    subSubCategory: string[];
     colors: string[];
   },
   removeImagesUrl: string[],
@@ -150,11 +160,10 @@ export function buildUpdateFormData(
 
   // Compare scalar fields (string, number, boolean) and include if changed
   const scalarFields: (keyof ProductFormData)[] = [
-    "name", "description", "weight", "type", "sku",
+    "name", "description", "sku",
     "videoUrl", "code", "price", "discount_price", "stock",
     "estimated_delivery_time", "status", "order",
-    "isFeatured", "isNewArrival", "isBestSeller", "isTopRated",
-    "isUpsell", "isOnSale", "isPersonalized", "isGift",
+    "isNewArrival", "isBestSeller", "isPersonalized", "isGift",
   ];
 
   for (const field of scalarFields) {
@@ -171,7 +180,7 @@ export function buildUpdateFormData(
   }
 
   // Multi-select arrays
-  const selectionKeys: (keyof typeof selections)[] = ["category", "subCategory", "subSubCategory", "colors"];
+  const selectionKeys: (keyof typeof selections)[] = ["category", "subCategory", "colors"];
   for (const key of selectionKeys) {
     const curr = selections[key];
     const init = initialSelections[key];
@@ -184,6 +193,7 @@ export function buildUpdateFormData(
   if (formData.mainImage) fd.append("image", formData.mainImage);
   formData.additionalImages?.forEach((file) => { if (file) fd.append("images", file); });
   formData.giftImages?.forEach((file) => { if (file) fd.append("giftImages", file); });
+  appendColorGalleries(fd, formData, selections.colors, removeImagesUrl);
 
   // Removal URLs — always include if non-empty
   removeImagesUrl.forEach((url) => fd.append("removeImagesUrl[]", url));

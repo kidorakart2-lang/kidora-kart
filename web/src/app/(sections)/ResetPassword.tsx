@@ -234,7 +234,7 @@ export default function ResetPassword() {
             <form onSubmit={handleRequestReset} className="space-y-5">
               {isLoggedIn && !showEmailFallback ? (
                 <p className="text-center text-[12px] text-[var(--brand-ink)]/65">
-                  You're signed in — a verification code will be sent to your
+                  You&apos;re signed in — a verification code will be sent to your
                   registered email address.
                 </p>
               ) : (

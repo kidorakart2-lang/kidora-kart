@@ -5,232 +5,97 @@ import Product from "../../models/product.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { success, fail } from "../../utils/responses.js";
 import { logger } from "../../lib/logger.js";
+import { checkProductQuantity } from "../../services/cartValidation.service.js";
+import { isDuplicateKey } from "../../services/phoneAuth.service.js";
 
-// Get user's cart
 export const getCart = asyncHandler(async (req: Request, res: Response) => {
-  const userId = req.user?._id;
-  const cart = await Cart.findOne({ user: userId })
-    .populate("items.product")
-    .populate("items.color")
-    .lean();
-
-  if (!cart || cart.items.length === 0) {
-    return success(
-      res,
-      { items: [], totalItems: 0, totalPrice: 0 },
-      "Your cart is empty",
-    );
-  }
-
-  let totalItems = 0;
-  let totalPrice = 0;
-
-  const items = await Promise.all(
-    cart.items.map(async (item) => {
-      const product = await Product.findOne({
-        _id: item.product,
-        status: "active",
-        deletedAt: null,
-      })
-        .select("name price discount_price image images slug stock")
-        .lean();
-      if (!product) return null;
-      const itemTotal =
-        product.discount_price > 0
-          ? product.discount_price * item.quantity
-          : product.price * item.quantity;
-
-      totalItems += item.quantity;
-      totalPrice += itemTotal;
-
-      return {
-        _id: item._id,
-        product: {
-          _id: product._id,
-          name: product.name,
-          price: product.price,
-          discount_price: product.discount_price,
-          image: product.image ?? null,
-          slug: product.slug,
-          stock: product.stock,
-        },
-        color: item.color,
-        quantity: item.quantity,
-        itemTotal,
-      } as { color: unknown; quantity: number; itemTotal: number };
-    }),
-  );
-
-  return success(
-    res,
-    {
-      items: items.filter((i) => i !== null),
-      totalItems,
-      totalPrice: parseFloat(totalPrice.toFixed(2)),
-    },
-    "Cart retrieved successfully",
-  );
+  const cart = await Cart.findOne({ user: req.user?._id }).populate("items.color").lean();
+  if (!cart?.items.length) return success(res, { items: [], totalItems: 0, totalPrice: 0 }, "Your cart is empty");
+  const products = await Product.find({
+    _id: { $in: cart.items.map((item) => item.product) }, status: "active", deletedAt: null,
+  }).select("name price discount_price image colorGalleries slug stock").lean();
+  const byId = new Map(products.map((product) => [String(product._id), product]));
+  const items = cart.items.flatMap((item) => {
+    const product = byId.get(String(item.product));
+    const colorId = String((item.color as { _id?: unknown })?._id ?? item.color);
+    const colorImage = product?.colorGalleries?.find((entry) => String(entry.colorId) === colorId)?.images[0];
+    return product ? [{
+      _id: item._id, product: { ...product, image: colorImage ?? product.image }, color: item.color, quantity: item.quantity,
+      itemTotal: (product.discount_price || product.price) * item.quantity,
+    }] : [];
+  });
+  return success(res, {
+    items,
+    totalItems: items.reduce((total, item) => total + item.quantity, 0),
+    totalPrice: Math.round(items.reduce((total, item) => total + item.itemTotal, 0) * 100) / 100,
+  }, "Cart retrieved successfully");
 });
 
-// Add item to cart
+const validId = (id: unknown): id is string => typeof id === "string" && mongoose.Types.ObjectId.isValid(id);
+const cartChanged = () => new Error("The cart changed. Please try again.");
+const isCartWriteConflict = (error: unknown) => isDuplicateKey(error) || error instanceof mongoose.Error.VersionError;
+
 export const addToCart = asyncHandler(async (req: Request, res: Response) => {
-  try {
-    const { productId, quantity = 1, colorId } = req.body as {
-      productId?: string;
-      quantity?: number;
-      colorId?: string;
-    };
-    const userId = req.user?._id;
-
-    if (!productId) {
-      return fail(res, "Product ID is required", 400);
-    }
-
-    const product = await Product.findOne({
-      _id: productId,
-      status: "active",
-      deletedAt: null,
-    })
-      .select("stock")
-      .lean();
-
-    if (!product) {
-      return fail(res, "Product not found or not available", 404);
-    }
-
-    if (product.stock < (quantity ?? 1)) {
-      return fail(res, "Insufficient stock", 400, { availableStock: product.stock });
-    }
-
-    let cart = await Cart.findOne({ user: userId });
-    if (!cart) {
-      cart = new Cart({ user: userId, items: [] });
-    }
-
-    const existingItemIndex = cart.items.findIndex((item) => {
-      const sameProduct = String(item.product) === productId;
-      const sameColor = colorId
-        ? String(item.color) === colorId
-        : !item.color;
-      return sameProduct && sameColor;
-    });
-
-    const newQty = existingItemIndex > -1
-      ? (cart.items[existingItemIndex]?.quantity ?? 0) + (quantity ?? 1)
-      : (quantity ?? 1);
-
-    if (product.stock < newQty) {
-      return fail(res, "Insufficient stock", 400, { availableStock: product.stock });
-    }
-
-    if (existingItemIndex > -1) {
-      const existingItem = cart.items[existingItemIndex];
-      if (existingItem) {
-        existingItem.quantity = newQty;
-      }
-    } else {
-      cart.items.push({
-        product: new mongoose.Types.ObjectId(productId!),
-        quantity: quantity!,
-        ...(colorId ? { color: new mongoose.Types.ObjectId(colorId!) } : {}),
-      } as never);
-    }
-
-    await cart.save();
-
-    return success(
-      res,
-      {
-        cartId: cart._id,
-        totalItems: cart.items.reduce((sum, item) => sum + item.quantity, 0),
-      },
-      existingItemIndex > -1
-        ? "Quantity Increased in cart"
-        : "Product added to cart",
-    );
-  } catch (error) {
-    logger.error({ err: error }, "Error in addToCart");
-    if (error instanceof Error && error.name === "ValidationError") {
-      return fail(res, "Validation failed", 400);
-    }
-    return fail(
-      res,
-      "Failed to add product to cart",
-      500,
-      error instanceof Error ? error.message : error,
-    );
+  const { productId, colorId, quantity = 1 } = req.body ?? {};
+  const user = req.user?._id;
+  if (!validId(productId) || !Number.isSafeInteger(quantity) || quantity < 1) {
+    return fail(res, "Choose a valid product and quantity", 400);
   }
+  const product = await Product.findOne({ _id: productId, status: "active", deletedAt: null })
+    .select("name stock colors").lean();
+  if (!product) return fail(res, "Product is unavailable", 404);
+  const selectedColor = colorId ?? (product.colors.length === 1 ? String(product.colors[0]) : null);
+  if (!validId(selectedColor) || !product.colors.some((color) => String(color) === selectedColor)) {
+    return fail(res, "Choose an available colour", 422);
+  }
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const cart = await Cart.findOne({ user }) ?? new Cart({ user, items: [] });
+    const productLines = cart.items.filter((line) => String(line.product) === productId);
+    const total = productLines.reduce((sum, line) => sum + line.quantity, quantity);
+    const limit = checkProductQuantity(total, product.stock, product.name);
+    if (limit) return res.status(422).json({ _status: false, _message: limit.message, code: limit.type });
+    const existing = productLines.find((line) => String(line.color) === selectedColor);
+    if (existing) existing.quantity += quantity;
+    else cart.items.push({ product: new mongoose.Types.ObjectId(productId), quantity, color: new mongoose.Types.ObjectId(selectedColor) } as never);
+    try {
+      await cart.save();
+      return success(res, { cartId: cart._id, totalItems: cart.items.reduce((sum, line) => sum + line.quantity, 0) },
+        existing ? "Cart quantity updated" : "Product added to cart");
+    } catch (error) {
+      if (!isCartWriteConflict(error)) throw error;
+    }
+  }
+  return fail(res, cartChanged().message, 409);
 });
 
-// Update cart item quantity
-export const updateCartItem = asyncHandler(
-  async (req: Request, res: Response) => {
-    try {
-      const { itemId: rawItemId } = req.params;
-      const itemId = Array.isArray(rawItemId) ? rawItemId[0] : rawItemId;
-      const { quantity } = req.body as { quantity?: number };
-      const userId = req.user?._id;
-
-      if (!itemId || !mongoose.Types.ObjectId.isValid(itemId)) {
-        return fail(res, "Invalid item ID", 400);
-      }
-
-      if (!quantity || quantity < 1) {
-        return fail(res, "Quantity must be at least 1", 400);
-      }
-
-      const cart = await Cart.findOne({ user: userId });
-      if (!cart) {
-        return fail(res, "Cart not found", 404);
-      }
-
-      const itemIndex = cart.items.findIndex(
-        (item) => item._id.toString() === itemId,
-      );
-      if (itemIndex === -1) {
-        return fail(res, "Item not found in cart", 404);
-      }
-
-      const item = cart.items[itemIndex];
-      if (!item) {
-        return fail(res, "Item not found in cart", 404);
-      }
-
-      const product = await Product.findOne({
-        _id: item.product,
-        status: "active",
-        deletedAt: null,
-      })
-        .select("stock")
-        .lean();
-
-      if (!product || product.stock < quantity) {
-        return fail(res, "Insufficient stock", 400, {
-          availableStock: product?.stock ?? 0,
-          currentQuantity: item.quantity,
-        });
-      }
-
-      item.quantity = quantity!;
-      await cart.save();
-
-      return success(
-        res,
-        { itemId, newQuantity: quantity },
-        "Cart updated successfully",
-      );
-    } catch (error) {
-      logger.error({ err: error }, "Error in updateCartItem");
-      return fail(
-        res,
-        "Failed to update cart",
-        500,
-      );
+export const updateCartItem = asyncHandler(async (req: Request, res: Response) => {
+  const itemId = req.params.itemId;
+  const { quantity } = req.body ?? {};
+  if (!validId(itemId) || !Number.isSafeInteger(quantity) || quantity < 1) {
+    return fail(res, "Choose a valid cart item and quantity", 400);
+  }
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const cart = await Cart.findOne({ user: req.user?._id });
+    const item = cart?.items.find((line) => String(line._id) === itemId);
+    if (!cart || !item) return fail(res, "Item not found in cart", 404);
+    if (quantity > item.quantity) {
+      const product = await Product.findOne({ _id: item.product, status: "active", deletedAt: null }).select("name stock").lean();
+      if (!product) return fail(res, "Product is unavailable", 404);
+      const total = cart.items.reduce((sum, line) => line.product.equals(item.product) ? sum + line.quantity : sum, quantity - item.quantity);
+      const limit = checkProductQuantity(total, product.stock, product.name);
+      if (limit) return res.status(422).json({ _status: false, _message: limit.message, code: limit.type });
     }
-  },
-);
+    item.quantity = quantity;
+    try {
+      await cart.save();
+      return success(res, { itemId, newQuantity: quantity }, "Cart updated successfully");
+    } catch (error) {
+      if (!isCartWriteConflict(error)) throw error;
+    }
+  }
+  return fail(res, cartChanged().message, 409);
+});
 
-// Remove item from cart
 export const removeFromCart = asyncHandler(
   async (req: Request, res: Response) => {
     try {

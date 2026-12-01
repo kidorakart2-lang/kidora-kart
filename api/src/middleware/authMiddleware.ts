@@ -23,11 +23,12 @@ async function getCachedUser(userId: string) {
   const cacheKey = userCacheKey(userId);
   const cached = cache.get(cacheKey);
   if (cached !== undefined) return cached as Record<string, unknown>;
-  const user = await User.findById(userId).select("-password -googleId -avatarFileName -avatarFileId -updatedAt -__v").lean();
-  if (user) {
+  const user = await User.findById(userId).select("-password -googleId -emailIdentity -avatarFileName -avatarFileId -updatedAt -__v").lean();
+  if (user && !user.deletedAt && user.status !== false) {
     cache.set(cacheKey, user, USER_CACHE_TTL);
+    return user;
   }
-  return user;
+  return null;
 }
 
 /** Invalidate cached user data so the next lookup fetches fresh from DB. */
@@ -43,10 +44,12 @@ const extractAndVerifyToken = async (
 ): Promise<void> => {
   try {
     const decoded = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
-    const user = await getCachedUser(decoded._id);
-    if (user) {
-      req.user = user;
+    const user = decoded?._id ? await getCachedUser(decoded._id) : null;
+    if (!user) {
+      res.status(401).json({ _status: false, _message: "Session expired, please log in again" });
+      return;
     }
+    req.user = user;
     next();
   } catch (error) {
     // JWT expired — try to refresh using the refresh token cookie
@@ -188,7 +191,9 @@ const protect = async (
   }
 
   // Fallback: check httpOnly cookies
-  token = req.cookies?.adminToken || req.cookies?.userToken;
+  token = req.originalUrl.startsWith("/api/website/")
+    ? req.cookies?.userToken
+    : req.cookies?.adminToken || req.cookies?.userToken;
   if (token) {
     await extractAndVerifyToken(req, res, next, token);
     return;
@@ -223,7 +228,9 @@ export const optionalAuth = async (
     }
 
     if (!token) {
-      token = req.cookies?.adminToken || req.cookies?.userToken;
+      token = req.originalUrl.startsWith("/api/website/")
+        ? req.cookies?.userToken
+        : req.cookies?.adminToken || req.cookies?.userToken;
     }
 
     if (token) {

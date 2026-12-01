@@ -48,13 +48,11 @@ async function generateWithProvider(
 async function generateContent(input: {
   name: string;
   category?: string;
-  material?: string;
-  type?: string;
   price?: string;
   page?: string;
   question?: string;
 }): Promise<string> {
-  const { name, category, material, type, price, page, question } = input;
+  const { name, category, price, page, question } = input;
 
   // ── FAQ Answer Generation ────────────────────────────────────────
   if (question && page === "faq-answer") {
@@ -71,24 +69,15 @@ Question: ${question}`;
   }
 
   // ── Product Description Generation ────────────────────────────────
-  const system = `You are a senior e-commerce copywriter for a jewellery store.
-Output ONLY the product description. Never include planning, reasoning, word counts, suggestions, or any commentary outside the description.
-Write in plain, natural language. No emojis. No bullet points. No asterisks or markdown formatting.
-Separate paragraphs with a blank line (double newline).
-Output ONLY the final description — nothing else before or after.`;
+  const system = `You write descriptions for Ratnavya, an artificial jewellery store.
+Output only the product description in plain language. Do not invent materials, gemstones, dimensions, age ranges, safety claims or care instructions.
+Use only facts supplied in the request. No emojis, bullets, markdown or generic marketing claims.`;
 
-  const user = `Write a product description (120-180 words, exactly 3 paragraphs separated by blank lines) for:
+  const user = `Write a concise product description for:
 
 Product name: ${name}
 Category: ${category || "N/A"}
-Material: ${material || "N/A"}
-Type: ${type || "N/A"}
-Price: ₹${price || "N/A"}
-
-Paragraph 1: Age group and play value
-Paragraph 2: Features and educational benefits
-Paragraph 3: Safety and care instructions`;
-
+Price: INR ${price || "N/A"}`;
   return generateWithProvider(system, user);
 }
 
@@ -169,7 +158,7 @@ export const checkAiHealth = async (
 
 /**
  * POST /api/admin/ai/generate-description
- * Body: { name, category, material, purity, price, page? }
+ * Body: { name, category, price, page? }
  * Returns: { _status: true, _data: { text: "..." } }
  */
 export const generateProductDescription = async (
@@ -177,12 +166,10 @@ export const generateProductDescription = async (
   res: Response,
 ): Promise<Response> => {
   try {
-    const { name, category, material, type, price, page, question } =
+    const { name, category, price, page, question } =
       req.body as {
         name?: string;
         category?: string;
-        material?: string;
-        type?: string;
         price?: string;
         page?: string;
         question?: string;
@@ -202,8 +189,6 @@ export const generateProductDescription = async (
     const text = await generateContent({
       name,
       category,
-      material,
-      type,
       price,
       page,
       question,
@@ -378,83 +363,6 @@ Question: ${question}`;
 };
 
 /**
- * POST /api/admin/ai/generate-short-description
- * Body: { name, category, material, type, price }
- * Returns: { _status: true, _data: { text: "..." } }
- */
-export const generateShortDescription = async (
-  req: Request,
-  res: Response,
-): Promise<Response> => {
-  try {
-    const { name, category, material, type, price } = req.body as {
-      name?: string;
-      category?: string;
-      material?: string;
-      type?: string;
-      price?: string;
-    };
-
-    if (!name) {
-      return res.status(400).json({
-        _status: false,
-        _message: "Product name is required",
-      });
-    }
-
-    if (!configuredProvider()) {
-      return res.status(503).json(NOT_CONFIGURED);
-    }
-
-    const system = `You are a senior e-commerce copywriter for a jewellery store.
-Output ONLY the short description. Never include planning, reasoning, word counts, or any commentary outside the description.
-Write in plain, natural language. No emojis. No bullet points. No markdown formatting.
-Keep it to 1-2 concise sentences (15-30 words).
-Output ONLY the final short description — nothing else before or after.`;
-
-    const user = `Write a very short product description (1-2 sentences, 15-30 words) for:
-
-Product name: ${name}
-Category: ${category || "N/A"}
-Material: ${material || "N/A"}
-Type: ${type || "N/A"}
-Price: ₹${price || "N/A"}
-
-Focus on what makes this product special for kids — key benefit and play value.`;
-
-    const text = await generateWithProvider(system, user);
-
-    // Save to history — non-blocking
-    try {
-      await AiResponse.create({
-        prompt: `${name} | short-description`,
-        response: text,
-        page: "other",
-        adminId: req.user?._id,
-      });
-    } catch (saveErr) {
-      logger.error({ err: saveErr }, "Failed to save AI response to history");
-    }
-
-    return res.status(200).json({
-      _status: true,
-      _message: "Short description generated",
-      _data: { text },
-    });
-  } catch (err) {
-    const message =
-      err instanceof Error
-        ? err.message
-        : "Failed to generate short description. Please try again.";
-    logger.error({ err }, "Error generating short description");
-    return res.status(500).json({
-      _status: false,
-      _message: message,
-    });
-  }
-};
-
-/**
  * POST /api/admin/ai/generate-tags
  * Body: { name, description }
  * Returns: { _status: true, _data: { text: "tag1, tag2, tag3" } }
@@ -490,9 +398,9 @@ Description: ${description || "N/A"}
 
 Rules:
 - Each tag should be lowercase, single words preferred.
-- Tags should describe: the jewellery type, material, metal/finish, occasion, style, and key features.
+- Tags should describe only confirmed jewellery form, occasion, style and visible features.
 - No duplicates.
-- Example output: "wooden, educational, puzzle, 3-5 years, montessori, gift"`;
+- Example output: "earrings, festive, statement, gift"`;
 
     const text = await generateWithProvider(systemPrompt, userPrompt);
 

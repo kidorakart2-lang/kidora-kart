@@ -20,7 +20,10 @@ export type OrderItemInput = {
   isPersonalized: boolean;
   personalizedName: string | null;
   priceAtPurchase: number;
+  priceAtPurchasePaise: number;
   subtotal: number;
+  subtotalPaise: number;
+  discountAllocatedPaise: number;
   addedFrom: string;
   images: string[];
   sku?: string;

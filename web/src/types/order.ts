@@ -75,6 +75,7 @@ export interface OrderData {
   cancellation?: CancellationInfo;
   shippingAddress: OrderShippingAddress;
   shipping?: {
+    manual?: boolean;
     carrier?: string;
     estimatedDelivery?: string;
     trackingNumber?: string;

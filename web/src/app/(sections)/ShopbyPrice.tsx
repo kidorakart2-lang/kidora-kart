@@ -61,7 +61,7 @@ const ShopByPrice = ({ heading }: { heading?: string }) => {
                     Under
                   </p>
                   <p
-                    className={`display-heading mt-2 text-3xl sm:text-[2.1rem] ${
+                    className={`font-semibold mt-2 text-3xl sm:text-[2.1rem] ${
                       featured ? "text-white" : "text-[var(--brand-ink)]"
                     }`}
                   >

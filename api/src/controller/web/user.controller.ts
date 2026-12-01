@@ -1,7 +1,9 @@
 import type { Request, Response } from "express";
+import { createHash, randomBytes } from "node:crypto";
 import jwt, { type SignOptions } from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
-import User from "../../models/user.js";
+import User, { emailCollation } from "../../models/user.js";
+import CustomerOAuthState from "../../models/customerOAuthState.js";
 import { generateToken, generateOtp, generatePasswordResetToken, verifyPasswordResetToken, hashOtp } from "../../lib/jwt.js";
 import { hashPassword, comparePassword } from "../../lib/bcrypt.js";
 import { sendEmail } from "../../lib/nodemailer.js";
@@ -22,28 +24,16 @@ import {
   clearRefreshTokenCookie,
 } from "../../lib/tokens.js";
 import { verifyTurnstileToken } from "../../lib/turnstile.js";
+import { normalizeIndianPhone } from "../../lib/phone.js";
+import { authBrowserKey, internalReturnPath } from "../../lib/customerAuthFlow.js";
+import { isDuplicateKey } from "../../services/phoneAuth.service.js";
 
-const OAUTH_STATE_SECRET = env.JWT_SECRET + "_oauth_state";
-const OAUTH_STATE_EXPIRY = "10m";
-
-/** Sign a state token so it survives server restarts */
-function signOAuthState(): string {
-  return jwt.sign({ t: Date.now() }, OAUTH_STATE_SECRET, { expiresIn: OAUTH_STATE_EXPIRY });
-}
-
-/** Verify and consume a state token. Returns true if valid. */
-function verifyOAuthState(state: string): boolean {
-  try {
-    const decoded = jwt.verify(state, OAUTH_STATE_SECRET);
-    return typeof decoded === "object" && decoded !== null && "t" in decoded;
-  } catch {
-    return false;
-  }
-}
+const GOOGLE_FLOW_TTL_MS = 10 * 60_000;
+const googleRedirectUri = new URL("/auth/google/callback", env.FRONTEND_URL).href;
 
 /** Helper: set access + refresh token cookies for a user session.
  * Returns the generated access token so callers can reuse it without calling generateToken again. */
-async function setSessionCookies(
+export async function setSessionCookies(
   res: Response,
   user: { _id: string | import("mongoose").Types.ObjectId },
   type: "user",
@@ -69,11 +59,6 @@ function clearSessionCookies(res: Response): void {
   res.cookie("userToken", "", clearAccessTokenCookie());
   res.cookie("userToken_client", "", clearAccessTokenCookie());
   res.cookie("userRefreshToken", "", clearRefreshTokenCookie());
-  res.cookie("adminToken", "", clearAccessTokenCookie());
-  res.cookie("adminToken_client", "", clearAccessTokenCookie());
-  res.cookie("adminRefreshToken", "", clearRefreshTokenCookie());
-  res.cookie("deliveryToken", "", clearAccessTokenCookie());
-  res.cookie("deliveryRefreshToken", "", clearRefreshTokenCookie());
 }
 
 export const registerUser = async (
@@ -84,12 +69,14 @@ export const registerUser = async (
     return fail(res, "All fields are required", 400);
   }
   try {
-    const { name, email, password, turnstileToken } = req.body as {
-      name?: string;
-      email?: string;
-      password?: string;
-      turnstileToken?: string;
-    };
+    const { name, email: rawEmail, password, turnstileToken } =
+      req.body as {
+        name?: string;
+        email?: string;
+        password?: string;
+        turnstileToken?: string;
+      };
+    const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
 
     // ── Turnstile bot verification ───────────────────────────────
     if (env.TURNSTILE_SECRET_KEY) {
@@ -106,7 +93,7 @@ export const registerUser = async (
       return fail(res, "All fields are required", 400);
     }
 
-    const existing = await User.findOne({ email }).select("_id").lean();
+    const existing = await User.findOne({ email }).collation(emailCollation).select("_id").lean();
     if (existing) {
       return fail(res, "User already exists", 409);
     }
@@ -115,11 +102,10 @@ export const registerUser = async (
     const newUser = await User.create({
       name,
       email,
+      emailIdentity: email,
       password: hashed,
     });
-
-    const userData = newUser.toObject();
-    delete (userData as { password?: string }).password;
+    const { password: _password, emailIdentity, ...userData } = newUser.toObject();
 
     const accessToken = await setSessionCookies(res, newUser, "user");
 
@@ -130,6 +116,7 @@ export const registerUser = async (
       _token: accessToken,
     });
   } catch (error) {
+    if (isDuplicateKey(error)) return fail(res, "User already exists", 409);
     logger.error({ err: error }, "Register user error");
     return fail(res, "Internal Server Error", 500);
   }
@@ -155,24 +142,40 @@ export const loginUser = async (
   res: Response,
 ): Promise<Response> => {
   if (!req.body) {
-    return fail(res, "Email and password are required", 400);
+    return fail(res, "Email or mobile number and password are required", 400);
   }
   try {
-    const { email, password } = req.body as {
+    const { email, mobile, identifier, password } = req.body as {
       email?: string;
+      mobile?: string | number;
+      identifier?: string;
       password?: string;
     };
-    if (!email || !password) {
+    const loginId = (identifier ?? email ?? mobile ?? "").toString().trim();
+    if (!loginId || !password) {
       return fail(res, "All fields are required", 400);
     }
 
-    // Fetch user with selectable fields — need password, failedLoginAttempts, lockedUntil
-    const user = await User.findOne({ email })
-      .select("password name email avatar gender mobile role status isEmailVerified isMobileVerified failedLoginAttempts lockedUntil")
-      .lean();
+    // Customers can sign in with either their email address or the mobile
+    // number they checked out with.
+    const looksLikeEmail = loginId.includes("@");
+    const loginPhone = looksLikeEmail ? null : normalizeIndianPhone(loginId);
+    if (!looksLikeEmail && !loginPhone) {
+      return fail(res, "Enter a valid email address or 10-digit mobile number", 400);
+    }
+    const lookup = looksLikeEmail
+      ? { email: loginId }
+      : { mobile: Number(loginPhone) };
 
-    if (!user) {
-      return fail(res, "Invalid email or password", 401);
+    // Fetch user with selectable fields — need password, failedLoginAttempts, lockedUntil
+    const candidates = await User.find({ ...lookup, role: "user", deletedAt: null, status: { $ne: false } })
+      .collation(emailCollation).limit(2)
+      .select("password name email avatar gender mobile role isEmailVerified isMobileVerified verifiedPhone failedLoginAttempts lockedUntil")
+      .lean();
+    const user = candidates.length === 1 ? candidates[0] : undefined;
+
+    if (!user?.password) {
+      return fail(res, "Invalid email, mobile number or password", 401);
     }
 
     // ── Account lockout check ──
@@ -200,7 +203,7 @@ export const loginUser = async (
 
       await User.updateOne({ _id: user._id }, { $set: update });
 
-      return fail(res, "Invalid email or password", 401);
+      return fail(res, "Invalid email, mobile number or password", 401);
     }
 
     // Successful login — reset lockout fields
@@ -248,8 +251,8 @@ export const refreshUserToken = async (
     // Rotate refresh token
     await revokeRefreshToken(result.tokenHash);
 
-    const user = await User.findById(result.userId).select("_id name email deletedAt").lean();
-    if (!user || user.deletedAt) {
+    const user = await User.findById(result.userId).select("_id role status deletedAt").lean();
+    if (!user || user.deletedAt || user.status === false || user.role !== "user") {
       clearSessionCookies(res);
       return fail(res, "User not found or deactivated", 401);
     }
@@ -290,7 +293,7 @@ export const changePassword = async (
   if (!req.user) return fail(res, "Unauthorized", 401);
   try {
     const user = await User.findById(req.user._id).select("password");
-    if (!user) return fail(res, "User not found", 404);
+    if (!user?.password) return fail(res, "This account uses WhatsApp or Google to sign in", 400);
 
     const { oldPassword, newPassword } = req.body as {
       oldPassword?: string;
@@ -351,7 +354,12 @@ export const updateProfile = async (
         // ignore parse errors silently — falls through to individual fields
       }
     }
-    if (body.mobile) user.mobile = Number(body.mobile as string);
+    if (body.mobile && !user.verifiedPhone) {
+      const mobile = normalizeIndianPhone(body.mobile);
+      if (!mobile) return fail(res, "Enter a valid mobile number", 400);
+      if (user.mobile !== Number(mobile)) user.isMobileVerified = false;
+      user.mobile = Number(mobile);
+    }
     if (body.gender) user.gender = body.gender as "male" | "female" | "other";
 
     if (body.pincode || body.street || body.city || body.state || body.area || body.instructions) {
@@ -370,7 +378,7 @@ export const updateProfile = async (
     invalidateUserCache(user._id);
 
     const profileData = user.toObject();
-    const { createdAt, updatedAt, deletedAt, ...rest } = profileData;
+    const { createdAt, updatedAt, deletedAt, password, googleId, emailIdentity, ...rest } = profileData;
     return success(res, rest, "User profile updated successfully");
   } catch (error) {
     logger.error({ err: error }, "Update profile error");
@@ -387,20 +395,17 @@ export const forgotPassword = async (
   const sessionEmail = (req.user as { email?: string } | undefined)?.email;
   const bodyEmail = (req.body as { email?: string } | undefined)?.email;
 
-  if (!sessionEmail && !bodyEmail) {
+  if ((req.user && !sessionEmail) || (!sessionEmail && !bodyEmail)) {
     fail(res, "Email is required", 400);
     return;
   }
 
-  // Match the existing login/register lookup behavior: emails are stored and
-  // compared case-sensitively in Mongo, so DON'T lowercase here or users who
-  // registered with mixed-case emails would silently fail the lookup.
   const email = (sessionEmail ?? bodyEmail ?? "").trim();
 
   try {
     // Exclude soft-deleted accounts — consistent with resetPassword which
     // already rejects user.deletedAt with "Account not found or deactivated".
-    const user = await User.findOne({ email, deletedAt: null })
+    const user = await User.findOne({ email, role: "user", deletedAt: null }).collation(emailCollation)
       .select("name")
       .lean();
     if (!user) {
@@ -489,7 +494,7 @@ export const resetPassword = async (
       return fail(res, "Invalid or expired reset token. Please request a new OTP.", 400);
     }
 
-    const user = await User.findOne({ email: decoded.email }).select("_id email deletedAt").lean();
+    const user = await User.findOne({ email: decoded.email, role: "user" }).collation(emailCollation).select("_id email deletedAt").lean();
     if (!user || user.deletedAt) {
       return fail(res, "Account not found or deactivated", 404);
     }
@@ -529,6 +534,10 @@ export const verifyUser = async (
     }
 
     const email = user.email;
+    if (!email) {
+      fail(res, "Add a verified email to your account first", 400);
+      return;
+    }
     const otp = generateOtp();
 
     const verificationToken = jwt.sign(
@@ -607,166 +616,123 @@ export const completeVerify = async (
   }
 };
 
-export const googleAuthInit = async (
-  _req: Request,
-  res: Response,
-): Promise<Response> => {
-  const state = signOAuthState();
-
-  if (!env.GOOGLE_CLIENT_ID) {
-    return fail(res, "Google authentication is not configured", 500);
+export const googleAuthInit = async (req: Request, res: Response): Promise<Response> => {
+  res.set("Cache-Control", "no-store");
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
+    return fail(res, "Google sign-in is temporarily unavailable", 503);
   }
-
-  const redirectUri = `${env.FRONTEND_URL}/auth/google/callback`;
-  const googleAuthUrl =
-    `https://accounts.google.com/o/oauth2/v2/auth?` +
-    `client_id=${encodeURIComponent(env.GOOGLE_CLIENT_ID)}&` +
-    `redirect_uri=${encodeURIComponent(redirectUri)}&` +
-    `response_type=code&` +
-    `scope=${encodeURIComponent("email profile")}&` +
-    `access_type=offline&` +
-    `state=${encodeURIComponent(state)}&` +
-    `prompt=select_account`;
-
-  return res.status(200).json({ _status: true, _state: state, _url: googleAuthUrl });
-};
-
-const buildGooglePayload = (
-  payload: { email?: string; name?: string; picture?: string; sub?: string },
-) => {
-  const { email, name, picture: avatar, sub: googleId } = payload;
-  if (!email || !googleId) return null;
-  return { email, name, avatar, googleId };
-};
-
-export const googleLogin = async (
-  req: Request,
-  res: Response,
-): Promise<Response> => {
-  try {
-    const { credential } = req.body as { credential?: string };
-    if (!credential) {
-      return fail(res, "Google credential is required", 400);
-    }
-
-    const client = new OAuth2Client(env.GOOGLE_CLIENT_ID);
-    const ticket = await client.verifyIdToken({
-      idToken: credential,
-      audience: env.GOOGLE_CLIENT_ID,
-    });
-
-    const payload = ticket.getPayload() ?? {};
-    const parsed = buildGooglePayload(payload);
-    if (!parsed) return fail(res, "Email not found in Google account", 400);
-
-    let user = await User.findOne({
-      $or: [{ email: parsed.email }, { googleId: parsed.googleId }],
-    });
-
-    if (!user) {
-      user = await User.create({
-        name: parsed.name,
-        email: parsed.email,
-        password: await hashPassword(Math.random().toString(36).slice(-8)),
-        avatar: parsed.avatar,
-        googleId: parsed.googleId,
-        isEmailVerified: true,
-        status: true,
-      });
-    } else if (!user.status) {
-      return fail(res, "Your account has been deactivated. Please contact support.", 403);
-    } else if (!user.googleId) {
-      user.googleId = parsed.googleId;
-      user.isEmailVerified = true;
-      if (!user.avatar) user.avatar = parsed.avatar;
-      await user.save();
-    }
-
-    const userData = user.toObject();
-    const { password, googleId, createdAt, updatedAt, deletedAt, ...cleanData } = userData;
-
-    const accessToken = await setSessionCookies(res, user, "user");
-
-    return res.status(200).json({
-      _status: true,
-      _message: "Login successful",
-      _data: { user: cleanData },
-      _token: accessToken,
-    });
-  } catch (error) {
-    logger.error({ err: error }, "Google login error");
-    return fail(res, "Error during Google authentication", 500);
+  const linking = req.body?.mode === "link";
+  if (linking && (req.user?.role !== "user" || !req.user._id)) {
+    return fail(res, "Sign in to link a Gmail account", 401);
   }
+  const browserKey = authBrowserKey(req, res)!;
+  const state = randomBytes(32).toString("base64url");
+  const nonce = randomBytes(32).toString("base64url");
+  const verifier = randomBytes(32).toString("base64url");
+  await CustomerOAuthState.create({
+    _id: state,
+    browserKey,
+    returnTo: linking ? "/profile" : internalReturnPath(req.body?.returnTo),
+    nonce,
+    codeVerifier: verifier,
+    expiresAt: new Date(Date.now() + GOOGLE_FLOW_TTL_MS),
+    ...(linking ? { linkUserId: req.user?._id } : {}),
+  });
+
+  const googleUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  googleUrl.search = new URLSearchParams({
+    client_id: env.GOOGLE_CLIENT_ID,
+    redirect_uri: googleRedirectUri,
+    response_type: "code",
+    scope: "openid email profile",
+    state,
+    nonce,
+    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+    code_challenge_method: "S256",
+    prompt: "select_account",
+  }).toString();
+  return success(res, undefined, undefined, 200, { _url: googleUrl.href });
 };
 
-export const googleAuthCallback = async (
-  req: Request,
-  res: Response,
-): Promise<Response> => {
+export const googleAuthCallback = async (req: Request, res: Response): Promise<Response> => {
+  res.set("Cache-Control", "no-store");
+  const { code, state, cancelled } = req.body ?? {};
+  const browserKey = authBrowserKey(req);
+  if (!browserKey || typeof state !== "string" || !/^[\w-]{43}$/.test(state)) {
+    return fail(res, "This Google sign-in has expired. Please try again.", 400);
+  }
+  const flow = await CustomerOAuthState.findOneAndDelete({
+    _id: state, browserKey, expiresAt: { $gt: new Date() },
+  }).lean();
+  if (!flow) return fail(res, "This Google sign-in has expired. Please try again.", 400);
+  const errorReply = (message: string, status: number) => res.status(status).json({
+    _status: false, _message: message, returnTo: flow.returnTo,
+  });
+  if (cancelled === true || typeof code !== "string" || !code || code.length > 2048) {
+    return errorReply("Google sign-in was cancelled", 400);
+  }
+  if (flow.linkUserId && (req.user?.role !== "user" || String(req.user._id) !== String(flow.linkUserId))) {
+    return errorReply("Sign in again before linking Gmail", 401);
+  }
   try {
-    const { code, state } = req.body as { code?: string; mobile?: string; state?: string };
-    if (!code) {
-      return fail(res, "Authorization code is required", 400);
+    const client = new OAuth2Client(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, googleRedirectUri);
+    const { tokens } = await client.getToken({ code, codeVerifier: flow.codeVerifier, redirect_uri: googleRedirectUri });
+    const ticket = await client.verifyIdToken({ idToken: tokens.id_token ?? "", audience: env.GOOGLE_CLIENT_ID });
+    const identity = ticket.getPayload();
+    if (!identity?.sub || !identity.email || identity.email_verified !== true || identity.nonce !== flow.nonce) {
+      return errorReply("Google did not verify this sign-in. Please try again.", 400);
     }
-    if (!state || !verifyOAuthState(state)) {
-      return fail(res, "Invalid OAuth state. Possible CSRF attack.", 400);
-    }
-
-    const client = new OAuth2Client(
-      env.GOOGLE_CLIENT_ID,
-      env.GOOGLE_CLIENT_SECRET,
-      `${env.FRONTEND_URL}/auth/google/callback`,
-    );
-
-    const { tokens } = await client.getToken(code);
-    client.setCredentials(tokens);
-
-    const ticket = await client.verifyIdToken({
-      idToken: tokens.id_token ?? "",
-      audience: env.GOOGLE_CLIENT_ID,
-    });
-
-    const payload = ticket.getPayload() ?? {};
-    const parsed = buildGooglePayload(payload);
-    if (!parsed) return fail(res, "Email not found in Google account", 400);
-
-    let user = await User.findOne({
-      $or: [{ email: parsed.email }, { googleId: parsed.googleId }],
-    });
-
-    if (!user) {
-      user = await User.create({
-        name: parsed.name,
-        email: parsed.email,
-        password: await hashPassword(Math.random().toString(36).slice(-8)),
-        avatar: parsed.avatar,
-        googleId: parsed.googleId,
-        isEmailVerified: true,
-        status: true,
+    const email = identity.email.trim().toLowerCase();
+    const googleId = identity.sub;
+    const googleOwner = await User.findOne({ role: "user", googleId });
+    let user = googleOwner;
+    if (flow.linkUserId) {
+      const target = await User.findOne({
+        _id: flow.linkUserId, role: "user", deletedAt: null, status: { $ne: false },
       });
-    } else if (!user.status) {
-      return fail(res, "Your account has been deactivated. Please contact support.", 403);
-    } else if (!user.googleId) {
-      user.googleId = parsed.googleId;
-      user.isEmailVerified = true;
-      if (!user.avatar) user.avatar = parsed.avatar;
-      await user.save();
+      if (!target) return errorReply("Sign in again before linking Gmail", 401);
+      if (!/@(?:gmail|googlemail)\.com$/.test(email)) {
+        return errorReply("Choose a Gmail address to link to your account.", 422);
+      }
+      const emailOwner = await User.exists({ email, _id: { $ne: target._id } }).collation(emailCollation);
+      if (emailOwner || (googleOwner && !googleOwner._id.equals(target._id)) ||
+          (target.googleId && target.googleId !== googleId) ||
+          (target.email && target.email.toLowerCase() !== email)) {
+        return errorReply("This Gmail can't be linked automatically. Sign in to the account that owns it or contact support.", 409);
+      }
+      user = await User.findOneAndUpdate(
+        { _id: target._id, googleId: target.googleId ?? null, email: target.email ?? { $exists: false } },
+        { $set: { email, emailIdentity: email, googleId, isEmailVerified: true } },
+        { new: true, runValidators: true },
+      );
+      if (!user) return errorReply("Account details changed. Please try linking again.", 409);
+      invalidateUserCache(user._id);
+    } else if (!user) {
+      const emailOwner = await User.exists({ email }).collation(emailCollation);
+      if (emailOwner) {
+        return errorReply("Sign in to your existing account first, then link Gmail in Profile.", 409);
+      }
+      if (req.user) return errorReply("Sign out before signing in to another account.", 409);
+      user = await User.create({
+        name: identity.name || "Customer", email, emailIdentity: email,
+        avatar: identity.picture, googleId, isEmailVerified: true,
+      });
+    }
+    if (!user.status || user.deletedAt) return errorReply("This account is unavailable. Contact support.", 403);
+    if (req.user && String(user._id) !== String(req.user._id)) {
+      return errorReply("Sign out before signing in to another account.", 409);
     }
 
-    const userData = user.toObject();
-    const { password, googleId, createdAt, updatedAt, deletedAt, ...cleanData } = userData;
-
-    const accessToken = await setSessionCookies(res, user, "user");
-
-    return res.status(200).json({
-      _status: true,
-      _message: "Login successful",
-      _data: { user: cleanData },
-      _token: accessToken,
-    });
+    const {
+      password, googleId: _googleId, emailIdentity, createdAt, updatedAt, deletedAt, ...cleanData
+    } = user.toObject();
+    const token = await setSessionCookies(res, user, "user");
+    return success(res, { user: cleanData, returnTo: flow.returnTo, linked: Boolean(flow.linkUserId) },
+      flow.linkUserId ? "Gmail linked to your account" : "Signed in", 200, { _token: token });
   } catch (error) {
-    logger.error({ err: error }, "Google auth callback error");
-    return fail(res, "Error during Google authentication", 500);
+    if (isDuplicateKey(error)) return errorReply("This address is already linked to an account. Please sign in again.", 409);
+    logger.warn("Google authentication could not be completed");
+    return errorReply("Google authentication could not be completed. Please try again.", 502);
   }
 };
 
@@ -775,7 +741,7 @@ export const reLogin = async (
   res: Response,
 ): Promise<Response> => {
   try {
-    if (!req.user) return fail(res, "Unauthorized", 401);
+    if (req.user?.role !== "user") return fail(res, "Unauthorized", 401);
 
     await setSessionCookies(res, req.user, "user");
 

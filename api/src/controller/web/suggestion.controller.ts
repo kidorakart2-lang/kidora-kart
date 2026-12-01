@@ -15,21 +15,9 @@ const POPULATE_SUBCATEGORY = {
   match: { deletedAt: null, status: true },
 } as const;
 
-const POPULATE_SUBSUBCATEGORY = {
-  path: "subSubCategory",
-  select: "name slug",
-  match: { deletedAt: null, status: true },
-} as const;
-
 const POPULATE_COLORS = {
   path: "colors",
   select: "name code",
-  match: { deletedAt: null, status: true },
-} as const;
-
-const POPULATE_MATERIAL = {
-  path: "material",
-  select: "name",
   match: { deletedAt: null, status: true },
 } as const;
 
@@ -101,11 +89,9 @@ export const getSearchWithSuggestions = async (
     const products = await Product.find(productQuery)
       .populate(POPULATE_CATEGORY)
       .populate(POPULATE_SUBCATEGORY)
-      .populate(POPULATE_SUBSUBCATEGORY)
       .populate(POPULATE_COLORS)
-      .populate(POPULATE_MATERIAL)
       .select(
-        "name slug images price image stock discount_price colors material category subCategory subSubCategory",
+        "name slug images colorGalleries price image stock discount_price colors category subCategory",
       )
       .sort({ order: -1, createdAt: -1 })
       .limit(parsedLimit)

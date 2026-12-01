@@ -15,11 +15,6 @@ export interface CategoryRef {
   slug?: string;
 }
 
-export interface MaterialRef {
-  _id: string;
-  name: string;
-}
-
 export interface ProductVariant {
   _id?: string;
   name: string;
@@ -38,19 +33,16 @@ export interface ProductData {
   image?: string;
   slug: string;
   images?: string[];
+  colorGalleries?: { colorId: string; images: string[] }[];
   stock?: number;
   description?: string;
   category?: CategoryRef[];
-  material?: MaterialRef[];
   isPersonalized?: boolean;
   subCategory?: { _id: string; name: string; slug?: string }[];
-  subSubCategory?: CategoryRef[];
   colors?: { _id: string; name: string; code?: string }[];
 
   rating?: number;
   reviewCount?: number;
-  weight?: string;
-  type?: string;
   sku?: string;
   tags?: string[];
   videoUrl?: string;

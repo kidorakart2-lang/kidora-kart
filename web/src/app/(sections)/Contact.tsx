@@ -70,7 +70,7 @@ export default function ContactPage() {
       icon: Mail,
       title: "Email",
       content: siteConfig.contact.email,
-      subContent: "We'll respond within 24 hours",
+      subContent: "We&apos;ll respond within 24 hours",
       color: "border border-[var(--brand-gold)]/30",
       bgColor: "bg-[var(--brand-gold)]/10",
       href: `mailto:${siteConfig.contact.email}`,
@@ -93,7 +93,7 @@ export default function ContactPage() {
       {/* Main Content */}
       <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-20 lg:px-8">
         <div className="mb-12 text-center">
-          <p className="eyebrow mb-2"><span className="mr-2">✦</span>We're listening</p>
+          <p className="eyebrow mb-2"><span className="mr-2">✦</span>We&apos;re listening</p>
           <h1 className="display-heading text-4xl md:text-5xl">
             Contact Us
           </h1>
@@ -164,7 +164,7 @@ export default function ContactPage() {
                   <Alert className="mb-6 rounded-lg border border-[var(--brand-gold)]/40 bg-[var(--brand-gold)]/10">
                     <CheckCircle2 className="h-4 w-4 text-[var(--brand-gold-dark)]" />
                     <AlertDescription className="text-[12px] text-[var(--brand-ink)]/70">
-                      Thank you! Your message has been sent successfully. We'll
+                      Thank you! Your message has been sent successfully. We&apos;ll
                       respond within 24 hours.
                     </AlertDescription>
                   </Alert>

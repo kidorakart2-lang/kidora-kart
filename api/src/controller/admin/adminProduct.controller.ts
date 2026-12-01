@@ -4,7 +4,6 @@ import Product from "../../models/product.js";
 import Category from "../../models/category.js";
 import SubCategory from "../../models/subCategory.js";
 import { logger } from "../../lib/logger.js";
-import SubSubCategory from "../../models/subSubCategory.js";
 import Color from "../../models/color.js";
 import { uploadToR2, deleteFromR2, getPublicUrlBase } from "../../lib/cloudflare.js";
 import { generateUniqueSlug } from "../../lib/slugFunc.js";
@@ -12,10 +11,8 @@ import cache from "../../lib/cache.js";
 
 const POPULATE_PRODUCT = [
   { path: "colors", select: "name code" },
-  { path: "material", select: "name" },
   { path: "category", select: "name slug" },
   { path: "subCategory", select: "name slug" },
-  { path: "subSubCategory", select: "name slug" },
 ];
 
 /**
@@ -107,7 +104,55 @@ const collectValidationMessages = (err: unknown): string[] => {
 
 async function uploadGallery(files: Express.Multer.File[], name?: string) {
   const results = await Promise.all(files.map((file) => uploadToR2(file, "products", 80, name)));
-  return results.flatMap((result) => result.success && result.url ? [result.url] : []);
+  if (results.some((result) => !result.success || !result.url)) {
+    throw new Error("One or more images could not be uploaded");
+  }
+  return results.map((result) => result.url as string);
+}
+
+const PRODUCT_WRITE_FIELDS = new Set([
+  "name", "description", "category", "subCategory", "colors", "code", "sku",
+  "tags", "videoUrl", "price", "discount_price", "stock", "variants",
+  "estimated_delivery_time", "status", "isPersonalized", "isGift",
+  "isNewArrival", "isBestSeller", "order", "colorGalleries",
+]);
+
+function productInput(body: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(body).filter(([key]) => PRODUCT_WRITE_FIELDS.has(key)));
+}
+
+export function colorGalleries(
+  raw: unknown,
+  colors: unknown,
+  allowedImages: string[],
+  uploadedMain?: string,
+  uploadedAdditional: string[] = [],
+) {
+  let rows: unknown;
+  try { rows = typeof raw === "string" ? JSON.parse(raw) : raw; }
+  catch { throw new Error("Colour galleries must be valid JSON"); }
+  if (!Array.isArray(rows)) throw new Error("Colour galleries must be an array");
+  const selectedColors = new Set((Array.isArray(colors) ? colors : [colors]).map(String));
+  const images = new Set(allowedImages);
+  const seen = new Set<string>();
+  return rows.map((row: Record<string, unknown>) => {
+    const colorId = String(row?.colorId ?? "");
+    if (!selectedColors.has(colorId) || seen.has(colorId) || !Array.isArray(row?.images)) {
+      throw new Error("Invalid colour gallery");
+    }
+    seen.add(colorId);
+    const chosen = row.images.map((value: unknown) => {
+      const ref = value as Record<string, unknown>;
+      const url = typeof ref?.url === "string" ? ref.url
+        : ref?.upload === "image" ? uploadedMain
+        : ref?.upload === "images" && Number.isInteger(ref?.index)
+          ? uploadedAdditional[Number(ref.index)] : undefined;
+      if (!url || !images.has(url)) throw new Error("A colour photo is not part of this product");
+      return url;
+    });
+    if (new Set(chosen).size !== chosen.length) throw new Error("Duplicate photo in colour gallery");
+    return { colorId, images: chosen };
+  }).filter((entry) => entry.images.length > 0);
 }
 
 export const create = async (
@@ -115,31 +160,26 @@ export const create = async (
   response: Response,
 ): Promise<void> => {
   try {
-    const productDoc = new Product(request.body);
-    const updateData: Record<string, unknown> = { ...request.body };
+    const productDoc = new Product();
+    const updateData = productInput(request.body);
+    let uploadedMain: string | undefined;
+    let uploadedAdditional: string[] = [];
 
     const files = request.files as Express.Multer.File[] | undefined;
     const filesObj = files as unknown as Record<string, Express.Multer.File[]> | undefined;
     const productName = updateData.name as string | undefined;
 
-    if (filesObj) {
-      if (filesObj.image && filesObj.image[0]) {
-        const uploadResult = await uploadToR2(filesObj.image[0], "products", 85, productName);
-        if (uploadResult.success) {
-          updateData.image = uploadResult.url;
-        } else {
-          throw new Error("Failed to upload main image");
-        }
-      }
-
-      if (filesObj.images && filesObj.images.length > 0) {
-        updateData.images = await uploadGallery(filesObj.images, productName);
-      }
-
-      if (filesObj.giftImages && filesObj.giftImages.length > 0) {
-        updateData.giftImages = await uploadGallery(filesObj.giftImages, productName);
-      }
-    }
+    const [mainUpload, galleryUrls, giftUrls] = await Promise.all([
+      filesObj?.image?.[0] ? uploadToR2(filesObj.image[0], "products", 85, productName) : Promise.resolve(null),
+      filesObj?.images?.length ? uploadGallery(filesObj.images, productName) : Promise.resolve([]),
+      filesObj?.giftImages?.length ? uploadGallery(filesObj.giftImages, productName) : Promise.resolve([]),
+    ]);
+    if (mainUpload && (!mainUpload.success || !mainUpload.url)) throw new Error("Failed to upload main image");
+    uploadedMain = mainUpload?.url;
+    if (uploadedMain) updateData.image = uploadedMain;
+    uploadedAdditional = galleryUrls;
+    if (filesObj?.images?.length) updateData.images = galleryUrls;
+    if (filesObj?.giftImages?.length) updateData.giftImages = giftUrls;
 
     const slug = await generateUniqueSlug(Product, updateData.name as string);
     updateData.slug = slug;
@@ -156,7 +196,7 @@ export const create = async (
         String(now.getMonth() + 1).padStart(2, "0") +
         String(now.getDate()).padStart(2, "0");
       const random = crypto.randomUUID().replace(/-/g, "").substring(0, 8).toUpperCase();
-      updateData.sku = `TOY-${yymmdd}-${random}`;
+      updateData.sku = `RAT-${yymmdd}-${random}`;
     }
 
     // ── Price & discount price mutual validation ──
@@ -174,17 +214,6 @@ export const create = async (
       throw new Error("Discount price must be less than or equal to the original price");
     }
 
-    // ── Age validation ──
-    const minAge = Number(updateData.minimumAge);
-    const maxAge = Number(updateData.maximumAge);
-    if (!isNaN(minAge) && !isNaN(maxAge) && minAge >= maxAge) {
-      throw new Error("Minimum age must be less than maximum age");
-    }
-
-    const idealAge = Number(updateData.idealAge);
-    if (!isNaN(idealAge) && !isNaN(minAge) && !isNaN(maxAge) && (idealAge < minAge || idealAge > maxAge)) {
-      throw new Error("Ideal age must be between minimum age and maximum age");
-    }
 
     // ── Stock validation ──
     const stockVal = Number(updateData.stock);
@@ -197,14 +226,6 @@ export const create = async (
       updateData.variants = parseVariants(updateData.variants);
     }
 
-    // ── Dimensions mutual validation ──
-    const hasLen = updateData.length !== '' && updateData.length != null;
-    const hasHgt = updateData.height !== '' && updateData.height != null;
-    const hasBrd = updateData.breadth !== '' && updateData.breadth != null;
-    const dimCount = [hasLen, hasHgt, hasBrd].filter(Boolean).length;
-    if (dimCount > 0 && dimCount < 3) {
-      throw new Error("Length, height, and breadth must all be provided together");
-    }
 
     // ── Required fields ──
     if (!updateData.category || (Array.isArray(updateData.category) && updateData.category.length === 0)) {
@@ -213,6 +234,14 @@ export const create = async (
 
     if (!updateData.colors || (Array.isArray(updateData.colors) && updateData.colors.length === 0)) {
       throw new Error("At least one color is required");
+    }
+
+    if (updateData.colorGalleries !== undefined) {
+      updateData.colorGalleries = colorGalleries(
+        updateData.colorGalleries, updateData.colors,
+        [String(updateData.image ?? ""), ...((updateData.images as string[] | undefined) ?? [])],
+        uploadedMain, uploadedAdditional,
+      );
     }
 
     if (updateData.category) {
@@ -239,17 +268,6 @@ export const create = async (
       }
     }
 
-    if (updateData.subSubCategory) {
-      const subSubCategoryIds = Array.isArray(updateData.subSubCategory)
-        ? updateData.subSubCategory
-        : [updateData.subSubCategory];
-      for (const subSubCatId of subSubCategoryIds) {
-        const subSubCategoryExists = await SubSubCategory.findById(subSubCatId as string).select("_id").lean();
-        if (!subSubCategoryExists) {
-          throw new Error(`SubSubCategory with ID ${subSubCatId} not found`);
-        }
-      }
-    }
 
     if (updateData.colors) {
       const colorIds = Array.isArray(updateData.colors) ? updateData.colors : [updateData.colors];
@@ -282,7 +300,6 @@ export const view = async (
     const {
       categories,
       subCategories,
-      subSubCategories,
       minPrice,
       maxPrice,
       search,
@@ -330,11 +347,6 @@ export const view = async (
         ? { $in: subCategories }
         : subCategories;
     }
-    if (subSubCategories) {
-      query.subSubCategories = Array.isArray(subSubCategories)
-        ? { $in: subSubCategories }
-        : subSubCategories;
-    }
 
     const priceQuery: Record<string, unknown> = {};
     if (minPrice || maxPrice) {
@@ -357,7 +369,7 @@ export const view = async (
     const [total, products] = await Promise.all([
       Product.countDocuments(query),
       Product.find(query)
-        .select("name slug image images giftImages price discount_price stock status description shortDescription weight code length height breadth minimumAge idealAge maximumAge type sku tags videoUrl estimated_delivery_time isFeatured isNewArrival isBestSeller isOnSale isUpsell category subCategory subSubCategory colors material createdAt order variants")
+        .select("name slug image images colorGalleries giftImages price discount_price stock status description code sku tags videoUrl estimated_delivery_time isNewArrival isBestSeller category subCategory colors createdAt order variants")
         .sort(sort as string)
         .skip(skip)
         .limit(limit)
@@ -387,10 +399,14 @@ export const getOne = async (
     const { id: rawId, slug } = request.params;
     const id = Array.isArray(rawId) ? rawId[0] ?? "" : rawId ?? "";
 
-    let product = await Product.findById(id).populate(POPULATE_PRODUCT).lean();
+    let product = await Product.findById(id)
+      .select("name slug image images colorGalleries giftImages category subCategory colors description sku tags videoUrl code price discount_price stock variants estimated_delivery_time status isPersonalized isGift isNewArrival isBestSeller rating reviewCount order createdAt updatedAt")
+      .populate(POPULATE_PRODUCT).lean();
 
     if (!product && slug) {
-      product = await Product.findOne({ slug }).populate(POPULATE_PRODUCT).lean();
+      product = await Product.findOne({ slug })
+        .select("name slug image images colorGalleries giftImages category subCategory colors description sku tags videoUrl code price discount_price stock variants estimated_delivery_time status isPersonalized isGift isNewArrival isBestSeller rating reviewCount order createdAt updatedAt")
+        .populate(POPULATE_PRODUCT).lean();
     }
 
     if (!product) {
@@ -420,12 +436,15 @@ export const update = async (
 ): Promise<void> => {
   try {
     const { id } = request.params;
-    const updateData: Record<string, unknown> = { ...request.body };
-    const removeImagesUrl: string[] = (updateData.removeImagesUrl as string[]) ?? [];
-    const removeGiftImagesUrl: string[] = (updateData.removeGiftImagesUrl as string[]) ?? [];
+    const updateData = productInput(request.body);
+    const asUrls = (value: unknown) => (Array.isArray(value) ? value : value ? [value] : []).filter((url): url is string => typeof url === "string");
+    const removeImagesUrl = asUrls(request.body.removeImagesUrl);
+    const removeGiftImagesUrl = asUrls(request.body.removeGiftImagesUrl);
+    let uploadedMain: string | undefined;
+    let uploadedAdditional: string[] = [];
 
     const existingProduct = await Product.findOne({ _id: id, deletedAt: null })
-      .select("name images giftImages videoUrl category subCategory subSubCategory slug price discount_price weight stock colors estimated_delivery_time")
+      .select("name image images colorGalleries giftImages videoUrl category subCategory slug price discount_price stock colors estimated_delivery_time")
       .lean();
     if (!existingProduct) {
       throw new Error("Product not found");
@@ -434,12 +453,12 @@ export const update = async (
     if (updateData.status === "active") {
       const product = { ...existingProduct, ...updateData };
       if (!(Number(product.price) > 0) || !(Number(product.discount_price) > 0) ||
-          !(Number(product.weight) >= 10) || product.stock == null ||
+          product.stock == null ||
           ![product.category, product.colors].every(value => Array.isArray(value) ? value.length > 0 : Boolean(value)) ||
           !String(product.estimated_delivery_time ?? "").trim()) {
         response.status(400).json({
           _status: false,
-          _message: "Enter the price, selling price, stock, weight, category, color and delivery estimate before activating this product.",
+          _message: "Enter the price, selling price, stock, category, color and delivery estimate before activating this product.",
         });
         return;
       }
@@ -448,49 +467,32 @@ export const update = async (
     const filesObj = request.files as unknown as Record<string, Express.Multer.File[]> | undefined;
     const productName = existingProduct.name || (updateData.name as string | undefined);
 
-    if (filesObj) {
-      if (filesObj.image && filesObj.image[0]) {
-        const uploadResult = await uploadToR2(filesObj.image[0], "products", 80, productName);
-        if (uploadResult.success) {
-          updateData.image = uploadResult.url;
-        } else {
-          throw new Error("Failed to upload main image");
-        }
-      }
-
-      if (filesObj.images && filesObj.images.length > 0) {
-        const images: string[] = Array.isArray(existingProduct.images) 
-          ? [...existingProduct.images] 
-          : [];
-        updateData.images = images.filter((image) => !removeImagesUrl.includes(image));
-
-        (updateData.images as string[]).push(...await uploadGallery(filesObj.images, productName));
-      }
-
-      if (filesObj.giftImages && filesObj.giftImages.length > 0) {
-        const giftImages: string[] = Array.isArray(existingProduct.giftImages)
-          ? [...existingProduct.giftImages]
-          : [];
-
-        if (removeGiftImagesUrl.length > 0) {
-          updateData.giftImages = giftImages.filter(
-            (url: string) => !removeGiftImagesUrl.includes(url),
-          );
-        } else {
-          updateData.giftImages = giftImages;
-        }
-
-        (updateData.giftImages as string[]).push(...await uploadGallery(filesObj.giftImages, productName));
-      } else if (removeGiftImagesUrl.length > 0) {
-        // No new gift images uploaded, but some existing ones are marked for removal
-        const existingGiftImages: string[] = Array.isArray(existingProduct.giftImages)
-          ? [...existingProduct.giftImages]
-          : [];
-        updateData.giftImages = existingGiftImages.filter(
-          (url: string) => !removeGiftImagesUrl.includes(url),
-        );
-      }
+    const [mainUpload, galleryUrls, giftUrls] = await Promise.all([
+      filesObj?.image?.[0] ? uploadToR2(filesObj.image[0], "products", 80, productName) : Promise.resolve(null),
+      filesObj?.images?.length ? uploadGallery(filesObj.images, productName) : Promise.resolve([]),
+      filesObj?.giftImages?.length ? uploadGallery(filesObj.giftImages, productName) : Promise.resolve([]),
+    ]);
+    if (mainUpload && (!mainUpload.success || !mainUpload.url)) throw new Error("Failed to upload main image");
+    uploadedMain = mainUpload?.url;
+    uploadedAdditional = galleryUrls;
+    if (uploadedMain) updateData.image = uploadedMain;
+    if (filesObj?.images?.length || removeImagesUrl.length) {
+      updateData.images = [...(existingProduct.images ?? []).filter((url) => !removeImagesUrl.includes(url)), ...galleryUrls];
     }
+    if (filesObj?.giftImages?.length || removeGiftImagesUrl.length) {
+      updateData.giftImages = [...(existingProduct.giftImages ?? []).filter((url) => !removeGiftImagesUrl.includes(url)), ...giftUrls];
+    }
+    const finalColors = updateData.colors ?? existingProduct.colors;
+    const finalImages = [
+      String(updateData.image ?? existingProduct.image),
+      ...((updateData.images as string[] | undefined) ?? existingProduct.images ?? []),
+    ];
+    updateData.colorGalleries = updateData.colorGalleries === undefined
+      ? (existingProduct.colorGalleries ?? []).filter((entry) =>
+          (Array.isArray(finalColors) ? finalColors : [finalColors]).some((color) => String(color) === String(entry.colorId)))
+          .map((entry) => ({ colorId: entry.colorId, images: entry.images.filter((url) => finalImages.includes(url)) }))
+          .filter((entry) => entry.images.length > 0)
+      : colorGalleries(updateData.colorGalleries, finalColors, finalImages, uploadedMain, uploadedAdditional);
 
     // ── Price & discount price mutual validation (only if both fields were sent) ──
     const priceIncluded = updateData.price !== undefined;
@@ -509,19 +511,6 @@ export const update = async (
       }
     }
 
-    // ── Age validation (only if fields were actually sent) ──
-    if (updateData.minimumAge !== undefined || updateData.maximumAge !== undefined || updateData.idealAge !== undefined) {
-      const minAge = Number(updateData.minimumAge);
-      const maxAge = Number(updateData.maximumAge);
-      if (!isNaN(minAge) && !isNaN(maxAge) && minAge >= maxAge) {
-        throw new Error("Minimum age must be less than maximum age");
-      }
-
-      const idealAge = Number(updateData.idealAge);
-      if (!isNaN(idealAge) && !isNaN(minAge) && !isNaN(maxAge) && (idealAge < minAge || idealAge > maxAge)) {
-        throw new Error("Ideal age must be between minimum age and maximum age");
-      }
-    }
 
     // ── Stock validation (only if field was actually sent) ──
     if (updateData.stock !== undefined) {
@@ -536,19 +525,6 @@ export const update = async (
       updateData.variants = parseVariants(updateData.variants);
     }
 
-    // ── Dimensions mutual validation (only if at least one dimension was sent) ──
-    const lengthSent = updateData.length !== undefined;
-    const heightSent = updateData.height !== undefined;
-    const breadthSent = updateData.breadth !== undefined;
-    if (lengthSent || heightSent || breadthSent) {
-      const hasLen = updateData.length !== '' && updateData.length != null;
-      const hasHgt = updateData.height !== '' && updateData.height != null;
-      const hasBrd = updateData.breadth !== '' && updateData.breadth != null;
-      const dimCount = [hasLen, hasHgt, hasBrd].filter(Boolean).length;
-      if (dimCount > 0 && dimCount < 3) {
-        throw new Error("Length, height, and breadth must all be provided together");
-      }
-    }
 
     if (updateData.name && updateData.name !== existingProduct.name) {
       const slug = await generateUniqueSlug(Product, updateData.name as string);
@@ -605,33 +581,6 @@ export const update = async (
       }
     }
 
-    if (updateData.subSubCategory) {
-      const subSubCategoryIds = Array.isArray(updateData.subSubCategory)
-        ? updateData.subSubCategory
-        : [updateData.subSubCategory];
-      const existingSubSubCategoryIds: string[] = existingProduct.subSubCategory
-        ? Array.isArray(existingProduct.subSubCategory)
-          ? (existingProduct.subSubCategory as Array<{ toString(): string }>).map((s) =>
-              s.toString(),
-            )
-          : [(existingProduct.subSubCategory as { toString(): string }).toString()]
-        : [];
-
-      const subSubCategoriesChanged =
-        JSON.stringify(subSubCategoryIds.sort()) !==
-        JSON.stringify(existingSubSubCategoryIds.sort());
-
-      if (subSubCategoriesChanged) {
-        for (const subSubCatId of subSubCategoryIds) {
-          const subSubCategoryExists = await SubSubCategory.findById(
-            subSubCatId,
-          );
-          if (!subSubCategoryExists) {
-            throw new Error(`SubSubCategory with ID ${subSubCatId} not found`);
-          }
-        }
-      }
-    }
 
     if (updateData.colors) {
       const colorIds = Array.isArray(updateData.colors)
@@ -820,7 +769,7 @@ export const getByCategory = async (
   response: Response,
 ): Promise<void> => {
   try {
-    const { categoryId, subCategoryId, subSubCategoryId } = request.params;
+    const { categoryId, subCategoryId } = request.params;
     const {
       page = "1",
       limit = "20",
@@ -833,9 +782,6 @@ export const getByCategory = async (
     const subCategoryIds = Array.isArray(subCategoryId)
       ? subCategoryId
       : [subCategoryId];
-    const subSubCategoryIds = Array.isArray(subSubCategoryId)
-      ? subSubCategoryId
-      : [subSubCategoryId];
 
     const skip = (Number(page) - 1) * Number(limit);
 
@@ -843,11 +789,10 @@ export const getByCategory = async (
       $or: [
         { category: { $in: categoryIds } },
         { subCategory: { $in: subCategoryIds } },
-        { subSubCategory: { $in: subSubCategoryIds } },
       ],
     })
       .populate(POPULATE_PRODUCT)
-      .select("name slug image images giftImages price discount_price stock status weight length height breadth minimumAge idealAge maximumAge type sku tags videoUrl category subCategory subSubCategory colors material order createdAt variants")
+      .select("name slug image images colorGalleries giftImages price discount_price stock status sku tags videoUrl category subCategory colors order createdAt variants")
       .sort(sort)
       .limit(cappedLimit)
       .skip(skip)
@@ -880,25 +825,16 @@ export const getProductByFilter = async (
   try {
     const {
       limit = 10,
-      isFeatured,
       isNewArrival,
       isBestSeller,
-      isTopRated,
-      isUpsell,
-      isOnSale,
       category,
       subCategory,
-      subSubCategory,
     } = request.body as Record<string, unknown>;
 
     const query: Record<string, unknown> = {};
 
-    if (isFeatured !== undefined) query.isFeatured = isFeatured;
     if (isNewArrival !== undefined) query.isNewArrival = isNewArrival;
     if (isBestSeller !== undefined) query.isBestSeller = isBestSeller;
-    if (isTopRated !== undefined) query.isTopRated = isTopRated;
-    if (isUpsell !== undefined) query.isUpsell = isUpsell;
-    if (isOnSale !== undefined) query.isOnSale = isOnSale;
 
     if (category) {
       query.category = Array.isArray(category) ? { $in: category } : category;
@@ -908,15 +844,10 @@ export const getProductByFilter = async (
         ? { $in: subCategory }
         : subCategory;
     }
-    if (subSubCategory) {
-      query.subSubCategory = Array.isArray(subSubCategory)
-        ? { $in: subSubCategory }
-        : subSubCategory;
-    }
 
     const products = await Product.find(query)
       .populate(POPULATE_PRODUCT)
-      .select("name slug image images giftImages price discount_price stock weight length height breadth minimumAge idealAge maximumAge type sku tags videoUrl category subCategory subSubCategory colors material variants")
+      .select("name slug image images colorGalleries giftImages price discount_price stock sku tags videoUrl category subCategory colors variants")
       .limit(Math.min(Number(limit), 100))
       .sort("-createdAt")
       .lean();

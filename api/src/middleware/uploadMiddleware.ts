@@ -35,7 +35,7 @@ const upload = multer({
   storage,
   limits: {
     fileSize: 5 * 1024 * 1024, // 5MB per file (reduced from 10MB)
-    files: 10, // max 10 files total per request
+    files: 15, // one cover, up to nine gallery photos and five gift photos
   },
   fileFilter,
 });

@@ -31,9 +31,7 @@ const CASCADE_RULES: Record<
   },
   materials: {
     label: "Material",
-    references: [
-      { model: "Product", field: "material", isArray: true, label: "Products" },
-    ],
+    references: [],
   },
   Categories: {
     label: "Category",
@@ -51,13 +49,11 @@ const CASCADE_RULES: Record<
   },
   SubSubCategories: {
     label: "Sub Sub Category",
-    references: [
-      { model: "Product", field: "subSubCategory", isArray: true, label: "Products" },
-    ],
+    references: [],
   },
 };
 
-/** Cache keys that embed product refs (colors/material/categories) — stale after cascade pulls. */
+/** Cache keys that embed product category and colour refs. */
 const PRODUCT_CACHE_KEYS = [
   "newArrivals",
   "trendingProducts",

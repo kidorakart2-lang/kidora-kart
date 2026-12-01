@@ -8,8 +8,9 @@ export const hashPassword = async (password: string): Promise<string> => {
 
 export const comparePassword = async (
   password: string,
-  hash: string,
+  hash: string | null | undefined,
 ): Promise<boolean> => {
+  if (!hash) return false;
   const isMatch = await bcrypt.compare(password, hash);
   return isMatch;
 };

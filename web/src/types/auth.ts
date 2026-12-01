@@ -12,6 +12,8 @@ export interface UserDetails {
   name?: string;
   email?: string;
   mobile?: string;
+  verifiedPhone?: string;
+  isMobileVerified?: boolean;
   avatar?: string;
   gender?: string;
   isEmailVerified?: boolean;

@@ -1,22 +1,14 @@
 "use client";
-import React, { useState, type FormEvent } from "react";
+import React, { useEffect, useState, type FormEvent } from "react";
 import { Award, Check, Edit3, Star, ChevronUp, ChevronDown, Shield } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 
 import { toast } from "sonner";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { getAuthToken } from "@/lib/cookies";
 import type { Review } from "@/lib/useReviews";
 import { useProductReviews, useSubmitReview } from "@/lib/useReviews";
-import { openLoginModal } from "@/redux/features/uiSlice";
-import { useDispatch } from "react-redux";
 
 interface FormErrors {
   comment?: string;
@@ -66,6 +58,13 @@ export default function ProductReviews({ productId }: ProductReviewsProps) {
   const [formErrors, setFormErrors] = useState<FormErrors>({});
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const loginHref = `/login?returnTo=${encodeURIComponent(pathname)}`;
+
+  useEffect(() => {
+    setIsLoggedIn(!!getAuthToken());
+  }, []);
 
   const { data: reviewData, isLoading } = useProductReviews(productId);
   const reviews: Review[] = reviewData?.reviews ?? [];
@@ -114,12 +113,11 @@ export default function ProductReviews({ productId }: ProductReviewsProps) {
     return errors;
   };
 
-  const dispatch = useDispatch();
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
     if (!getAuthToken()) {
-      dispatch(openLoginModal());
+      router.push(loginHref);
       return;
     }
 
@@ -216,15 +214,25 @@ export default function ProductReviews({ productId }: ProductReviewsProps) {
               </div>
             </div>
 
-            <motion.button
-              whileHover={{ y: -2 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => setIsModalOpen(true)}
-className="btn-gold !px-5 !py-2.5 !text-[10px] uppercase tracking-[0.16em]"
-          >
-            <Edit3 size={16} />
-            <span>Write Review</span>
-            </motion.button>
+            {isLoggedIn ? (
+              <motion.button
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => setIsModalOpen(true)}
+                className="btn-gold !px-5 !py-2.5 !text-[10px] uppercase tracking-[0.16em]"
+              >
+                <Edit3 size={16} />
+                <span>Write Review</span>
+              </motion.button>
+            ) : (
+              <Link
+                href={loginHref}
+                className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-[var(--brand-gold-dark)] underline-offset-4 transition-colors hover:text-[var(--brand-plum)] hover:underline"
+              >
+                <Edit3 size={15} />
+                <span>Sign in to write a review</span>
+              </Link>
+            )}
           </div>
 
           {/* Rating Summary */}

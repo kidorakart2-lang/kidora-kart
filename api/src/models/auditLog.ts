@@ -5,7 +5,7 @@ const auditLogSchema = new Schema(
     action: {
       type: String,
       required: [true, "Action is required"],
-      enum: ["role_change", "user_delete", "user_create", "login", "logout"],
+      enum: ["role_change", "user_delete", "user_create", "login", "logout", "promotion_edit", "order_fulfillment"],
     },
     adminId: {
       type: Schema.Types.ObjectId,

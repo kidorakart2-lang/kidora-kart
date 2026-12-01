@@ -30,7 +30,7 @@ const cartSchema = new Schema(
       },
     ],
   },
-  { timestamps: true },
+  { timestamps: true, optimisticConcurrency: true },
 );
 
 export type ICart = InferSchemaType<typeof cartSchema>;

@@ -41,6 +41,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { OrderData } from "@/lib/types";
+import ManualFulfillment from "@/components/manual-fulfillment";
 
 export default function OrdersPage() {
   const [cancelOrder, setCancelOrder] = useState<OrderData | null>(null);
@@ -650,7 +651,7 @@ export default function OrdersPage() {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {selectedOrder.status === "confirmed" && (
+              {selectedOrder.status === "confirmed" && !selectedOrder.shipping?.manual && (
                 <Button
                   size="sm"
                   onClick={() => handleShipWithShiprocket(selectedOrder)}
@@ -660,7 +661,7 @@ export default function OrdersPage() {
                   Ship with Shiprocket
                 </Button>
               )}
-              {selectedOrder.status !== "shipped" && selectedOrder.status !== "confirmed" && (
+              {selectedOrder.status !== "shipped" && selectedOrder.status !== "confirmed" && !selectedOrder.shipping?.manual && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -682,7 +683,7 @@ export default function OrdersPage() {
                 </Button>
               )}
               {/* RTO / Cancel-or-RTO — shown when order has been shipped with Shiprocket but not delivered */}
-              {selectedOrder.shipping?.trackingNumber && selectedOrder.status !== "delivered" && selectedOrder.status !== "cancelled" && (
+              {selectedOrder.shipping?.trackingNumber && !selectedOrder.shipping?.manual && selectedOrder.status !== "delivered" && selectedOrder.status !== "cancelled" && (
                 <>
                   <Button
                     variant="outline"
@@ -707,7 +708,7 @@ export default function OrdersPage() {
                 </>
               )}
               {/* Schedule Pickup — for shipped orders with a Shiprocket shipment ID that haven't been picked up yet */}
-              {selectedOrder.shipping?.shiprocketShipmentId && selectedOrder.status === "shipped" && (
+              {!selectedOrder.shipping?.manual && selectedOrder.shipping?.shiprocketShipmentId && selectedOrder.status === "shipped" && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -720,7 +721,7 @@ export default function OrdersPage() {
                 </Button>
               )}
               {/* Regenerate Label — for orders with a Shiprocket shipment */}
-              {selectedOrder.shipping?.shiprocketShipmentId && (
+              {!selectedOrder.shipping?.manual && selectedOrder.shipping?.shiprocketShipmentId && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -733,7 +734,7 @@ export default function OrdersPage() {
                 </Button>
               )}
               {/* Regenerate Invoice — for orders with a Shiprocket order ID */}
-              {selectedOrder.shipping?.shiprocketOrderId && (
+              {!selectedOrder.shipping?.manual && selectedOrder.shipping?.shiprocketOrderId && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -756,6 +757,9 @@ export default function OrdersPage() {
                 </Button>
               )}
             </div>
+
+            {selectedOrder.shipping?.manual && <ManualFulfillment order={selectedOrder}
+              onUpdated={() => { invalidateOrders(); setDrawerOpen(false); setSelectedOrder(null); }} />}
 
             {/* RTO status badge if already initiated */}
             {(selectedOrder as any).shipping?.rtoRequested && (
@@ -888,14 +892,14 @@ export default function OrdersPage() {
                       <Copy className="h-3 w-3 inline mr-1" />
                       Copy
                     </button>
-                    <a
-                      href={`https://shiprocket.in/tracking/${selectedOrder.shipping.trackingNumber}`}
+                    {(selectedOrder.shipping.trackingUrl || !selectedOrder.shipping.manual) && <a
+                      href={selectedOrder.shipping.trackingUrl || `https://shiprocket.in/tracking/${selectedOrder.shipping.trackingNumber}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-xs text-primary hover:text-primary/80 bg-primary/10 hover:bg-primary/20 px-2 py-1 rounded transition-colors"
                     >
                       Track →
-                    </a>
+                    </a>}
                   </div>
                 </div>
               </div>

@@ -15,6 +15,9 @@ export interface OrderPricing {
   discount?: { amount?: number };
   shipping?: number;
   total?: number;
+  totalPaise?: number;
+  dueNowPaise?: number;
+  dueOnDeliveryPaise?: number;
 }
 
 export interface OrderItem {
@@ -52,8 +55,12 @@ export interface OrderData {
     shipping?: number;
     discount?: { amount?: number };
     tax?: number;
+    totalPaise?: number;
+    dueNowPaise?: number;
+    dueOnDeliveryPaise?: number;
   };
   shipping?: {
+    manual?: boolean;
     carrier?: string;
     estimatedDelivery?: string;
     trackingNumber?: string;
@@ -63,11 +70,17 @@ export interface OrderData {
     rtoRequested?: boolean;
     rtoOrderId?: number;
     rtoStatus?: string;
+    fulfillmentCostPaise?: number;
   };
   payment?: {
     status?: string;
     method?: string;
     transactionId?: string;
+    collectionMethod?: "online" | "cod";
+    codCollectedAt?: string;
+    codCollectionReference?: string;
+    codRemittedAt?: string;
+    codRemittanceReference?: string;
   };
   isGift?: boolean;
   giftMessage?: string;
@@ -85,6 +98,11 @@ export interface ProductVariant {
   mrp?: number | null;
 }
 
+export interface ProductColorGallery {
+  colorId: string;
+  images: string[];
+}
+
 export interface Product {
   _id: string;
   name: string;
@@ -92,28 +110,15 @@ export interface Product {
   stock: number;
   discount_price: number;
   variants?: ProductVariant[];
-  weight: string;
-  length?: number;
-  height?: number;
-  breadth?: number;
-  minimumAge?: number;
-  idealAge?: number;
-  maximumAge?: number;
-  type?: string;
   sku?: string;
   tags?: string[];
   videoUrl?: string;
   code: string;
   description: string;
-  shortDescription?: string;
   estimated_delivery_time: string;
   status: "active" | "inactive" | "draft";
-  isFeatured: boolean;
   isNewArrival: boolean;
   isBestSeller: boolean;
-  isTopRated: boolean;
-  isUpsell: boolean;
-  isOnSale: boolean;
   isPersonalized: boolean;
   isGift: boolean;
   giftImages: string[];
@@ -122,9 +127,8 @@ export interface Product {
   images: string[];
   category: Array<{ _id: string } | string>;
   subCategory: Array<{ _id: string } | string>;
-  subSubCategory: Array<{ _id: string } | string>;
   colors: Array<{ _id: string } | string>;
-  material: Array<{ _id: string } | string>;
+  colorGalleries?: ProductColorGallery[];
   createdAt?: string;
   date?: string;
 }
@@ -278,13 +282,11 @@ export interface PaginatedResponse<T> {
   };
 }
 
-export type BooleanKeys = "isFeatured" | "isNewArrival" | "isBestSeller" | "isTopRated" | "isUpsell" | "isOnSale" | "isPersonalized" | "isGift";
+export type BooleanKeys = "isNewArrival" | "isBestSeller" | "isPersonalized" | "isGift";
 
 export interface ProductFormData {
   name: string;
   description: string;
-  weight: string;
-  type: string;
   sku: string;
   tags: string[];
   videoUrl: string;
@@ -294,16 +296,13 @@ export interface ProductFormData {
   stock: string;
   estimated_delivery_time: string;
   status: "active" | "inactive" | "draft";
-  isFeatured: boolean;
   isNewArrival: boolean;
   isBestSeller: boolean;
-  isTopRated: boolean;
-  isUpsell: boolean;
-  isOnSale: boolean;
   isPersonalized: boolean;
   isGift: boolean;
   order: number;
   variants: ProductVariant[];
+  colorGalleries: ProductColorGallery[];
   mainImage: File | null;
   additionalImages: (File | null)[];
   mainImagePreview: string;

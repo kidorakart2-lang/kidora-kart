@@ -6,13 +6,9 @@ import type { ProductData } from "@/types";
 interface FilterParams {
   categorySlug: string;
   subCategorySlug: string | string[];
-  subSubCategorySlug: string | string[];
   colorIds: string[];
-  materialIds: string[];
   priceFrom: number | null;
   priceTo: number | null;
-  ageFrom: number | null;
-  ageTo: number | null;
   quickFilter: string | null;
   searchQuery: string | null;
 }
@@ -40,23 +36,16 @@ function buildFilterParams(filter: FilterParams, page: number): string {
   const sCat = toStr(filter.subCategorySlug);
   if (sCat) params.set("subCategorySlug", sCat);
 
-  const ssCat = toStr(filter.subSubCategorySlug);
-  if (ssCat) params.set("subSubCategorySlug", ssCat);
 
   if (filter.colorIds.length > 0) params.set("colorIds", filter.colorIds.join(","));
-  if (filter.materialIds.length > 0) params.set("materialIds", filter.materialIds.join(","));
   if (filter.priceFrom != null) params.set("priceFrom", String(filter.priceFrom));
   if (filter.priceTo != null) params.set("priceTo", String(filter.priceTo));
-  if (filter.ageFrom != null) params.set("ageFrom", String(filter.ageFrom));
-  if (filter.ageTo != null) params.set("ageTo", String(filter.ageTo));
 
   params.set("page", String(page));
   params.set("limit", String(PRODUCTS_PER_PAGE));
 
-  if (filter.quickFilter === "featured") params.set("isFeatured", "true");
   if (filter.quickFilter === "newArrival") params.set("isNewArrival", "true");
   if (filter.quickFilter === "bestSeller") params.set("isBestSeller", "true");
-  if (filter.quickFilter === "topRated") params.set("isTopRated", "true");
   if (filter.searchQuery) params.set("searchQuery", filter.searchQuery);
 
   return params.toString();

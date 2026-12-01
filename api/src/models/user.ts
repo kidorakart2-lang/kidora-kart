@@ -56,7 +56,6 @@ const userSchema = new Schema(
     },
     email: {
       type: String,
-      required: [true, "Email IS Required"],
       match: [
         /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
         "Email must be in valid format (e.g.- user@example.com)",
@@ -66,13 +65,13 @@ const userSchema = new Schema(
       type: Boolean,
       default: false,
     },
+    emailIdentity: String,
     googleId: {
       type: String,
       default: null,
     },
     password: {
       type: String,
-      required: [true, "Password is required"],
       minlength: [6, "Password must be at least 6 characters long"],
       maxlength: [128, "Password must not exceed 128 characters"],
     },
@@ -84,6 +83,7 @@ const userSchema = new Schema(
       type: Boolean,
       default: false,
     },
+    verifiedPhone: String,
     status: {
       type: Boolean,
       default: true,
@@ -117,6 +117,20 @@ const userSchema = new Schema(
 userSchema.index({ email: 1 });
 userSchema.index({ email: 1, role: 1 });
 userSchema.index({ googleId: 1 });
+userSchema.index({ googleId: 1, role: 1 }, {
+  unique: true,
+  partialFilterExpression: { googleId: { $type: "string" } },
+});
+userSchema.index({ emailIdentity: 1 }, {
+  unique: true,
+  partialFilterExpression: { emailIdentity: { $type: "string" } },
+});
+userSchema.index({ verifiedPhone: 1 }, {
+  unique: true,
+  partialFilterExpression: { verifiedPhone: { $type: "string" } },
+});
+export const emailCollation = { locale: "en", strength: 2 } as const;
+userSchema.index({ email: 1 }, { name: "customer_email_case_insensitive", collation: emailCollation });
 userSchema.index({ deletedAt: 1, status: 1 });
 
 export type IUser = InferSchemaType<typeof userSchema>;

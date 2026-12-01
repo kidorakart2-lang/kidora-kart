@@ -2,8 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { cookies } from "next/headers";
 
-const protectedPaths = ["/profile", "/order-track"];
-const authPaths = ["/login", "/signup"];
+const protectedPaths = ["/profile"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -20,13 +19,8 @@ export async function proxy(request: NextRequest) {
   // If user is not logged in and tries to access a protected route
   if (protectedPaths.some((p) => pathname.startsWith(p)) && !token) {
     const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("returnTo", pathname);
+    loginUrl.searchParams.set("returnTo", `${pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(loginUrl);
-  }
-
-  // If user is logged in and tries to access auth routes
-  if (authPaths.some((p) => pathname.startsWith(p)) && token) {
-    return NextResponse.redirect(new URL("/profile", request.url));
   }
 
   return NextResponse.next();

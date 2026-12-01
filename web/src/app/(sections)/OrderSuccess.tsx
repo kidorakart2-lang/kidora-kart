@@ -1,5 +1,6 @@
 "use client";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import dynamic from "next/dynamic";
@@ -451,7 +452,7 @@ export default function OrderSuccess() {
                     <span className="text-[10.5px] uppercase tracking-[0.18em] text-[var(--brand-ink)]/65">
                       Total
                     </span>
-                    <span className="display-heading text-2xl text-[var(--brand-plum)]">
+                    <span className="text-2xl font-semibold text-[var(--brand-plum)]">
                       ₹{order.pricing.total}
                     </span>
                   </div>
@@ -515,9 +516,27 @@ export default function OrderSuccess() {
                       Continue Shopping
                     </Button>
                     {isGuestOrder && (
-                      <p className="text-center text-[11px] text-[var(--brand-ink)]/60">
-                        Guest order — keep this order number. No account was created.
-                      </p>
+                      <div className="rounded-lg border border-[var(--brand-gold)]/30 bg-[var(--brand-cream)] p-4 text-left">
+                        <p className="text-[12px] leading-relaxed text-[var(--brand-ink)]/75">
+                          Guest order — keep this order number. Create an account with{" "}
+                          <strong>{order.shippingAddress.phone}</strong> and this order is
+                          linked to it automatically.
+                        </p>
+                        <div className="mt-3 flex flex-col gap-2">
+                          <Link
+                            href={`/signup?mobile=${encodeURIComponent(order.shippingAddress.phone)}&returnTo=${encodeURIComponent("/order-track")}`}
+                            className="btn-gold inline-flex h-10 items-center justify-center !text-[10.5px] uppercase tracking-[0.14em]"
+                          >
+                            Create account
+                          </Link>
+                          <Link
+                            href="/order-track"
+                            className="inline-flex h-10 items-center justify-center rounded-full border border-[var(--brand-gold)]/40 !text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/75 transition-colors hover:bg-white"
+                          >
+                            Track by mobile
+                          </Link>
+                        </div>
+                      </div>
                     )}
                   </div>
                 </motion.div>

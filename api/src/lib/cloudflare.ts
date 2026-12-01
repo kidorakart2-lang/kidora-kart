@@ -45,8 +45,7 @@ const generateFileName = (
 
 /**
  * Get the R2 public URL base (with trailing slash).
- * Uses CLOUDFLARE_PUBLIC_URL env var when available, otherwise falls back
- * to constructing the URL from the account ID and bucket name.
+ * Uses the public CDN for browser-visible object URLs.
  */
 export const getPublicUrlBase = (): string => {
   if (env.CLOUDFLARE_PUBLIC_URL) {
@@ -54,7 +53,8 @@ export const getPublicUrlBase = (): string => {
       ? env.CLOUDFLARE_PUBLIC_URL
       : `${env.CLOUDFLARE_PUBLIC_URL}/`;
   }
-  return `https://${env.CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com/${env.CLOUDFLARE_BUCKET_NAME}/`;
+  const host = env.CDN_HOST.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  return `https://${host}/`;
 };
 
 /**
@@ -74,6 +74,7 @@ export const uploadToR2 = async (
   customName?: string,
   objectKey?: string,
 ): Promise<UploadResult> => {
+  const startedAt = performance.now();
   try {
     const imageQuality = folder === "banner" ? 85 : quality || 80;
 
@@ -83,7 +84,7 @@ export const uploadToR2 = async (
         fit: sharp.fit.inside,
         withoutEnlargement: true,
       })
-      .webp({ quality: imageQuality, effort: 6 });
+      .webp({ quality: imageQuality, effort: 3 });
 
     let fileName = objectKey ?? generateFileName(file.originalname, folder, customName);
     const contentType = "image/webp";
@@ -91,6 +92,7 @@ export const uploadToR2 = async (
     fileName = fileName.replace(path.extname(fileName), ".webp");
 
     const buffer = await pipeline.toBuffer();
+    const transformedAt = performance.now();
 
     const command = new PutObjectCommand({
       Bucket: env.CLOUDFLARE_BUCKET_NAME,
@@ -102,6 +104,13 @@ export const uploadToR2 = async (
     });
 
     await s3Client.send(command);
+    logger.info({
+      folder,
+      inputBytes: file.buffer.length,
+      outputBytes: buffer.length,
+      transformMs: Math.round(transformedAt - startedAt),
+      transferMs: Math.round(performance.now() - transformedAt),
+    }, "R2 image upload completed");
 
     const fileUrl = getPublicUrl(fileName);
 

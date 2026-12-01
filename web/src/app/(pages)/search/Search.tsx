@@ -69,8 +69,8 @@ export default function Search({ products, q }: SearchProps) {
               </h1>
 
               <p className="text-muted-foreground text-lg mb-6">
-                We couldn't find any matches for{" "}
-                <span className="font-semibold text-brand-700">"{q}"</span>
+                We couldn&apos;t find any matches for{" "}
+                <span className="font-semibold text-brand-700">&quot;{q}&quot;</span>
               </p>
 
               <div className="space-y-2">
@@ -116,7 +116,7 @@ export default function Search({ products, q }: SearchProps) {
           <div>
             <h1 className="text-2xl md:text-3xl font-bold bg-gradient-to-r from-brand-800 via-brand-700 to-brand-800 bg-clip-text text-transparent">
               Search Results for{" "}
-              <span className="font-semibold text-brand-700">"{q}"</span>
+              <span className="font-semibold text-brand-700">&quot;{q}&quot;</span>
             </h1>
             <p className="text-muted-foreground text-sm md:text-base">
               Found{" "}

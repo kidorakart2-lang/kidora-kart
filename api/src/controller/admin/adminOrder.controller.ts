@@ -3,8 +3,9 @@ import Order from "../../models/order.js";
 import mongoose from "mongoose";
 import Razorpay from "razorpay";
 import { env } from "../../config/env.js";
-import { sendEmail } from "../../lib/nodemailer.js";
 import { logger } from "../../lib/logger.js";
+import { razorpayRequest, type GatewayPayment } from "../../lib/razorpayGateway.js";
+import { settleCapturedPayment, reconcileOrderPayment, payablePaise } from "../../services/orderPayment.service.js";
 
 interface RazorpayClient {
   orders: {
@@ -284,7 +285,7 @@ export const updateRefundStatus = async (
     const order = await Order.findOne(mongoose.isObjectIdOrHexString(orderId)
       ? { $or: [{ orderId }, { _id: orderId }] }
       : { orderId })
-      .select("orderId _id payment.razorpay.paymentId payment.razorpay.orderId cancellation.refundId cancellation.refundStatus cancellation.refundedAt status payment.status notes.internal")
+      .select("orderId _id checkoutIntentId pricing payment.razorpay.paymentId payment.razorpay.orderId payment.codAdvance payment.collectionMethod cancellation.refundId cancellation.refundStatus cancellation.refundedAt status payment.status notes.internal")
       .lean();
 
     if (!order) {
@@ -297,6 +298,11 @@ export const updateRefundStatus = async (
 
     let resolvedRefundId = refundId;
     let resolvedRefundAmount = refundAmount;
+
+    if (order.checkoutIntentId && (skipVerification || !order.payment?.razorpay?.paymentId)) {
+      res.status(400).json({ success: false, message: "Checkout refunds require gateway verification" });
+      return;
+    }
 
     if (!skipVerification && order.payment?.razorpay?.paymentId) {
       const razorpayStatus = await fetchRazorpayRefundStatus(
@@ -321,14 +327,18 @@ export const updateRefundStatus = async (
           return;
         }
 
-        if (!resolvedRefundId && razorpayStatus.id) {
-          resolvedRefundId = razorpayStatus.id;
+        if (order.checkoutIntentId && Math.round((razorpayStatus.amount ?? 0) * 100) !== payablePaise(order)) {
+          res.status(409).json({ success: false, message: "Gateway refund amount does not match the paid checkout amount" });
+          return;
         }
-        if (!resolvedRefundAmount && razorpayStatus.amount) {
-          resolvedRefundAmount = razorpayStatus.amount;
-        }
+        resolvedRefundId = razorpayStatus.id ?? resolvedRefundId;
+        resolvedRefundAmount = razorpayStatus.amount ?? resolvedRefundAmount;
       } else {
         logger.warn({ error: razorpayStatus.error }, "Razorpay verification failed");
+        if (order.checkoutIntentId) {
+          res.status(409).json({ success: false, message: "Gateway refund could not be verified" });
+          return;
+        }
       }
     }
 
@@ -354,7 +364,7 @@ export const updateRefundStatus = async (
 
     if (refundStatus === "failed") {
       updateData["status"] = "cancelled";
-      updateData["payment.status"] = "failed";
+      if (!order.checkoutIntentId) updateData["payment.status"] = "failed";
     }
     if (notes) {
       const timestamp = new Date().toISOString();
@@ -395,13 +405,14 @@ export const syncRefundStatusesFromRazorpay = async (
       "payment.razorpay.paymentId": { $exists: true },
       $or: [
         { "cancellation.refundStatus": { $in: ["pending", "initiated"] } },
+        { checkoutIntentId: { $exists: true }, "cancellation.refundStatus": "failed" },
         {
           status: "refunded",
           "cancellation.refundStatus": { $ne: "completed" },
         },
       ],
     })
-      .select("orderId _id payment.razorpay.paymentId cancellation.refundId cancellation.refundStatus cancellation.refundedAt status payment.status")
+      .select("orderId _id checkoutIntentId pricing payment.razorpay.paymentId payment.codAdvance payment.collectionMethod cancellation.refundId cancellation.refundStatus cancellation.refundedAt status payment.status")
       .lean();
 
     const results = {
@@ -427,6 +438,11 @@ export const syncRefundStatusesFromRazorpay = async (
           continue;
         }
 
+        if (order.checkoutIntentId && Math.round((razorpayStatus.amount ?? 0) * 100) !== payablePaise(order)) {
+          results.failed.push({ orderId: order.orderId, error: "Gateway refund amount differs from the paid checkout amount" });
+          continue;
+        }
+
         const mappedStatus = mapRazorpayStatus(razorpayStatus.status);
         const currentStatus = order.cancellation?.refundStatus;
 
@@ -449,7 +465,7 @@ export const syncRefundStatusesFromRazorpay = async (
           syncUpdate["payment.status"] = "refunded";
         } else if (mappedStatus === "failed") {
           syncUpdate["status"] = "cancelled";
-          syncUpdate["payment.status"] = "failed";
+          if (!order.checkoutIntentId) syncUpdate["payment.status"] = "failed";
         }
 
         await Order.findByIdAndUpdate(order._id, { $set: syncUpdate });
@@ -532,7 +548,7 @@ export const bulkUpdateRefundStatus = async (
       const orders = await Order.find({
         _id: { $in: orderIds },
       })
-        .select("_id orderId payment.razorpay.paymentId cancellation.refundId")
+        .select("_id orderId checkoutIntentId pricing payment.razorpay.paymentId payment.codAdvance payment.collectionMethod cancellation.refundId")
         .lean();
 
       const updatedIds: string[] = [];
@@ -549,7 +565,10 @@ export const bulkUpdateRefundStatus = async (
 
         const rzpStatus = await fetchRazorpayRefundStatus(paymentId, refundId);
 
-        if (!rzpStatus.error && rzpStatus.status && mapRazorpayStatus(rzpStatus.status) === "completed") {
+        const checkoutAmountMatches = !order.checkoutIntentId ||
+          Math.round((rzpStatus.amount ?? 0) * 100) === payablePaise(order);
+        if (!rzpStatus.error && rzpStatus.status &&
+            mapRazorpayStatus(rzpStatus.status) === "completed" && checkoutAmountMatches) {
           verifiedOrders.push(order);
           updatedIds.push(o._id.toString());
         } else {
@@ -649,7 +668,8 @@ export const delieverOrder = async (
     if (order.shipping) {
       order.shipping.deliveredAt = new Date();
     }
-    if (order.payment?.method === "cod" && order.payment) {
+    if (order.payment?.method === "cod" && order.payment &&
+        !order.checkoutIntentId && !order.pricing?.dueOnDeliveryPaise) {
       order.payment.status = "completed";
       order.payment.paidAt = new Date();
     }
@@ -751,126 +771,37 @@ export const verifyPendingPayments = async (
   }
 };
 
-export const confirmPendingPayment = async (
-  req: Request,
-  res: Response,
-): Promise<void> => {
+export const confirmPendingPayment = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { orderId, paymentId, paymentDate } = req.body as {
-      orderId: string;
-      paymentId?: string;
-      paymentDate?: string;
-    };
-
+    const orderId = typeof req.body?.orderId === "string" ? req.body.orderId.trim() : "";
+    const paymentId = typeof req.body?.paymentId === "string" ? req.body.paymentId.trim() : "";
     if (!orderId) {
-      res.status(400).json({
-        success: false,
-        message: "Order ID is required",
-      });
+      res.status(400).json({ success: false, message: "Order ID is required" });
       return;
     }
-
-    let query: Record<string, unknown> = { orderId };
-
-    if (mongoose.Types.ObjectId.isValid(orderId)) {
-      query = { $or: [{ orderId }, { _id: orderId }] };
-    }
-
-    const order = await Order.findOne(query).populate(
-      "userId",
-      "name email",
-    );
-
+    const query = mongoose.Types.ObjectId.isValid(orderId)
+      ? { $or: [{ orderId }, { _id: orderId }] } : { orderId };
+    const order = await Order.findOne(query).select("orderId payment.razorpay.orderId");
     if (!order) {
-      res.status(404).json({
-        success: false,
-        message: "Order not found",
-      });
+      res.status(404).json({ success: false, message: "Order not found" });
       return;
     }
-
-    // Verify payment actually exists on Razorpay before confirming
-    if (order.payment?.razorpay?.paymentId) {
-      try {
-        const payment = await razorpay.payments.fetch(order.payment.razorpay.paymentId);
-        if (payment.status !== "captured") {
-          res.status(400).json({
-            success: false,
-            message: `Payment is not captured (status: ${payment.status}). Cannot confirm order.`,
-          });
-          return;
-        }
-      } catch (razorpayError) {
-        logger.error(razorpayError, "Razorpay verification failed for confirmPendingPayment");
-        res.status(502).json({
-          success: false,
-          message: "Failed to verify payment with Razorpay",
-        });
-        return;
-      }
-    } else if (!paymentId) {
-      res.status(400).json({
-        success: false,
-        message: "Payment ID is required when no Razorpay payment exists on the order",
-      });
+    const gatewayOrderId = order.payment?.razorpay?.orderId;
+    if (!gatewayOrderId) {
+      res.status(409).json({ success: false, message: "No gateway order is linked. Reconcile this payment before confirming it." });
       return;
     }
-
-    order.status = "confirmed";
-    if (!order.payment) {
-      order.payment = {
-        method: "razorpay",
-        status: "pending",
-        verified: false,
-        codAdvance: false,
-        codCharges: 0,
-      };
+    const result = paymentId
+      ? await settleCapturedPayment(await razorpayRequest<GatewayPayment>(`/payments/${encodeURIComponent(paymentId)}`), order.orderId)
+      : { status: await reconcileOrderPayment(gatewayOrderId) };
+    if (result.status !== "confirmed") {
+      res.status(409).json({ success: false, message: `Payment could not be confirmed: ${result.status}` });
+      return;
     }
-    order.payment.status = "completed";
-    order.payment.paidAt = paymentDate ? new Date(paymentDate) : new Date();
-
-    if (
-      paymentId &&
-      (!order.payment.razorpay || !order.payment.razorpay.paymentId)
-    ) {
-      if (!order.payment.razorpay) order.payment.razorpay = {};
-      order.payment.razorpay.paymentId = paymentId;
-    }
-
-    await order.save();
-
-    try {
-      const populatedUser = order.userId as mongoose.Types.ObjectId & {
-        name: string;
-        email: string;
-      };
-      if (populatedUser && populatedUser.email) {
-        sendEmail(populatedUser.email, "orderConfirmed", {
-          userName: populatedUser.name,
-          orderId: order.orderId,
-          orderDate: new Date(order.createdAt).toLocaleDateString(),
-          totalAmount: order.pricing?.total ?? 0,
-          items: order.items,
-          shippingAddress: order.shippingAddress,
-        }).catch((err) =>
-          logger.error(err, "Failed to send order confirmation email"),
-        );
-      }
-    } catch (emailError) {
-      logger.error(emailError, "Failed to send order confirmation email");
-    }
-
-    res.status(200).json({
-      success: true,
-      message: "Order confirmed and updated successfully",
-      data: order,
-    });
+    const current = await Order.findOne({ orderId: order.orderId });
+    res.status(200).json({ success: true, message: "Captured payment reconciled", data: current });
   } catch (error) {
-    logger.error(error, "Error confirming pending payment");
-    res.status(500).json({
-      success: false,
-      message: "Failed to confirm payment",
-      error: "Internal Server Error",
-    });
+    logger.error(error, "Error reconciling pending payment");
+    res.status(502).json({ success: false, message: "Gateway reconciliation failed" });
   }
 };

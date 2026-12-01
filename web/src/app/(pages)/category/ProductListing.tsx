@@ -24,7 +24,6 @@ export default function ProductListing() {
   const categorySlug =
     searchParams.slug[0] === "shop-by-category" ? "" : searchParams.slug[0];
   const subCategorySlug = searchParams.slug[1];
-  const subSubCategorySlug = searchParams.slug[2];
 
   const [selectedSort, setSelectedSort] = useState<string>();
   const [isScrolled, setIsScrolled] = useState(false);
@@ -33,23 +32,19 @@ export default function ProductListing() {
   const observerTarget = useRef<HTMLDivElement | null>(null);
   const isOpen = useSelector((state: RootState) => state.ui.isSidebarOpen);
   const dispatch = useDispatch();
-  const { category, color, material, priceFrom, priceTo, ageFrom, ageTo, quickFilter } =
+  const { category, color, priceFrom, priceTo, quickFilter } =
     useSelector((state: RootState) => state.filters);
 
   // ── Filter params (memoized to avoid stale closures) ────────────────
   const filterParams = useMemo(() => ({
     categorySlug,
     subCategorySlug: category.length > 0 ? category : (subCategorySlug ?? ""),
-    subSubCategorySlug: category.length > 0 ? "" : (subSubCategorySlug ?? ""),
     colorIds: color,
-    materialIds: material,
     priceFrom,
     priceTo,
-    ageFrom,
-    ageTo,
     quickFilter,
     searchQuery: search,
-  }), [categorySlug, subCategorySlug, subSubCategorySlug, color, material, priceFrom, priceTo, ageFrom, ageTo, category, quickFilter, search]);
+  }), [categorySlug, subCategorySlug, color, priceFrom, priceTo, category, quickFilter, search]);
 
   // ── React Query infinite scroll ────────────────────────────────────
   const {

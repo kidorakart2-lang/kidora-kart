@@ -7,8 +7,8 @@ import "swiper/css";
 import { motion } from "motion/react";
 import { Sparkles } from "lucide-react";
 
-export default function RelatedProducts({ id, subCategory, subSubCategory }: { id: string; subCategory: string[]; subSubCategory: string[] }) {
-  const { data: relatedProducts = [], isLoading } = useRelatedProducts(subCategory, subSubCategory);
+export default function RelatedProducts({ id, subCategory }: { id: string; subCategory: string[] }) {
+  const { data: relatedProducts = [], isLoading } = useRelatedProducts(subCategory);
 
   if (relatedProducts.length === 0 && !isLoading) return null;
 

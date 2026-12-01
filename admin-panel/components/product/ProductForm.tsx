@@ -42,8 +42,6 @@ interface ProductFormProps {
   setSelectedCategory: (v: string[]) => void;
   selectedSubCategory: string[];
   setSelectedSubCategory: (v: string[]) => void;
-  selectedSubSubCategory: string[];
-  setSelectedSubSubCategory: (v: string[]) => void;
   selectedColors: string[];
   setSelectedColors: (v: string[]) => void;
   removeImagesUrl: string[];
@@ -52,7 +50,6 @@ interface ProductFormProps {
   toggleRemoveGiftImagesUrl: (url: string) => void;
   categories: { _id: string; name: string }[];
   subCategories: { _id: string; name: string }[];
-  subSubCategories: { _id: string; name: string }[];
   colors: { _id: string; name: string; code: string }[];
   tagLoading: boolean;
   handleAutoTag: () => void;
@@ -70,12 +67,8 @@ interface ProductFormProps {
 }
 
 const TOGGLES: { id: BooleanKeys; label: string }[] = [
-  { id: "isFeatured", label: "Featured" },
   { id: "isNewArrival", label: "New Arrival" },
   { id: "isBestSeller", label: "Best Seller" },
-  { id: "isTopRated", label: "Top Rated" },
-  { id: "isUpsell", label: "Upsell" },
-  { id: "isOnSale", label: "On Sale" },
   { id: "isPersonalized", label: "Personalized" },
   { id: "isGift", label: "Gift" },
 ];
@@ -99,12 +92,11 @@ export default function ProductForm({
   formData, setFormData,
   selectedCategory, setSelectedCategory,
   selectedSubCategory, setSelectedSubCategory,
-  selectedSubSubCategory, setSelectedSubSubCategory,
   selectedColors, setSelectedColors,
 
   removeImagesUrl, toggleRemoveImagesUrl,
   removeGiftImagesUrl, toggleRemoveGiftImagesUrl,
-  categories, subCategories, subSubCategories, colors,
+  categories, subCategories, colors,
   tagLoading, handleAutoTag,
   handleMainImageChange, handleAdditionalImageChange,
   handleGiftImageChange,
@@ -114,6 +106,22 @@ export default function ProductForm({
 }: ProductFormProps) {
   const u = (val: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setFormData({ ...formData, [val]: e.target.value });
+
+  const galleryChoices = [
+    ...(formData.mainImagePreview ? [{ ref: formData.mainImage ? "@main" : formData.mainImagePreview, preview: formData.mainImagePreview }] : []),
+    ...formData.additionalImagePreviews.flatMap((preview, slot) =>
+      preview && !removeImagesUrl.includes(preview)
+        ? [{ ref: formData.additionalImages[slot] ? `@additional:${slot}` : preview, preview }]
+        : []),
+  ];
+  const changeGallery = (colorId: string, images: string[]) =>
+    setFormData((previous) => ({
+      ...previous,
+      colorGalleries: [
+        ...previous.colorGalleries.filter((entry) => entry.colorId !== colorId),
+        ...(images.length ? [{ colorId, images }] : []),
+      ],
+    }));
 
   return (
     <form onSubmit={handleSubmit} className="space-y-0">
@@ -145,7 +153,7 @@ export default function ProductForm({
                 name: formData.name,
                 category: selectedCategory.length ? categories.filter((c) => selectedCategory.includes(c._id)).map((c) => c.name).join(", ") : "",
 
-                type: formData.type, weight: formData.weight, price: formData.price,
+                 price: formData.price,
               }}
               onResult={(text) => setFormData({ ...formData, description: text })}
             />
@@ -164,10 +172,6 @@ export default function ProductForm({
           <div className="space-y-2">
             <Label>Subcategory</Label>
             <NewMultiSelect category={subCategories} categoryId={selectedSubCategory} setCategoryId={setSelectedSubCategory} placeholder="Select subcategories..." disabled={selectedCategory.length === 0} />
-          </div>
-          <div className="space-y-2">
-            <Label>Sub-subcategory</Label>
-            <NewMultiSelect category={subSubCategories} categoryId={selectedSubSubCategory} setCategoryId={setSelectedSubSubCategory} placeholder="Select sub-subcategories..." disabled={selectedSubCategory.length === 0} />
           </div>
           <div className="space-y-2">
             <Label>Colors</Label>
@@ -192,10 +196,6 @@ export default function ProductForm({
       <FormSection title="Product details" defaultOpen={!isMobile}>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-4">
           <div className="space-y-2">
-            <Label htmlFor="weight">Weight (g) *</Label>
-            <Input id="weight" value={formData.weight} onChange={u("weight")} placeholder="e.g. 15" required />
-          </div>
-          <div className="space-y-2">
             <Label htmlFor="sku">SKU</Label>
             <Input
               id="sku"
@@ -208,10 +208,6 @@ export default function ProductForm({
             {!editingProduct && (
               <p className="text-xs text-muted-foreground">SKU is auto-generated server-side (format: <span className="font-mono">YYMMDD-XXXX</span>). You can edit it after creating the product.</p>
             )}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="type">Type</Label>
-            <Input id="type" value={formData.type} onChange={u("type")} placeholder="e.g. Stud earrings, choker, cuff" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="videoUrl">Video URL</Label>
@@ -251,6 +247,7 @@ export default function ProductForm({
           </div>
         </div>
       </FormSection>
+
 
       {/* Section 6: Buy Now Variants (quantity tiers & add-ons) */}
       <FormSection title="Buy Now Variants (Offers)" defaultOpen={false}>
@@ -427,12 +424,12 @@ export default function ProductForm({
               ))}
             </div>
           </div>
-          {formData.additionalImagePreviews?.some((url) => url?.startsWith(`https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.jewelbox.com"}/`)) && (
+          {formData.additionalImagePreviews?.some((url) => url?.startsWith(`https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.ratnavya.in"}/`)) && (
             <div className="space-y-2">
               <Label>Images to Remove</Label>
               <div className="flex flex-col space-y-2">
                 {formData.additionalImagePreviews?.map((url, index) =>
-                  url?.startsWith(`https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.jewelbox.com"}/`) && (
+                  url?.startsWith(`https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.ratnavya.in"}/`) && (
                     <div key={index} className="flex items-center space-x-2">
                       <input type="text" value={url} readOnly className="flex-1 border border-input rounded px-2 py-1 bg-background text-sm" />
                       <button type="button" onClick={() => toggleRemoveImagesUrl(url)} className="bg-destructive text-white rounded px-2 py-1 text-sm hover:bg-destructive/90">
@@ -448,6 +445,49 @@ export default function ProductForm({
       </FormSection>
 
       {/* Section 9: Gift Images */}
+      <FormSection title="Photos by colour" defaultOpen={!isMobile}>
+        <div className="space-y-5 pb-4">
+          <p className="text-sm text-muted-foreground">Choose photos for each colour in display order. The first photo becomes its cover. Colours with no selection use the product gallery.</p>
+          {selectedColors.map((colorId) => {
+            const color = colors.find((item) => item._id === colorId);
+            const selected = formData.colorGalleries.find((entry) => entry.colorId === colorId)?.images ?? [];
+            return (
+              <div key={colorId} className="rounded-lg border p-3 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <h4 className="font-medium">{color?.name ?? "Colour"}</h4>
+                  {selected.length > 0 && <Button type="button" size="sm" variant="ghost" onClick={() => changeGallery(colorId, [])}>Clear</Button>}
+                </div>
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
+                  {galleryChoices.map(({ ref, preview }) => {
+                    const position = selected.indexOf(ref);
+                    return (
+                      <button key={ref} type="button" aria-pressed={position >= 0}
+                        aria-label={`${position >= 0 ? "Remove" : "Add"} photo for ${color?.name ?? "colour"}`}
+                        onClick={() => changeGallery(colorId, position >= 0 ? selected.filter((item) => item !== ref) : [...selected, ref])}
+                        className={`relative aspect-square rounded-md border-2 overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 ${position >= 0 ? "border-primary" : "border-border"}`}>
+                        <img src={preview} alt="" className="h-full w-full object-cover" />
+                        {position >= 0 && <span className="absolute bottom-1 right-1 rounded bg-background px-2 text-xs font-semibold">{position + 1}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+                {selected.length > 1 && (
+                  <div className="flex flex-wrap gap-2">
+                    {selected.slice(1).map((ref, index) => (
+                      <Button key={ref} type="button" size="sm" variant="outline"
+                        onClick={() => {
+                          const next = [...selected];
+                          [next[index], next[index + 1]] = [next[index + 1], next[index]];
+                          changeGallery(colorId, next);
+                        }}>Move photo {index + 2} earlier</Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </FormSection>
       <FormSection title="Gift Images" defaultOpen={!isMobile}>
         <div className="space-y-4 pb-4">
           <p className="text-sm text-muted-foreground">Upload images related to gift packaging / presentation. Displayed below the product description.</p>
@@ -467,12 +507,12 @@ export default function ProductForm({
               </div>
             ))}
           </div>
-          {formData.giftImagePreviews?.some((url) => url?.startsWith(`https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.jewelbox.com"}/`)) && (
+          {formData.giftImagePreviews?.some((url) => url?.startsWith(`https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.ratnavya.in"}/`)) && (
             <div className="space-y-2">
               <Label>Gift Images to Remove</Label>
               <div className="flex flex-col space-y-2">
                 {formData.giftImagePreviews?.map((url, index) =>
-                  url?.startsWith(`https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.jewelbox.com"}/`) && (
+                  url?.startsWith(`https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.ratnavya.in"}/`) && (
                     <div key={index} className="flex items-center space-x-2">
                       <input type="text" value={url} readOnly className="flex-1 border border-input rounded px-2 py-1 bg-background text-sm" />
                       <button type="button" onClick={() => toggleRemoveGiftImagesUrl(url)} className="bg-destructive text-white rounded px-2 py-1 text-sm hover:bg-destructive/90">

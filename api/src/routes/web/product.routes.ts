@@ -36,7 +36,7 @@
  *             schema:
  *               $ref: '#/components/schemas/InternalError'
  *
- * /api/website/product/get-by-category/{categorySlug}/{subCategorySlug}/{subSubCategorySlug}:
+ * /api/website/product/get-by-category/{categorySlug}/{subCategorySlug}:
  *   post:
  *     tags: [Products]
  *     summary: Get products by category hierarchy
@@ -47,10 +47,6 @@
  *         schema: { type: string }
  *       - in: path
  *         name: subCategorySlug
- *         required: true
- *         schema: { type: string }
- *       - in: path
- *         name: subSubCategorySlug
  *         required: true
  *         schema: { type: string }
  *       - in: query
@@ -81,16 +77,9 @@
  *         name: subCategorySlug
  *         schema: { type: string }
  *       - in: query
- *         name: subSubCategorySlug
- *         schema: { type: string }
- *       - in: query
  *         name: colorIds
  *         schema: { type: string }
  *         description: Comma-separated color IDs
- *       - in: query
- *         name: materialIds
- *         schema: { type: string }
- *         description: Comma-separated material IDs
  *       - in: query
  *         name: priceFrom
  *         schema: { type: number }
@@ -105,12 +94,6 @@
  *         schema: { type: string, enum: [true, false] }
  *       - in: query
  *         name: isBestSeller
- *         schema: { type: string, enum: [true, false] }
- *       - in: query
- *         name: isFeatured
- *         schema: { type: string, enum: [true, false] }
- *       - in: query
- *         name: isOnSale
  *         schema: { type: string, enum: [true, false] }
  *       - in: query
  *         name: page
@@ -158,10 +141,6 @@
  *         name: subCategoryIds
  *         schema: { type: string }
  *         description: Comma-separated sub-category IDs
- *       - in: query
- *         name: subSubCategoryIds
- *         schema: { type: string }
- *         description: Comma-separated sub-sub-category IDs
  *     responses:
  *       200:
  *         description: Related products
@@ -175,10 +154,10 @@
  * /api/website/product/tab-products:
  *   get:
  *     tags: [Products]
- *     summary: Get tab products (gold, silver, gift)
+ *     summary: Get curated new arrival, bestseller and gift products
  *     responses:
  *       200:
- *         description: Tab products grouped by material
+ *         description: Curated collections
  *       500:
  *         description: Internal server error
  *         content:
@@ -279,6 +258,13 @@ const router = Router();
 
 // Category routes
 router.get("/details/:slug", rateLimit.publicProducts, getOne);
+router.post(
+  "/get-by-category/:categorySlug/:subCategorySlug",
+  rateLimit.publicProducts,
+  uploadNone,
+  getByCategory,
+);
+// Old links remain supported while third-level URLs redirect to their parent.
 router.post(
   "/get-by-category/:categorySlug/:subCategorySlug/:subSubCategorySlug",
   rateLimit.publicProducts,

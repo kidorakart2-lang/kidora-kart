@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { permanentRedirect, redirect } from "next/navigation";
 import ProductListing from "../ProductListing";
 import React, { Suspense } from "react";
 import { cacheLife, cacheTag } from "next/cache";
@@ -23,12 +23,14 @@ export async function generateMetadata({ params, searchParams }: {
   const title = segment === "shop-by-category"
     ? "Fashion Jewellery Collection"
     : segment.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const pageTitle = `${title} | ${siteConfig.name}`;
   const url = siteConfig.url + "/category/" + slug.map(encodeURIComponent).join("/");
-  const description = "Browse " + title.toLowerCase() + " at Ratnavya.";
+  const description = `Browse ${title.toLowerCase()} at ${siteConfig.name} — everyday silver, pearl and gold-plated jewellery with free shipping across India.`;
   return {
-    title, description,
+    title: pageTitle,
+    description,
     alternates: { canonical: url },
-    openGraph: { title, description, url, type: "website" as const },
+    openGraph: { title: pageTitle, description, url, type: "website" as const },
     robots: q?.trim() ? { index: false, follow: true } : undefined,
   };
 }
@@ -107,6 +109,10 @@ export default async function page({
   const categorySlug = slug[0];
   const subCategorySlug = slug[1] || "";
   const subSubCategorySlug = slug[2] || "";
+  if (subSubCategorySlug) {
+    const parent = `/category/${encodeURIComponent(categorySlug)}/${encodeURIComponent(subCategorySlug)}`;
+    permanentRedirect(query ? `${parent}?q=${encodeURIComponent(query)}` : parent);
+  }
 
   return (
     <>

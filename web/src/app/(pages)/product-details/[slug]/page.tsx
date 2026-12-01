@@ -35,6 +35,9 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: ProductDetailsPageProps) {
   const allParams = await params;
   const { slug } = allParams;
+  if (slug === "placeholder") {
+    return { title: siteConfig.name, robots: { index: false, follow: false } };
+  }
   const product = await getProducts(slug);
 
   if (!product) {
@@ -248,19 +251,54 @@ export async function generateProductSchema(product: ProductData, productUrl: st
   return schemas;
 }
 
+async function fetchProduct(slug: string): Promise<ProductData | null> {
+  const response = await serverFetch(`/api/website/product/details/${slug}`, {
+    timeout: 5000,
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (response.status === 404) return null;
+
+  // Older API builds return 500 for a missing product. Treat only that exact
+  // response as a 404 so a real outage is never cached as a missing product.
+  if (!response.ok) {
+    if (response.status === 500 && data?._message === "Product not found") {
+      return null;
+    }
+    throw new Error(
+      `Product API failed for "${slug}" with ${response.status}`,
+    );
+  }
+
+  if (!data?._status) {
+    throw new Error(data?._message || `Invalid product response for "${slug}"`);
+  }
+
+  return data._data as ProductData;
+}
+
 async function getProducts(slug: string) {
   "use cache";
   cacheLife("products");
   cacheTag(productTag(slug), TAG_PRODUCTS);
 
-  try {
-    const response = await serverFetch(`/api/website/product/details/${slug}`, { timeout: 5000 });
-    if (!response.ok) return null;
-    const data = await response.json();
-    return data?._status ? (data._data as ProductData) : null;
-  } catch {
-    return null;
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      return await fetchProduct(slug);
+    } catch (error) {
+      lastError = error;
+      if (attempt === 1) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+    }
   }
+
+  // Never cache a transient API failure as a 404. Let Next surface an error
+  // and retry the page on the next request instead.
+  console.error(`[product] Failed to load "${slug}" after retry:`, lastError);
+  throw lastError;
 }
 
 // ── Product detail skeleton ─────────────────────────────────────────

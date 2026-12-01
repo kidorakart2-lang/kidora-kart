@@ -51,7 +51,12 @@ export function VideoSection({
         const res = await fetch("/api/website/banner")
         const data = await res.json()
         const allBanners = data._data ?? []
-        const found = allBanners.find((b: any) => b._id === selectedBannerId)
+        const found = allBanners.find(
+          (b: {
+            _id?: string;
+            link?: { url?: string; type?: string; externalUrl?: string };
+          }) => b._id === selectedBannerId,
+        )
 
         if (found?.link?.url) {
           setResolvedUrl(found.link.url)

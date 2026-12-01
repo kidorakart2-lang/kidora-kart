@@ -8,8 +8,11 @@ const envSchema = z.object({
 
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
-  TWO_FACTOR_API_KEY: z.string().trim().optional(),
-  TWO_FACTOR_OTP_TEMPLATE: z.string().trim().optional(),
+  META_WHATSAPP_ACCESS_TOKEN: z.string().trim().optional(),
+  META_WHATSAPP_PHONE_NUMBER_ID: z.string().trim().optional(),
+  META_WHATSAPP_OTP_TEMPLATE: z.string().trim().optional(),
+  META_WHATSAPP_OTP_LANGUAGE: z.string().trim().default("en_US"),
+  META_GRAPH_API_VERSION: z.string().trim().optional(),
 
   APP_URL: z.string().url().default("http://localhost:3000"),
   FRONTEND_URL: z.string().url().default("http://localhost:3000"),
@@ -40,10 +43,12 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   // Set to the dev domain from your Resend dashboard (e.g. "acme_123@resend.dev")
   // until you verify a custom domain, then switch to your verified domain.
+  // `onboarding@resend.dev` works without a verified domain; switch to the
+  // verified domain sender once the domain is added in Resend.
   RESEND_FROM_EMAIL: z
     .string()
     .email()
-    .default("noreply@resend.dev"),
+    .default("onboarding@resend.dev"),
 
   AI_PROVIDER: z.enum(["gemini", "openrouter", "llm7", "huggingface"]).default("openrouter"),
 
@@ -73,6 +78,7 @@ const envSchema = z.object({
   SHIPROCKET_TOKEN: z.string().optional(), // Cached JWT — service regenerates on 401
 
   STORE_PICKUP_PINCODE: z.string().default("342005"),
+  CHECKOUT_ALLOW_UNCHECKED_DELIVERY: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
 
   // ── Financial defaults ──
   DEFAULT_SHIPPING_FEE: z.coerce.number().int().nonnegative().default(50),

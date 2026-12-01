@@ -4,19 +4,18 @@ interface GiftOptionsProps {
   isGift: boolean;
   giftMessage: string;
   giftWrap: boolean;
+  wrapFee?: number;
   onGiftChange: (v: boolean) => void;
   onMessageChange: (v: string) => void;
   onWrapChange: (v: boolean) => void;
 }
 
-export default function GiftOptions({ isGift, giftMessage, giftWrap, onGiftChange, onMessageChange, onWrapChange }: GiftOptionsProps) {
+export default function GiftOptions({ isGift, giftMessage, giftWrap, wrapFee, onGiftChange, onMessageChange, onWrapChange }: GiftOptionsProps) {
   return (
     <div className="rounded-xl border border-[var(--brand-gold)]/25 bg-white p-6 sm:p-8">
       <div className="mb-6 flex items-center gap-3">
-        <span className="grid size-8 place-items-center rounded-full border border-[var(--brand-gold)]/50 bg-[var(--brand-gold)]/10 text-[12px] text-[var(--brand-gold-dark)]">2</span>
         <div>
           <h2 className="display-heading text-lg">Gift Options</h2>
-          <p className="mt-0.5 text-[11px] text-[var(--brand-ink)]/65">Make your order extra special</p>
         </div>
       </div>
 
@@ -43,7 +42,7 @@ export default function GiftOptions({ isGift, giftMessage, giftWrap, onGiftChang
                     className="size-4 rounded border-[var(--brand-gold)]/40 text-[var(--brand-mauve)] accent-[var(--brand-mauve)] focus:ring-[var(--brand-gold)]/40" />
                 </div>
                 <div>
-                  <label htmlFor="gift-wrap" className="text-sm text-[var(--brand-ink)]">Add Gift Wrap (₹50)</label>
+                  <label htmlFor="gift-wrap" className="text-sm text-[var(--brand-ink)]">Add gift wrap{wrapFee !== undefined ? ` (₹${wrapFee})` : ""}</label>
                   <p className="mt-0.5 text-[11.5px] text-[var(--brand-ink)]/65">Premium gift wrapping with a personalized message card</p>
                 </div>
               </div>
