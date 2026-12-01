@@ -31,13 +31,15 @@ pnpm --filter admin-panel run dev  # Start admin panel (port 3001)
 | `pnpm build` | Build all projects |
 | `pnpm typecheck` | TypeScript check all projects |
 | `pnpm lint` | Lint all projects |
+| `pnpm backup:db` | Back up MongoDB (`-- --production` uses the commented production URI in `api/.env`) |
+| `pnpm images:cdn` | Rewrite stored image URLs to `cdn.ratnavya.in` (dry run; add `-- --apply` to write) |
 
 ## Key Tech Stack
 
 - **Auth**: JWT (15min) + refresh tokens (7-day revocable, httpOnly cookies)
 - **Payments**: Razorpay — orders, payments, refunds, webhooks
 - **Storage**: Cloudflare R2 (S3-compatible product images)
-- **Email**: Nodemailer (Gmail SMTP) + EJS templates
+- **Email**: Resend (primary) with Nodemailer/Gmail SMTP fallback + EJS templates; every send is logged to the admin mailbox (`/dashboard/emails`) for review, resend and compose
 - **Cache**: node-cache (in-memory, per-instance)
 - **Job Queue**: MongoDB-backed (DB persistence, retry up to 3x, startup recovery)
 - **Rate Limiting**: express-rate-limit (auth, OTP, API) + account-level lockout (exponential backoff)
@@ -49,7 +51,7 @@ Each project has its own `.env` (gitignored). Copy `.env.example` in each packag
 
 | File | Key Vars |
 |------|----------|
-| `api/.env` | `MONGODB_URI`, `JWT_SECRET`, `RAZORPAY_KEY_*`, `CLOUDFLARE_*`, `GOOGLE_CLIENT_*`, `GMAIL_*`, `SUPPORT_EMAIL`, `CDN_HOST`, `STORE_PICKUP_PINCODE` |
+| `api/.env` | `MONGODB_URI`, `JWT_SECRET`, `RAZORPAY_KEY_*`, `CLOUDFLARE_*`, `GOOGLE_CLIENT_*`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `MY_GMAIL*`, `SUPPORT_EMAIL`, `CDN_HOST`, `STORE_PICKUP_PINCODE` |
 | `web/.env.local` | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `REVALIDATE_SECRET`, `NEXT_PUBLIC_CDN_HOST` |
 | `admin-panel/.env.local` | `NEXT_PUBLIC_BACKEND_URL`, `NEXT_PUBLIC_FRONTEND_URL`, `REVALIDATE_SECRET`, `NEXT_PUBLIC_SUPPORT_EMAIL`, `NEXT_PUBLIC_CDN_HOST` |
 

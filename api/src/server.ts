@@ -34,6 +34,7 @@ import productFaqRoutes from "./routes/web/productFaq.routes.js";
 import homePageRoutes from "./routes/web/homePage.routes.js";
 import shiprocketRoutes from "./routes/web/shiprocket.routes.js";
 import locationRoutes from "./routes/web/location.routes.js";
+import emailWebhookRoutes from "./routes/web/emailWebhook.routes.js";
 import materialRoutes from "./routes/admin/material.routes.js";
 import colorRoutes from "./routes/admin/color.routes.js";
 import userAdminRoutes from "./routes/admin/userAdmin.routes.js";
@@ -58,6 +59,7 @@ import aiResponseRoutes from "./routes/admin/aiResponse.routes.js";
 import aiAgentRoutes from "./routes/admin/ai-agent.routes.js";
 import auditLogRoutes from "./routes/admin/auditLog.routes.js";
 import settingsRoutes from "./routes/admin/settings.routes.js";
+import emailAdminRoutes from "./routes/admin/emailAdmin.routes.js";
 import cascadeDeleteRoutes from "./routes/admin/cascadeDelete.routes.js";
 import { getCsrfToken } from "./controller/csrf.controller.js";
 
@@ -128,8 +130,15 @@ function sanitize(obj: Sanitizable): Sanitizable {
   }, {});
 }
 
+// Webhook receivers need the untouched request body so their HMAC signatures
+// still verify — a JSON round-trip would change the bytes.
+const RAW_BODY_PATHS = new Set([
+  "/api/website/orders/webhooks/razorpay",
+  "/api/website/email/webhook/resend",
+]);
+
 app.use((req, res, next) => {
-  if (req.originalUrl === "/api/website/orders/webhooks/razorpay") {
+  if (RAW_BODY_PATHS.has(req.originalUrl.split("?")[0] ?? "")) {
     rawJsonParser(req, res, next);
   } else {
     jsonParser(req, res, next);
@@ -171,6 +180,7 @@ app.use("/api/website/product-faq", productFaqRoutes);
 app.use("/api/website/home-page", homePageRoutes);
 app.use("/api/website/shipping", shiprocketRoutes);
 app.use("/api/website/location", locationRoutes);
+app.use("/api/website/email", emailWebhookRoutes);
 
 // ── Swagger Docs ──
 // Available in all environments in development; in production only when ENABLE_SWAGGER=true
@@ -207,6 +217,7 @@ app.use("/api/admin/product-faq", adminProductFaqRoutes);
 app.use("/api/admin/home-page", homePageAdminRoutes);
 app.use("/api/admin/audit-log", auditLogRoutes);
 app.use("/api/admin/settings", settingsRoutes);
+app.use("/api/admin/email", emailAdminRoutes);
 app.use("/api/admin/ai", aiRoutes);
 app.use("/api/admin/ai-response", aiResponseRoutes);
 app.use("/api/admin/utils", cascadeDeleteRoutes);

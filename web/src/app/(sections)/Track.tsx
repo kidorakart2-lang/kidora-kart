@@ -340,19 +340,19 @@ export default function OrderTracking() {
             animate={{ opacity: 1, y: 0 }}
             className="rounded-xl border border-[var(--brand-gold)]/30 bg-white p-6 sm:p-8"
           >
-            <div className="flex items-center justify-between flex-wrap gap-4">
-              <div className="flex-1 min-w-0">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0 flex-1">
                 <p className="eyebrow mb-1.5 text-[10px]"><span className="mr-1.5">✦</span>Order details</p>
-                <h1 className="display-heading mb-2 text-2xl md:text-3xl">
+                <h1 className="display-heading mb-2 break-words text-2xl md:text-3xl">
                   Order {orderDetails?.order?.orderId}
                 </h1>
 
                 {/* AWB / Tracking Number — prominent badge */}
                 {orderDetails?.order?.shipping?.trackingNumber && (
-                  <div className="mb-3 inline-flex flex-wrap items-center gap-2 rounded-lg border border-[var(--brand-gold)]/35 bg-[var(--brand-gold)]/10 px-4 py-2 text-[var(--brand-gold-dark)]">
+                  <div className="mb-3 inline-flex max-w-full flex-wrap items-center gap-2 rounded-lg border border-[var(--brand-gold)]/35 bg-[var(--brand-gold)]/10 px-4 py-2 text-[var(--brand-gold-dark)]">
                     <Package className="h-4 w-4" />
                     <span className="text-[10px] uppercase tracking-[0.14em]">AWB</span>
-                    <span className="font-mono text-[12.5px] tracking-wide">
+                    <span className="break-all font-mono text-[12.5px] tracking-wide">
                       {orderDetails.order.shipping.trackingNumber}
                     </span>
                     {orderDetails?.order?.shipping?.trackingUrl && (
@@ -377,7 +377,7 @@ export default function OrderTracking() {
                     className="mb-2"
                   >
                     <div className="inline-flex flex-col rounded-lg border border-[var(--brand-gold)]/35 bg-[var(--brand-cream)] px-4 py-2 text-[var(--brand-ink)]">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Truck className="h-4 w-4 text-[var(--brand-gold-dark)]" />
                         <span className="text-[10px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
                           Estimated delivery
@@ -427,7 +427,7 @@ export default function OrderTracking() {
                   </motion.div>
                 )}
 
-                <p className="mt-2 flex items-center gap-2 text-[11.5px] text-[var(--brand-ink)]/65">
+                <p className="mt-2 flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--brand-ink)]/65">
                   <Clock className="h-3.5 w-3.5" />
                   Placed on{" "}
                   {new Date(orderDetails?.order?.createdAt ?? "").toLocaleDateString(
@@ -442,7 +442,7 @@ export default function OrderTracking() {
                   )}
                 </p>
               </div>
-              <div className="flex items-center gap-3 no-print">
+              <div className="no-print flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3">
                 <button
                   onClick={handlePrint}
                   className="inline-flex items-center gap-2 rounded-full border border-[var(--brand-gold)]/35 px-3.5 py-2 text-[11px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/70 transition-colors hover:bg-[var(--brand-cream)]"
@@ -453,7 +453,7 @@ export default function OrderTracking() {
                 </button>
                 {orderDetails?.order?.shipping?.carrier && orderDetails?.order?.status !== "delivered" && !isCancelled && (
                   <div className="rounded-full border border-[var(--brand-mauve)]/30 bg-[var(--brand-rose)]/25 px-3.5 py-2" title={`Courier: ${orderDetails.order.shipping.carrier}`}>
-                    <p className="flex items-center gap-1.5 whitespace-nowrap text-[11px] uppercase tracking-[0.12em] text-[var(--brand-plum)]/75">
+                    <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.12em] text-[var(--brand-plum)]/75">
                       <Truck className="h-3.5 w-3.5" />
                       {orderDetails.order.shipping.carrier}
                     </p>

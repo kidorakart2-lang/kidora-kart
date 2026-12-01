@@ -406,6 +406,67 @@ export interface AiResponseItem {
   createdAt: string;
 }
 
+export interface EmailLogEntry {
+  _id: string;
+  to: string;
+  subject: string;
+  template?: string | null;
+  source?: string | null;
+  provider?: string | null;
+  providerId?: string | null;
+  status: "sent" | "failed";
+  error?: string | null;
+  attempts: number;
+  lastAttemptAt?: string | null;
+  sentAt?: string | null;
+  deliveryStatus?: string | null;
+  deliveredAt?: string | null;
+  lastEvent?: string | null;
+  adminEmail?: string | null;
+  createdAt: string;
+}
+
+export interface EmailLogDetails extends EmailLogEntry {
+  html?: string;
+}
+
+export interface EmailMailboxStats {
+  total: number;
+  sent: number;
+  failed: number;
+  failedLast24h: number;
+}
+
+export interface EmailListResponse {
+  items: EmailLogEntry[];
+  total: number;
+  page: number;
+  limit: number;
+  stats: EmailMailboxStats;
+}
+
+export interface EmailProviderStatus {
+  configured: boolean;
+  resendConfigured: boolean;
+  gmailConfigured: boolean;
+  fromEmail: string;
+  appName: string;
+  supportEmail: string;
+  templates: string[];
+}
+
+export interface EmailRecipient {
+  _id: string;
+  name?: string;
+  email: string;
+}
+
+export interface EmailSendResult {
+  results: { to: string; status: "sent" | "failed"; error?: string }[];
+  sent: number;
+  failed: number;
+}
+
 export interface DashboardStats {
   totalOrders: number;
   totalRevenue: number;

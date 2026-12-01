@@ -26,7 +26,7 @@ export async function handleRefundProcessed(refundData: { id: string; amount?: n
       if (order.payment) order.payment.status = "refunded";
     }
     await order.save();
-    sendEmail(order.shippingAddress?.email ?? "", "RefundProcessed", {
+    sendEmail(order.shippingAddress?.email ?? "", "refundProcessed", {
       user: { name: order.shippingAddress?.fullName ?? "Customer", email: order.shippingAddress?.email ?? "" },
       order: { _id: order._id, orderId: order.orderId, createdAt: order.createdAt, pricing: order.pricing, cancellation: order.cancellation, shippingAddress: order.shippingAddress, pendingStatus: !!order.payment?.status },
     }).catch((err) => logger.error(err, "Failed to send refund processed email"));

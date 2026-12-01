@@ -16,6 +16,7 @@ import {
   ShoppingBag,
   Tags,
   MessageCircle,
+  Mail,
   type LucideIcon,
 } from "lucide-react";
 import type { LucideIcon as LucideIconType } from "lucide-react";
@@ -91,6 +92,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: "AI Agent", href: "/dashboard/ai-agent", icon: Sparkles, target: "_blank" },
       { label: "AI Responses", href: "/dashboard/ai-responses", icon: History },
+      { label: "Emails", href: "/dashboard/emails", icon: Mail },
       { label: "Audit Log", href: "/dashboard/audit-log", icon: History },
       { label: "Settings", href: "/dashboard/settings", icon: LayoutDashboard },
     ],

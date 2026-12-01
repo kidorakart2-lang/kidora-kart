@@ -49,6 +49,9 @@ const envSchema = z.object({
     .string()
     .email()
     .default("onboarding@resend.dev"),
+  // Svix signing secret for the Resend webhook (starts with "whsec_").
+  // When unset, the webhook endpoint rejects every request.
+  RESEND_WEBHOOK_SECRET: z.string().optional(),
 
   AI_PROVIDER: z.enum(["gemini", "openrouter", "llm7", "huggingface"]).default("openrouter"),
 

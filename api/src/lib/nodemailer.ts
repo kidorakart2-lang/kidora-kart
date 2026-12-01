@@ -6,6 +6,7 @@ import { promisify } from "util";
 import { fileURLToPath } from "url";
 import { env } from "../config/env.js";
 import { logger } from "./logger.js";
+import EmailLogModel from "../models/emailLog.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -67,6 +68,27 @@ const templates: Record<string, EmailTemplateConfig> = {
   },
 };
 
+/** Optional context stored alongside the email log entry. */
+export interface EmailMeta {
+  source?: string;
+  adminId?: string;
+  adminEmail?: string;
+}
+
+/** A fully rendered email ready to be handed to a provider. */
+export interface OutboundEmail {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+  replyTo?: string;
+}
+
+interface DeliveryResult {
+  provider: "resend" | "gmail";
+  providerId: string;
+}
+
 // ponytail: Resend singleton — created once, reused across calls
 let resendClient: Resend | null = null;
 
@@ -127,53 +149,202 @@ const renderTemplate = async (
   return { subject: template.subject, html };
 };
 
-export const sendEmail = async (
-  to: string,
-  templateName: string,
-  data: Record<string, unknown> = {},
-): Promise<unknown> => {
-  const { subject, html } = await renderTemplate(templateName, data);
-
-  // Primary: Resend (HTTPS API, no SMTP connection issues)
+/**
+ * Send one rendered email: Resend first (HTTPS API, no SMTP connection
+ * issues), Gmail SMTP as the fallback. Throws only when both fail.
+ */
+const deliver = async (mail: OutboundEmail): Promise<DeliveryResult> => {
+  // Replies go to the support inbox by default — the sending identity
+  // (order@ratnavya.in) is send-only and has no one reading it.
+  const replyTo = mail.replyTo ?? env.SUPPORT_EMAIL;
   const resend = getResendClient();
   if (resend) {
     try {
       const { data: result, error } = await resend.emails.send({
         from: `"${env.APP_NAME}" <${env.RESEND_FROM_EMAIL}>`,
-        to: [to],
-        subject,
-        html,
+        to: [mail.to],
+        subject: mail.subject,
+        html: mail.html,
+        replyTo,
+        ...(mail.text ? { text: mail.text } : {}),
       });
 
       if (error) {
         logger.error({ err: error }, "Resend API error, falling back to Gmail SMTP");
       } else {
         logger.info({ id: result?.id }, "Email sent via Resend");
-        return result;
+        return { provider: "resend", providerId: result?.id ?? "" };
       }
     } catch (error) {
       logger.error({ err: error }, "Resend send failed, falling back to Gmail SMTP");
     }
   }
 
-  // Fallback: Gmail SMTP
+  const transporter = await getGmailTransporter();
+  const info = await transporter.sendMail({
+    from: `"${env.APP_NAME}" <${env.MY_GMAIL}>`,
+    to: mail.to,
+    subject: mail.subject,
+    html: mail.html,
+    replyTo,
+    ...(mail.text ? { text: mail.text } : {}),
+  });
+  logger.info({ messageId: info.messageId }, "Email sent via Gmail SMTP");
+  return { provider: "gmail", providerId: info.messageId };
+};
+
+// Guard against multi-megabyte bodies: a single email beyond this is not a real
+// email and would bloat every mailbox query.
+const MAX_STORED_HTML = 500_000;
+
+/** Persist an email log row. Never throws — logging must not break sending. */
+const recordEmail = async (input: {
+  to: string;
+  subject: string;
+  html: string;
+  template: string | null;
+  source: string;
+  status: "sent" | "failed";
+  provider?: string | null;
+  providerId?: string | null;
+  error?: string | null;
+  meta?: EmailMeta;
+}): Promise<string | null> => {
   try {
-    const transporter = await getGmailTransporter();
-
-    const mailOptions = {
-      from: `"${env.APP_NAME}" <${env.MY_GMAIL}>`,
-      to,
-      subject,
-      html,
-    };
-
-    const info = await transporter.sendMail(mailOptions);
-    logger.info({ messageId: info.messageId }, "Email sent via Gmail SMTP");
-    return info;
+    const doc = await EmailLogModel.create({
+      to: input.to,
+      subject: input.subject,
+      html: input.html.slice(0, MAX_STORED_HTML),
+      template: input.template,
+      source: input.meta?.source ?? input.source,
+      status: input.status,
+      provider: input.provider ?? null,
+      providerId: input.providerId ?? null,
+      error: input.error ?? null,
+      attempts: 1,
+      lastAttemptAt: new Date(),
+      sentAt: input.status === "sent" ? new Date() : null,
+      adminId: input.meta?.adminId ?? null,
+      adminEmail: input.meta?.adminEmail ?? null,
+    });
+    return String(doc._id);
   } catch (error) {
-    logger.error({ err: error }, "Error sending email via Gmail SMTP fallback");
+    logger.error({ err: error, to: input.to }, "Failed to record email log");
+    return null;
+  }
+};
+
+const errorMessage = (error: unknown): string => {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "object" && error !== null && "message" in error) {
+    return String((error as { message: unknown }).message);
+  }
+  return "Unknown email error";
+};
+
+export const sendEmail = async (
+  to: string,
+  templateName: string,
+  data: Record<string, unknown> = {},
+  meta: EmailMeta = {},
+): Promise<unknown> => {
+  let rendered: { subject: string; html: string };
+  try {
+    rendered = await renderTemplate(templateName, data);
+  } catch (error) {
+    // Log it so a broken/misnamed template shows up in the admin mailbox
+    // instead of only in the server logs.
+    await recordEmail({
+      to,
+      subject: `(template: ${templateName})`,
+      html: "",
+      template: templateName,
+      source: meta.source ?? "system",
+      status: "failed",
+      error: errorMessage(error),
+      meta,
+    });
+    throw error;
+  }
+
+  // Contact-form notifications carry the customer's address in `data.replyTo`
+  // so support can reply straight to them; everything else defaults to
+  // SUPPORT_EMAIL inside deliver().
+  const replyTo = typeof data.replyTo === "string" ? data.replyTo : undefined;
+
+  try {
+    const result = await deliver({ to, subject: rendered.subject, html: rendered.html, replyTo });
+    await recordEmail({
+      to,
+      subject: rendered.subject,
+      html: rendered.html,
+      template: templateName,
+      source: meta.source ?? "system",
+      status: "sent",
+      provider: result.provider,
+      providerId: result.providerId,
+      meta,
+    });
+    return result;
+  } catch (error) {
+    logger.error({ err: error }, "Error sending email via all providers");
+    await recordEmail({
+      to,
+      subject: rendered.subject,
+      html: rendered.html,
+      template: templateName,
+      source: meta.source ?? "system",
+      status: "failed",
+      error: errorMessage(error),
+      meta,
+    });
     throw error;
   }
 };
+
+/**
+ * Send an already-rendered email (admin compose, retry of a failed email).
+ * Records a log row and returns its id.
+ */
+export const sendCustomEmail = async (
+  mail: OutboundEmail,
+  meta: EmailMeta & { template?: string | null } = {},
+): Promise<{ logId: string | null; provider: string; providerId: string }> => {
+  const result = await deliver(mail);
+  const logId = await recordEmail({
+    to: mail.to,
+    subject: mail.subject,
+    html: mail.html,
+    template: meta.template ?? "custom",
+    source: meta.source ?? "admin",
+    status: "sent",
+    provider: result.provider,
+    providerId: result.providerId,
+    meta,
+  });
+  return { logId, provider: result.provider, providerId: result.providerId };
+};
+
+/** Single email address validator (kept in sync with the web forms). */
+export const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+export const isEmailProviderConfigured = (): boolean =>
+  Boolean(env.RESEND_API_KEY) || Boolean(env.MY_GMAIL && env.MY_GMAIL_PASSWORD);
+
+export const getEmailProviderStatus = (): {
+  resendConfigured: boolean;
+  gmailConfigured: boolean;
+  fromEmail: string;
+  appName: string;
+  supportEmail: string;
+  templates: string[];
+} => ({
+  resendConfigured: Boolean(env.RESEND_API_KEY),
+  gmailConfigured: Boolean(env.MY_GMAIL && env.MY_GMAIL_PASSWORD),
+  fromEmail: env.RESEND_FROM_EMAIL,
+  appName: env.APP_NAME,
+  supportEmail: env.SUPPORT_EMAIL,
+  templates: Object.keys(templates),
+});
 
 export const availableTemplates = Object.keys(templates);
