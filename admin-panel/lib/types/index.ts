@@ -207,6 +207,7 @@ export interface Banner {
   _id: string;
   description: string;
   image: string;
+  hideTextButton?: boolean;
   status: boolean;
   order?: number;
   link?: {

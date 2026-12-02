@@ -7,18 +7,21 @@ import "swiper/css";
 import "swiper/css/pagination";
 import "swiper/css/navigation";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 export interface Slide {
   src: string;
   href?: string;
   external?: boolean;
+  hideTextButton?: boolean;
 }
 
 interface BannerSliderProps {
   slides: Slide[];
+  overlay?: ReactNode;
 }
 
-export default function BannerSlider({ slides }: BannerSliderProps) {
+export default function BannerSlider({ slides, overlay }: BannerSliderProps) {
   if (!slides.length) return null;
   return (
     <Swiper
@@ -44,6 +47,11 @@ export default function BannerSlider({ slides }: BannerSliderProps) {
             />
             {/* Plum scrim so the copy stays legible over any photograph */}
             <div className="absolute inset-0 bg-[linear-gradient(90deg,#4b3147_0%,rgba(75,49,71,0.88)_34%,rgba(75,49,71,0.35)_62%,rgba(75,49,71,0.05)_100%)]" />
+            {overlay && !slide.hideTextButton && (
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-center">
+                {overlay}
+              </div>
+            )}
             {slide.href && (
               <Link href={slide.href} target={slide.external ? "_blank" : undefined}
                 rel={slide.external ? "noopener noreferrer" : undefined}

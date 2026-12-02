@@ -18,6 +18,7 @@ const bannerSchema = new Schema(
   {
     image: { type: String, required: [true, "image is required"] },
     description: { type: String, required: [true, "description is required"] },
+    hideTextButton: { type: Boolean, default: false },
     link: { type: bannerLinkSchema, default: null },
     status: { type: Boolean, default: true },
     order: { type: Number, default: 0, min: 0, max: 1000 },

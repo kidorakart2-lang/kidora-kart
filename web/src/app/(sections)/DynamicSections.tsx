@@ -1,7 +1,7 @@
 import dynamic from "next/dynamic";
 
 import BannerSlider from "./BannerSlider";
-import { Hero } from "./DefaultBanner";
+import { Hero, HeroCopy } from "./DefaultBanner";
 import WhyChooseUs from "./WhyChooseUs";
 import ProductsTab from "./ProductsTab";
 import ProductGrid from "./ProductGrid";
@@ -213,12 +213,13 @@ async function BannerFromConfig({
     src: item.image,
     href: item.link?.url || undefined,
     external: item.link?.type === "external",
+    hideTextButton: item.hideTextButton,
   }))
 
   // Every homepage layout uses the editorial hero, including single banners.
   return (
     <Hero>
-      <BannerSlider slides={bannerMode === "single" ? slides.slice(0, 1) : slides} />
+      <BannerSlider slides={bannerMode === "single" ? slides.slice(0, 1) : slides} overlay={<HeroCopy />} />
     </Hero>
   );
 }

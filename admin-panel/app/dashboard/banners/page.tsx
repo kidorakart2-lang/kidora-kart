@@ -56,12 +56,14 @@ export default function BannersPage() {
     linkType: string;
     linkTarget: string;
     linkExternalUrl: string;
+    hideTextButton: boolean;
   }>({
     description: "",
     image: "",
     linkType: "",
     linkTarget: "",
     linkExternalUrl: "",
+    hideTextButton: false,
   });
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -121,6 +123,7 @@ export default function BannersPage() {
       linkType: banner.link?.type || "",
       linkTarget: banner.link?.target || "",
       linkExternalUrl: banner.link?.externalUrl || "",
+      hideTextButton: banner.hideTextButton ?? false,
     });
     setDrawerOpen(true);
   };
@@ -196,7 +199,7 @@ export default function BannersPage() {
     setSelectedCategoryId("");
     setSelectedSubCategoryId("");
     setImagePreview(null);
-    setFormData({ description: "", image: "", linkType: "", linkTarget: "", linkExternalUrl: "" });
+    setFormData({ description: "", image: "", linkType: "", linkTarget: "", linkExternalUrl: "", hideTextButton: false });
   };
 
   const handleDelete = (id: string) => {
@@ -212,6 +215,7 @@ export default function BannersPage() {
     const fd = new FormData();
     fd.append("description", formData.description);
     fd.append("image", formData.image);
+    fd.append("hideTextButton", String(formData.hideTextButton));
     if (formData.linkType) {
       const linkData: Record<string, unknown> = { type: formData.linkType };
       if (formData.linkType === "external") {
@@ -304,6 +308,7 @@ export default function BannersPage() {
                 linkType: "",
                 linkTarget: "",
                 linkExternalUrl: "",
+                hideTextButton: false,
               });
               setDrawerOpen(true);
             }}
@@ -462,6 +467,18 @@ export default function BannersPage() {
             disabled={btnLoading}
             className="animate-in slide-in-from-right duration-300 delay-100"
           />{" "}
+          <label className="flex items-start gap-3 rounded-md border p-3 text-sm">
+            <input
+              type="checkbox"
+              checked={formData.hideTextButton}
+              onChange={(event) => setFormData({ ...formData, hideTextButton: event.target.checked })}
+              className="mt-0.5 h-4 w-4 accent-primary"
+            />
+            <span>
+              <span className="block font-medium">Hide banner text and buttons</span>
+              <span className="block text-xs text-muted-foreground">Use this banner as an image-only slide on the homepage.</span>
+            </span>
+          </label>
           <BannerLinkPicker
             linkType={formData.linkType}
             linkTarget={formData.linkTarget}

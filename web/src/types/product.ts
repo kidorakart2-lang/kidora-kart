@@ -130,6 +130,7 @@ export type LogoData = {
 export interface BannerItem {
   _id?: string;
   image: string;
+  hideTextButton?: boolean;
   link?: { url?: string | null; type?: string };
 }
 

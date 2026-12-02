@@ -28,13 +28,14 @@ async function FeaturedBannerImages() {
     src: item.image,
     href: item.link?.url || undefined,
     external: item.link?.type === "external",
+    hideTextButton: item.hideTextButton,
   }))
 
-  return slides.length ? <BannerSlider slides={slides} /> : null;
+  return slides.length ? <BannerSlider slides={slides} overlay={<HeroCopy />} /> : null;
 }
 
-export function Hero({ children }: { children: ReactNode }) {
-  const copy = (
+export function HeroCopy() {
+  return (
     <div className="relative z-20 max-w-xl px-5 sm:px-8 lg:px-14">
       <p className="eyebrow mb-5">
         <span className="mr-2 text-[var(--brand-gold)]">✦</span>
@@ -62,7 +63,9 @@ export function Hero({ children }: { children: ReactNode }) {
       </div>
     </div>
   );
+}
 
+export function Hero({ children }: { children: ReactNode }) {
   return (
     <section
       className="jb-hero relative w-full overflow-hidden bg-[#4b3147]"
@@ -73,7 +76,6 @@ export function Hero({ children }: { children: ReactNode }) {
           <div className="ornament-band absolute inset-x-0 top-0 opacity-30" aria-hidden="true" />
           {children}
         </div>
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-center">{copy}</div>
       </div>
 
       {/* Soft seam into the cream page below */}
