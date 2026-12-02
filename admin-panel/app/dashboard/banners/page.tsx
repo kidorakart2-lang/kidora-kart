@@ -475,8 +475,8 @@ export default function BannersPage() {
               className="mt-0.5 h-4 w-4 accent-primary"
             />
             <span>
-              <span className="block font-medium">Hide banner text and buttons</span>
-              <span className="block text-xs text-muted-foreground">Use this banner as an image-only slide on the homepage.</span>
+              <span className="block font-medium">Hide banner text, buttons and overlay</span>
+              <span className="block text-xs text-muted-foreground">Show the banner image without text, buttons, tint or bottom fade.</span>
             </span>
           </label>
           <BannerLinkPicker

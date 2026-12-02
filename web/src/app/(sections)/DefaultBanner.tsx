@@ -78,9 +78,6 @@ export function Hero({ children }: { children: ReactNode }) {
           {children}
         </div>
       </div>
-
-      {/* Soft seam into the cream page below */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-b from-transparent to-[var(--brand-cream)]/10" />
     </section>
   );
 }

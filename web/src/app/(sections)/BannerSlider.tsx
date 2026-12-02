@@ -45,12 +45,16 @@ export default function BannerSlider({ slides, overlay }: BannerSliderProps) {
               fetchPriority={i === 0 ? "high" : undefined}
               sizes="100vw"
             />
-            {/* Plum scrim so the copy stays legible over any photograph */}
-            {!slide.hideTextButton && <div className="absolute inset-0 bg-[linear-gradient(90deg,#4b3147_0%,rgba(75,49,71,0.88)_34%,rgba(75,49,71,0.35)_62%,rgba(75,49,71,0.05)_100%)]" />}
-            {overlay && !slide.hideTextButton && (
-              <div className="pointer-events-none absolute inset-0 z-10 flex items-center">
-                {overlay}
-              </div>
+            {!slide.hideTextButton && (
+              <>
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,#4b3147_0%,rgba(75,49,71,0.88)_34%,rgba(75,49,71,0.35)_62%,rgba(75,49,71,0.05)_100%)]" />
+                {overlay && (
+                  <div className="pointer-events-none absolute inset-0 z-10 flex items-center">
+                    {overlay}
+                  </div>
+                )}
+                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-b from-transparent to-[var(--brand-cream)]/10" />
+              </>
             )}
             {slide.href && (
               <Link href={slide.href} target={slide.external ? "_blank" : undefined}
