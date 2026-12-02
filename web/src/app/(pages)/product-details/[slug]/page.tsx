@@ -173,8 +173,8 @@ export async function generateProductSchema(product: ProductData, productUrl: st
         `Buy ${product.name} from ${siteConfig.name} in Jodhpur, Rajasthan. ${
           ""
         }`,
-      sku: product.sku || product._id,
-      mpn: product.sku || product._id,
+      sku: (product.sku || product._id).replace(/^TOY-/i, "RAT-"),
+      mpn: (product.sku || product._id).replace(/^TOY-/i, "RAT-"),
       brand: {
         "@type": "Brand",
         name: siteConfig.name,

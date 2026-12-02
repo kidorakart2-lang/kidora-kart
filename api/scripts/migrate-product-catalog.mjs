@@ -57,16 +57,32 @@ try {
     [...Object.keys(index.key), ...Object.keys(index.weights ?? {})]
       .some((field) => retired.includes(field)));
   const affected = await products.countDocuments(query);
+  const legacySkus = await products.find({ sku: /^TOY-/i }, { projection: { _id: 1, sku: 1 } }).toArray();
+  const skuMigrations = legacySkus.map(({ _id, sku }) => ({ _id, oldSku: sku, newSku: sku.replace(/^TOY-/i, "RAT-") }));
+  let skuCollisions = 0;
+  for (const row of skuMigrations) {
+    if (await products.findOne({ _id: { $ne: row._id }, sku: row.newSku }, { projection: { _id: 1 } })) skuCollisions += 1;
+  }
+  if (apply && skuCollisions) throw new Error(`Cannot migrate SKU prefixes: ${skuCollisions} RAT- SKU collision(s) must be resolved manually first`);
   console.log(JSON.stringify({ mode: apply ? "apply" : "dry-run", database: dbName, affected,
-    fields: report, indexesToDrop: obsoleteIndexes.map((index) => index.name) }, null, 2));
+    fields: report, indexesToDrop: obsoleteIndexes.map((index) => index.name),
+    skuPrefixes: { legacyToy: skuMigrations.length, collisions: skuCollisions,
+      examples: skuMigrations.slice(0, 10).map(({ oldSku, newSku }) => ({ oldSku, newSku })) } }, null, 2));
   if (apply && affected) {
     await products.updateMany(query, { $unset: Object.fromEntries(retired.map((field) => [field, ""])) });
+  }
+  if (apply) {
+    for (const row of skuMigrations) {
+      await products.updateOne({ _id: row._id, sku: row.oldSku }, { $set: { sku: row.newSku } });
+    }
   }
   if (apply) {
     for (const index of obsoleteIndexes) await products.dropIndex(index.name);
     const remaining = await products.countDocuments(query);
     if (remaining) throw new Error(`Migration incomplete: ${remaining} products still contain retired fields`);
-    console.log("Catalogue field migration verified");
+    const legacySkuRemaining = await products.countDocuments({ sku: /^TOY-/i });
+    if (legacySkuRemaining) throw new Error(`SKU migration incomplete: ${legacySkuRemaining} products still use TOY-`);
+    console.log("Catalogue fields and SKU prefixes migration verified");
   }
 } finally {
   await client.close();

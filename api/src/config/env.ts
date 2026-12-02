@@ -20,7 +20,7 @@ const envSchema = z.object({
   MY_GMAIL: z.string().email().optional(),
   MY_GMAIL_PASSWORD: z.string().optional(),
   EMAIL_FROM_NAME: z.string().optional(),
-  SUPPORT_EMAIL: z.string().email().default("support@ratnavya.in"),
+  SUPPORT_EMAIL: z.string().email().default("help@ratnavya.in"),
   CDN_HOST: z.string().default("cdn.ratnavya.in"),
   APP_NAME: z.string().default("Ratnavya"),
 
@@ -48,7 +48,10 @@ const envSchema = z.object({
   RESEND_FROM_EMAIL: z
     .string()
     .email()
-    .default("onboarding@resend.dev"),
+    .default("order@ratnavya.in"),
+  RESEND_FROM_HELP: z.string().email().default("help@ratnavya.in"),
+  RESEND_FROM_ORDER: z.string().email().default("order@ratnavya.in"),
+  RESEND_FROM_ACCOUNTS: z.string().email().default("accounts@ratnavya.in"),
   // Svix signing secret for the Resend webhook (starts with "whsec_").
   // When unset, the webhook endpoint rejects every request.
   RESEND_WEBHOOK_SECRET: z.string().optional(),

@@ -315,7 +315,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
               </span>
               <span className="hidden size-1 rounded-full bg-[var(--brand-gold)]/60 sm:block" />
               <span className="text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
-                SKU {product.sku || product._id.slice(-6)}
+                SKU {(product.sku || product._id.slice(-6)).replace(/^TOY-/i, "RAT-")}
               </span>
               <button
                 type="button"
@@ -604,7 +604,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
                 </h3>
               </div>
               <span className="mb-1 text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
-                {product.sku || "Ratnavya"}
+                {(product.sku || "Ratnavya").replace(/^TOY-/i, "RAT-")}
               </span>
             </div>
 

@@ -15,6 +15,7 @@ import TagsInput from "../TagsInput";
 import AiAssistButton from "@/components/ai-assist-button";
 import { Cloud, ChevronDown, X, Sparkles, Loader2, Plus } from "lucide-react";
 import type { ProductFormData, BooleanKeys, ProductVariant } from "@/lib/types";
+import { useState } from "react";
 
 type VariantField = keyof Pick<ProductVariant, "name" | "quantity" | "price" | "mrp">;
 
@@ -104,6 +105,7 @@ export default function ProductForm({
   removeGiftImage,
   isMobile, isSaving, editingProduct, closeDrawer, handleSubmit,
 }: ProductFormProps) {
+  const [galleryUploadError, setGalleryUploadError] = useState("");
   const u = (val: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setFormData({ ...formData, [val]: e.target.value });
 
@@ -122,6 +124,40 @@ export default function ProductForm({
         ...(images.length ? [{ colorId, images }] : []),
       ],
     }));
+
+  const addColorPhotos = (colorId: string, event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    setGalleryUploadError("");
+    if (!files.length) return;
+    const freeSlots = formData.additionalImages
+      .map((file, slot) => !file && !formData.additionalImagePreviews[slot] ? slot : -1)
+      .filter((slot) => slot >= 0);
+    if (files.length > freeSlots.length) {
+      setGalleryUploadError(`Choose up to ${freeSlots.length} more product photos. Remove an unused gallery photo to make room.`);
+      return;
+    }
+    const uploads = files.map((file, index) => ({
+      file, slot: freeSlots[index]!, preview: URL.createObjectURL(file),
+    }));
+    setFormData((previous) => {
+      const additionalImages = [...previous.additionalImages];
+      const additionalImagePreviews = [...previous.additionalImagePreviews];
+      for (const upload of uploads) {
+        additionalImages[upload.slot] = upload.file;
+        additionalImagePreviews[upload.slot] = upload.preview;
+      }
+      const current = previous.colorGalleries.find((entry) => entry.colorId === colorId)?.images ?? [];
+      const added = uploads.map(({ slot }) => `@additional:${slot}`);
+      return {
+        ...previous, additionalImages, additionalImagePreviews,
+        colorGalleries: [
+          ...previous.colorGalleries.filter((entry) => entry.colorId !== colorId),
+          { colorId, images: [...current, ...added] },
+        ],
+      };
+    });
+  };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-0">
@@ -455,8 +491,17 @@ export default function ProductForm({
               <div key={colorId} className="rounded-lg border p-3 space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <h4 className="font-medium">{color?.name ?? "Colour"}</h4>
-                  {selected.length > 0 && <Button type="button" size="sm" variant="ghost" onClick={() => changeGallery(colorId, [])}>Clear</Button>}
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor={`color-photo-${colorId}`} className="cursor-pointer rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
+                      Upload for {color?.name ?? "colour"}
+                    </Label>
+                    <input id={`color-photo-${colorId}`} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only"
+                      aria-label={`Upload photos for ${color?.name ?? "colour"}`} onChange={(event) => addColorPhotos(colorId, event)} />
+                    {selected.length > 0 && <Button type="button" size="sm" variant="ghost" onClick={() => changeGallery(colorId, [])}>Clear</Button>}
+                  </div>
                 </div>
+                <p className="text-xs text-muted-foreground">Photos uploaded here are assigned to this colour and added to the product gallery.</p>
+                {galleryUploadError && <p role="alert" className="text-xs text-destructive">{galleryUploadError}</p>}
                 <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
                   {galleryChoices.map(({ ref, preview }) => {
                     const position = selected.indexOf(ref);

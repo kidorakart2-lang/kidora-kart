@@ -6,6 +6,7 @@ import {
   sendCustomEmail,
   isEmailProviderConfigured,
   getEmailProviderStatus,
+  emailSenderForTemplate,
   EMAIL_PATTERN,
 } from "../../lib/nodemailer.js";
 
@@ -26,7 +27,7 @@ const requireProvider = (res: Response): boolean => {
   res.status(503).json({
     _status: false,
     _message:
-      "No email provider configured. Set RESEND_API_KEY (or the Gmail fallback credentials) on the API server.",
+      "Email delivery is not configured. Set RESEND_API_KEY on the API server; production delivery requires Resend.",
   });
   return false;
 };
@@ -97,7 +98,7 @@ export const list = async (request: Request, response: Response): Promise<void> 
 
     const [items, total, sentCount, failedCount, failedLast24h] = await Promise.all([
       EmailLogModel.find(filter)
-        .select("-html")
+        .select("_id to subject template status deliveryStatus provider attempts createdAt")
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
@@ -191,7 +192,7 @@ export const retry = async (request: Request, response: Response): Promise<void>
         // `record: false` — this resend updates the existing row below instead
         // of inserting a duplicate entry into the mailbox.
         const sent = await sendCustomEmail(
-          { to: email.to, subject: email.subject, html: email.html },
+          { to: email.to, fromEmail: email.fromEmail ?? emailSenderForTemplate(email.template), subject: email.subject, html: email.html },
           { source: "admin-retry", template: email.template, record: false, ...adminMeta(request) },
         );
         email.status = "sent";
@@ -320,6 +321,7 @@ export const send = async (request: Request, response: Response): Promise<void> 
         try {
           await EmailLogModel.create({
             to,
+            fromEmail: providerStatus.fromEmail,
             subject,
             // Same cap as recordEmail() — keep oversized bodies out of the doc.
             html: html.slice(0, 500_000),

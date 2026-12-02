@@ -78,6 +78,7 @@ export interface EmailMeta {
 /** A fully rendered email ready to be handed to a provider. */
 export interface OutboundEmail {
   to: string;
+  fromEmail?: string;
   subject: string;
   html: string;
   text?: string;
@@ -88,6 +89,17 @@ interface DeliveryResult {
   provider: "resend" | "gmail";
   providerId: string;
 }
+
+const accountTemplates = new Set(["passwordReset", "verifyEmail"]);
+const orderTemplates = new Set([
+  "orderConfirmed", "paymentFailed", "orderShipped", "orderDelivered",
+  "orderCancelled", "orderDeliveryOTP", "refundProcessed",
+]);
+
+export const emailSenderForTemplate = (template?: string | null): string =>
+  accountTemplates.has(template ?? "") ? env.RESEND_FROM_ACCOUNTS
+    : orderTemplates.has(template ?? "") ? env.RESEND_FROM_ORDER
+      : env.RESEND_FROM_HELP;
 
 // ponytail: Resend singleton — created once, reused across calls
 let resendClient: Resend | null = null;
@@ -150,8 +162,8 @@ const renderTemplate = async (
 };
 
 /**
- * Send one rendered email: Resend first (HTTPS API, no SMTP connection
- * issues), Gmail SMTP as the fallback. Throws only when both fail.
+ * Production email must use Resend's HTTPS API. Gmail SMTP remains a local
+ * development fallback only, so production requests never wait on SMTP.
  */
 const deliver = async (mail: OutboundEmail): Promise<DeliveryResult> => {
   // Replies go to the support inbox by default — the sending identity
@@ -161,7 +173,7 @@ const deliver = async (mail: OutboundEmail): Promise<DeliveryResult> => {
   if (resend) {
     try {
       const { data: result, error } = await resend.emails.send({
-        from: `"${env.APP_NAME}" <${env.RESEND_FROM_EMAIL}>`,
+        from: `"${env.APP_NAME}" <${mail.fromEmail ?? env.RESEND_FROM_EMAIL}>`,
         to: [mail.to],
         subject: mail.subject,
         html: mail.html,
@@ -170,19 +182,23 @@ const deliver = async (mail: OutboundEmail): Promise<DeliveryResult> => {
       });
 
       if (error) {
-        logger.error({ err: error }, "Resend API error, falling back to Gmail SMTP");
+        logger.error({ err: error }, "Resend API error");
+        if (env.NODE_ENV === "production") throw new Error(`Resend delivery failed: ${error.message}`);
       } else {
         logger.info({ id: result?.id }, "Email sent via Resend");
         return { provider: "resend", providerId: result?.id ?? "" };
       }
     } catch (error) {
-      logger.error({ err: error }, "Resend send failed, falling back to Gmail SMTP");
+      logger.error({ err: error }, "Resend send failed");
+      if (env.NODE_ENV === "production") throw new Error(`Resend delivery failed: ${errorMessage(error)}`);
     }
+  } else if (env.NODE_ENV === "production") {
+    throw new Error("Production email requires RESEND_API_KEY; SMTP fallback is disabled");
   }
 
   const transporter = await getGmailTransporter();
   const info = await transporter.sendMail({
-    from: `"${env.APP_NAME}" <${env.MY_GMAIL}>`,
+    from: `"${env.APP_NAME}" <${mail.fromEmail ?? env.MY_GMAIL}>`,
     to: mail.to,
     subject: mail.subject,
     html: mail.html,
@@ -200,6 +216,7 @@ const MAX_STORED_HTML = 500_000;
 /** Persist an email log row. Never throws — logging must not break sending. */
 const recordEmail = async (input: {
   to: string;
+  fromEmail?: string;
   subject: string;
   html: string;
   template: string | null;
@@ -213,6 +230,7 @@ const recordEmail = async (input: {
   try {
     const doc = await EmailLogModel.create({
       to: input.to,
+      fromEmail: input.fromEmail ?? null,
       subject: input.subject,
       html: input.html.slice(0, MAX_STORED_HTML),
       template: input.template,
@@ -278,11 +296,13 @@ export const sendEmail = async (
   // so support can reply straight to them; everything else defaults to
   // SUPPORT_EMAIL inside deliver().
   const replyTo = typeof data.replyTo === "string" ? data.replyTo : undefined;
+  const fromEmail = emailSenderForTemplate(templateName);
 
   try {
-    const result = await deliver({ to, subject: rendered.subject, html: rendered.html, replyTo });
+    const result = await deliver({ to, fromEmail, subject: rendered.subject, html: rendered.html, replyTo });
     await recordEmail({
       to,
+      fromEmail,
       subject: rendered.subject,
       html: rendered.html,
       template: templateName,
@@ -297,6 +317,7 @@ export const sendEmail = async (
     logger.error({ err: error }, "Error sending email via all providers");
     await recordEmail({
       to,
+      fromEmail,
       subject: rendered.subject,
       html: rendered.html,
       template: templateName,
@@ -317,7 +338,8 @@ export const sendCustomEmail = async (
   mail: OutboundEmail,
   meta: EmailMeta & { template?: string | null; record?: boolean } = {},
 ): Promise<{ logId: string | null; provider: string; providerId: string }> => {
-  const result = await deliver(mail);
+  const outgoing = { ...mail, fromEmail: mail.fromEmail ?? env.RESEND_FROM_HELP };
+  const result = await deliver(outgoing);
 
   // Resending an existing log row updates that row in place, so it must not
   // insert a second entry for the same email.
@@ -326,9 +348,10 @@ export const sendCustomEmail = async (
   }
 
   const logId = await recordEmail({
-    to: mail.to,
-    subject: mail.subject,
-    html: mail.html,
+    to: outgoing.to,
+    fromEmail: outgoing.fromEmail,
+    subject: outgoing.subject,
+    html: outgoing.html,
     template: meta.template ?? "custom",
     source: meta.source ?? "admin",
     status: "sent",
@@ -343,19 +366,23 @@ export const sendCustomEmail = async (
 export const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 export const isEmailProviderConfigured = (): boolean =>
-  Boolean(env.RESEND_API_KEY) || Boolean(env.MY_GMAIL && env.MY_GMAIL_PASSWORD);
+  Boolean(env.RESEND_API_KEY) || (env.NODE_ENV !== "production" && Boolean(env.MY_GMAIL && env.MY_GMAIL_PASSWORD));
 
 export const getEmailProviderStatus = (): {
   resendConfigured: boolean;
   gmailConfigured: boolean;
   fromEmail: string;
+  orderFromEmail: string;
+  accountsFromEmail: string;
   appName: string;
   supportEmail: string;
   templates: string[];
 } => ({
   resendConfigured: Boolean(env.RESEND_API_KEY),
   gmailConfigured: Boolean(env.MY_GMAIL && env.MY_GMAIL_PASSWORD),
-  fromEmail: env.RESEND_FROM_EMAIL,
+  fromEmail: env.RESEND_FROM_HELP,
+  orderFromEmail: env.RESEND_FROM_ORDER,
+  accountsFromEmail: env.RESEND_FROM_ACCOUNTS,
   appName: env.APP_NAME,
   supportEmail: env.SUPPORT_EMAIL,
   templates: Object.keys(templates),

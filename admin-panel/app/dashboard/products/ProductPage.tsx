@@ -169,7 +169,7 @@ export default function ProductsPage() {
     setEditingProduct(dp);
     setFormData({
       name: dp.name, price: String(dp.price), stock: String(dp.stock),
-      sku: dp.sku || "", tags: dp.tags || [], videoUrl: dp.videoUrl || "",
+      sku: (dp.sku || "").replace(/^TOY-/i, "RAT-"), tags: dp.tags || [], videoUrl: dp.videoUrl || "",
       code: dp.code, discount_price: String(dp.discount_price), description: dp.description,
       estimated_delivery_time: dp.estimated_delivery_time,
       status: typeof dp.status === "boolean" ? (dp.status ? "active" : "inactive") : (dp.status || "draft"),
@@ -180,8 +180,8 @@ export default function ProductsPage() {
       colorGalleries: (dp.colorGalleries ?? []).map((entry) => ({ colorId: String((entry.colorId as unknown as { _id?: string })?._id ?? entry.colorId), images: [...entry.images] })),
       mainImage: null,
       mainImagePreview: dp.image || "",
-      additionalImagePreviews: Array.isArray(dp.images) ? [...dp.images, ...Array(Math.max(0, 5 - dp.images.length)).fill("")] : ["", "", "", "", ""],
-      additionalImages: Array(5).fill(null),
+      additionalImagePreviews: Array.isArray(dp.images) ? [...dp.images, ...Array(Math.max(0, 9 - dp.images.length)).fill("")] : Array(9).fill(""),
+      additionalImages: Array(9).fill(null),
       giftImagePreviews: Array.isArray(dp.giftImages) ? [...dp.giftImages, ...Array(Math.max(0, 5 - dp.giftImages.length)).fill("")] : ["", "", "", "", ""],
       giftImages: Array(5).fill(null),
     });
@@ -207,7 +207,7 @@ export default function ProductsPage() {
       variants: Array.isArray(dp.variants) ? dp.variants.map((v) => ({ ...v })) : [],
       colorGalleries: (dp.colorGalleries ?? []).map((entry) => ({ colorId: String((entry.colorId as unknown as { _id?: string })?._id ?? entry.colorId), images: [...entry.images] })),
       mainImage: null, mainImagePreview: "",
-      additionalImages: Array(5).fill(null), additionalImagePreviews: ["", "", "", "", ""],
+      additionalImages: Array(9).fill(null), additionalImagePreviews: Array(9).fill(""),
       giftImages: Array(5).fill(null), giftImagePreviews: ["", "", "", "", ""],
     });
     setInitialSelections({ category: [...cats], subCategory: [...subs], colors: [...cols] });
