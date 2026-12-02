@@ -13,27 +13,31 @@ export function getCategoryHref(
   preferred?: string,
 ): string {
   const list = categories ?? [];
-  if (list.length === 0) return "/category";
+  const allProducts = "/category/shop-by-category";
+  if (list.length === 0) return allProducts;
 
   if (preferred) {
     const term = preferred.toLowerCase();
+    const normalize = (value: string) => value.toLowerCase().replace(/-/g, " ").replace(/s\b/g, "").trim();
+    const normalizedTerm = normalize(term);
+    const matches = (value?: string) => Boolean(value && (
+      normalize(value) === normalizedTerm || normalize(value).split(/\s+/).includes(normalizedTerm)
+    ));
     for (const cat of list) {
       if (
         cat.slug?.toLowerCase() === term ||
-        cat.name?.toLowerCase() === term
+        cat.name?.toLowerCase() === term || matches(cat.name) || matches(cat.slug)
       ) {
         return `/category/${cat.slug}`;
       }
       const sub = (cat.subCategories ?? []).find(
         (s) =>
-          s.slug?.toLowerCase() === term || s.name?.toLowerCase() === term,
+          s.slug?.toLowerCase() === term || s.name?.toLowerCase() === term || matches(s.name) || matches(s.slug),
       );
       if (sub) return `/category/${cat.slug}/${sub.slug}`;
     }
+    return `${allProducts}?q=${encodeURIComponent(preferred)}`;
   }
 
-  const first = list[0];
-  const firstSub = first.subCategories?.[0];
-  if (firstSub) return `/category/${first.slug}/${firstSub.slug}`;
-  return `/category/${first.slug}`;
+  return allProducts;
 }

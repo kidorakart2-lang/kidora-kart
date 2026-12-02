@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 
 /**
  * Query key for the cache version stamp.
@@ -27,6 +28,7 @@ interface CacheVersionResponse {
  * Used internally by <CacheInvalidationProvider>.
  */
 function useCacheVersionWatcher() {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const lastVersion = useRef<number | null>(null);
 
@@ -64,8 +66,9 @@ function useCacheVersionWatcher() {
       queryClient.invalidateQueries({
         predicate: (query) => query.queryKey[0] !== "__cache_version",
       });
+      router.refresh();
     }
-  }, [data, queryClient]);
+  }, [data, queryClient, router]);
 }
 
 /**

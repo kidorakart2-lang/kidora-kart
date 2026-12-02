@@ -39,11 +39,11 @@ router.post("/shipment", async (req, res) => {
   const saved = await mongoose.connection.transaction(async (session) => {
     const now = new Date();
     const order = await Order.findOneAndUpdate({
-      orderId: number, status: { $in: ["confirmed", "processing"] }, "shipping.manual": true,
+      orderId: number, status: { $in: ["confirmed", "processing"] }, "shipping.shiprocketShipmentId": { $in: [null] },
       "payment.status": { $in: ["completed", "cod-advance"] },
     }, {
       $set: {
-        status: "shipped", "shipping.carrier": carrier, "shipping.trackingNumber": trackingNumber,
+        status: "shipped", "shipping.manual": true, "shipping.carrier": carrier, "shipping.trackingNumber": trackingNumber,
         "shipping.trackingUrl": trackingUrl ?? "", "shipping.shippedAt": now,
         ...(shiprocketOrderId ? { "shipping.shiprocketOrderId": shiprocketOrderId } : {}),
         ...(shiprocketShipmentId ? { "shipping.shiprocketShipmentId": shiprocketShipmentId } : {}),

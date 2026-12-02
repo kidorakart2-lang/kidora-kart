@@ -363,9 +363,11 @@ import {
 import protect, { adminOnly, csrfProtection } from "../../middleware/authMiddleware.js";
 import { uploadNone } from "../../middleware/uploadMiddleware.js";
 import manualFulfillmentRoutes from "./manualFulfillment.routes.js";
+import orderManagementRoutes from "./orderManagement.routes.js";
 
 const router = Router();
 router.use("/manual", manualFulfillmentRoutes);
+router.use("/manage", orderManagementRoutes);
 
 router.post("/all", protect, adminOnly, getAllOrders);
 router.post("/mark-to-shipped", protect, adminOnly, uploadNone, markToShipped);

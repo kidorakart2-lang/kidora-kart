@@ -1,9 +1,7 @@
-"use client";
+import { getNavCategories } from "@/lib/home-data";
 import Image from "next/image";
 import Link from "next/link";
-import { useSelector } from "react-redux";
 import { ArrowRight } from "lucide-react";
-import type { RootState } from "@/redux/store/store";
 import type { CategoryData, SubCategoryData } from "@/types";
 
 const FALLBACKS = [
@@ -16,9 +14,8 @@ const FALLBACKS = [
  * Editorial "about us" spread — serif copy on the left, an asymmetric
  * arch-and-pill collage on the right, drawn together with fine gold line art.
  */
-export default function AboutStory() {
-  const navigation = useSelector((state: RootState) => state.ui.navigation);
-  const categories = (navigation as { _data?: CategoryData[] })?._data ?? [];
+export default async function AboutStory() {
+  const categories = await getNavCategories();
 
   const images = categories
     .flatMap((cat) => cat.subCategories ?? [])

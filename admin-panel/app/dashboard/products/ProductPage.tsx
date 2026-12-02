@@ -177,7 +177,7 @@ export default function ProductsPage() {
       isBestSeller: dp.isBestSeller ?? false,
       isPersonalized: dp.isPersonalized ?? false, isGift: dp.isGift ?? false,
       order: dp.order, variants: Array.isArray(dp.variants) ? dp.variants.map((v) => ({ ...v })) : [],
-      colorGalleries: (dp.colorGalleries ?? []).map((entry) => ({ colorId: String((entry.colorId as unknown as { _id?: string })?._id ?? entry.colorId), images: [...entry.images] })),
+      colorGalleries: (dp.colorGalleries ?? []).map((entry) => ({ colorId: String((entry.colorId as unknown as { _id?: string })?._id ?? entry.colorId), images: entry.images.slice(0, 4) })),
       mainImage: null,
       mainImagePreview: dp.image || "",
       additionalImagePreviews: Array.isArray(dp.images) ? [...dp.images, ...Array(Math.max(0, 9 - dp.images.length)).fill("")] : Array(9).fill(""),
@@ -193,6 +193,9 @@ export default function ProductsPage() {
     setSelectedCategory(cats);
     setSelectedSubCategory(subs);
     setSelectedColors(cols);
+    if (!dp.colorGalleries?.length && cols[0]) {
+      setFormData((current) => ({ ...current, colorGalleries: [{ colorId: cols[0], images: [dp.image, ...(dp.images ?? [])].filter(Boolean).slice(0, 4) }] }));
+    }
     // Snapshot for partial-update tracking (built inline, not from stale formData state)
     setInitialFormData({
       name: dp.name, price: String(dp.price), stock: String(dp.stock),
@@ -205,7 +208,7 @@ export default function ProductsPage() {
       isPersonalized: dp.isPersonalized ?? false, isGift: dp.isGift ?? false,
       order: dp.order,
       variants: Array.isArray(dp.variants) ? dp.variants.map((v) => ({ ...v })) : [],
-      colorGalleries: (dp.colorGalleries ?? []).map((entry) => ({ colorId: String((entry.colorId as unknown as { _id?: string })?._id ?? entry.colorId), images: [...entry.images] })),
+      colorGalleries: (dp.colorGalleries ?? []).map((entry) => ({ colorId: String((entry.colorId as unknown as { _id?: string })?._id ?? entry.colorId), images: entry.images.slice(0, 4) })),
       mainImage: null, mainImagePreview: "",
       additionalImages: Array(9).fill(null), additionalImagePreviews: Array(9).fill(""),
       giftImages: Array(5).fill(null), giftImagePreviews: ["", "", "", "", ""],
@@ -228,7 +231,7 @@ export default function ProductsPage() {
     if (!isNaN(priceNum) && !isNaN(discountNum) && discountNum > priceNum) { toast({ title: "Validation Error", description: "Discount price must be less than or equal to the original price", variant: "destructive" }); return; }
     if (selectedCategory.length === 0) { toast({ title: "Validation Error", description: "Please select at least one category", variant: "destructive" }); return; }
     if (selectedColors.length === 0) { toast({ title: "Validation Error", description: "Please select at least one color", variant: "destructive" }); return; }
-    if (!editingProduct && !formData.mainImage) { toast({ title: "Validation Error", description: "Please select a main image", variant: "destructive" }); return; }
+    if (!formData.colorGalleries.some((gallery) => selectedColors.includes(gallery.colorId) && gallery.images.length)) { toast({ title: "Validation Error", description: "Upload a cover photo for a selected colour", variant: "destructive" }); return; }
     for (let i = 0; i < formData.variants.length; i++) {
       const v = formData.variants[i];
       if (!v.name?.trim()) { toast({ title: "Validation Error", description: `Variant ${i + 1}: name is required`, variant: "destructive" }); return; }
@@ -258,35 +261,11 @@ export default function ProductsPage() {
     setInitialFormData(null); setInitialSelections(null);
   }, []);
 
-  const handleMainImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
-    setFormData({ ...formData, mainImage: file, mainImagePreview: URL.createObjectURL(file) });
-  };
-
-  const handleAdditionalImageChange = (e: React.ChangeEvent<HTMLInputElement>, index: number) => {
-    const file = e.target.files?.[0]; if (!file) return;
-    const newImages = [...formData.additionalImages]; const newPreviews = [...formData.additionalImagePreviews];
-    newImages[index] = file; newPreviews[index] = URL.createObjectURL(file);
-    setFormData({ ...formData, additionalImages: newImages, additionalImagePreviews: newPreviews });
-  };
-
   const handleGiftImageChange = (e: React.ChangeEvent<HTMLInputElement>, index: number) => {
     const file = e.target.files?.[0]; if (!file) return;
     const newImages = [...formData.giftImages]; const newPreviews = [...formData.giftImagePreviews];
     newImages[index] = file; newPreviews[index] = URL.createObjectURL(file);
     setFormData({ ...formData, giftImages: newImages, giftImagePreviews: newPreviews });
-  };
-
-  const removeMainImage = () => {
-    if (formData.mainImagePreview?.startsWith("blob:")) URL.revokeObjectURL(formData.mainImagePreview);
-    setFormData({ ...formData, mainImage: null, mainImagePreview: "" });
-  };
-
-  const removeAdditionalImage = (index: number) => {
-    const newImages = [...formData.additionalImages]; const newPreviews = [...formData.additionalImagePreviews];
-    if (newPreviews[index].startsWith("blob:")) URL.revokeObjectURL(newPreviews[index]);
-    newImages[index] = null; newPreviews[index] = "";
-    setFormData({ ...formData, additionalImages: newImages, additionalImagePreviews: newPreviews });
   };
 
   const removeGiftImage = (index: number) => {
@@ -422,14 +401,11 @@ export default function ProductsPage() {
           selectedCategory={selectedCategory} setSelectedCategory={setSelectedCategory}
           selectedSubCategory={selectedSubCategory} setSelectedSubCategory={setSelectedSubCategory}
           selectedColors={selectedColors} setSelectedColors={setSelectedColors}
-          removeImagesUrl={removeImagesUrl} toggleRemoveImagesUrl={toggleRemoveImagesUrl}
           removeGiftImagesUrl={removeGiftImagesUrl} toggleRemoveGiftImagesUrl={toggleRemoveGiftImagesUrl}
            categories={categories} subCategories={subCategories}
           colors={colors}
           tagLoading={tagLoading} handleAutoTag={handleAutoTag}
-          handleMainImageChange={handleMainImageChange} handleAdditionalImageChange={handleAdditionalImageChange}
           handleGiftImageChange={handleGiftImageChange}
-          removeMainImage={removeMainImage} removeAdditionalImage={removeAdditionalImage}
           removeGiftImage={removeGiftImage}
           isMobile={isMobile} isSaving={saveMutation.isPending} editingProduct={!!editingProduct}
           closeDrawer={closeDrawer} handleSubmit={handleSubmit}

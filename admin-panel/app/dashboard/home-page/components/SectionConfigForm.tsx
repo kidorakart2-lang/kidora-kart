@@ -52,6 +52,11 @@ export default function SectionConfigForm({ type, config, onChange }: Props) {
 
     case "why-choose-us":
     case "testimonial":
+    case "marquee":
+    case "shop-by-category":
+    case "about-story":
+    case "signature-edit":
+    case "closing-cta":
       return (
         <p className="text-sm text-muted-foreground">
           This section renders content automatically. No configuration needed.
@@ -119,7 +124,7 @@ export default function SectionConfigForm({ type, config, onChange }: Props) {
               placeholder="earrings,necklaces,bangles,chains,pendants,rings"
             />
             <p className="text-xs text-muted-foreground">
-              Each term becomes a tab showing matching products.
+              Products from these styles are interleaved into one grid, without hiding items behind tabs.
             </p>
           </div>
         </div>

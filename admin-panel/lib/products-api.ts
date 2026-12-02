@@ -31,21 +31,26 @@ export async function fetchSubCategories(): Promise<{ _id: string; name: string 
   try { return (await api.post("/api/admin/subCategory/view", {})) || []; } catch { return []; }
 }
 
+function colorUploads(formData: ProductFormData, selectedColors: string[]) {
+  const refs = new Set(formData.colorGalleries.filter((entry) => selectedColors.includes(entry.colorId)).flatMap((entry) => entry.images));
+  return formData.additionalImages.flatMap((file, slot) => file && refs.has(`@additional:${slot}`) ? [{ file, slot }] : []);
+}
+
 function appendColorGalleries(fd: FormData, formData: ProductFormData, selectedColors: string[], removeImagesUrl: string[]) {
+  const uploads = colorUploads(formData, selectedColors);
   const available = new Set([
     formData.mainImage ? "@main" : formData.mainImagePreview,
     ...formData.additionalImagePreviews.map((preview, slot) =>
       formData.additionalImages[slot] ? `@additional:${slot}` : preview),
   ].filter((ref) => ref && !removeImagesUrl.includes(ref)));
-  const gallery = formData.colorGalleries
-    .filter((entry) => selectedColors.includes(entry.colorId))
+  const gallery = selectedColors.flatMap((colorId) => formData.colorGalleries.filter((entry) => entry.colorId === colorId))
     .map((entry) => ({
       colorId: entry.colorId,
       images: entry.images.filter((ref) => available.has(ref)).map((ref) => {
         if (ref === "@main") return { upload: "image" };
         if (ref.startsWith("@additional:")) {
           const slot = Number(ref.slice("@additional:".length));
-          const index = formData.additionalImages.slice(0, slot).filter(Boolean).length;
+          const index = uploads.findIndex((upload) => upload.slot === slot);
           if (!formData.additionalImages[slot]) throw new Error("A selected colour photo was removed");
           return { upload: "images", index };
         }
@@ -111,7 +116,7 @@ export function buildProductFormData(
   selectedColors.forEach((c) => fd.append("colors[]", c));
   appendColorGalleries(fd, formData, selectedColors, removeImagesUrl);
   if (formData.mainImage) fd.append("image", formData.mainImage);
-  formData.additionalImages?.forEach((file) => { if (file) fd.append("images", file); });
+  colorUploads(formData, selectedColors).forEach(({ file }) => fd.append("images", file));
   formData.giftImages?.forEach((file) => { if (file) fd.append("giftImages", file); });
   removeImagesUrl.forEach((url) => fd.append("removeImagesUrl[]", url));
   removeGiftImagesUrl.forEach((url) => fd.append("removeGiftImagesUrl[]", url));
@@ -191,7 +196,7 @@ export function buildUpdateFormData(
 
   // Files — always include if present
   if (formData.mainImage) fd.append("image", formData.mainImage);
-  formData.additionalImages?.forEach((file) => { if (file) fd.append("images", file); });
+  colorUploads(formData, selections.colors).forEach(({ file }) => fd.append("images", file));
   formData.giftImages?.forEach((file) => { if (file) fd.append("giftImages", file); });
   appendColorGalleries(fd, formData, selections.colors, removeImagesUrl);
 

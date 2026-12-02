@@ -352,22 +352,28 @@ function SectionPreviewContent({
     case "product-grid":
       return (
         <div className="space-y-3">
-          {config.heading && (
-            <p className="text-sm font-medium text-foreground">{config.heading}</p>
-          )}
-          <div className="flex gap-3 overflow-x-auto pb-2">
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <p className="text-[9px] uppercase tracking-[0.18em] text-amber-800">Ratnavya edit</p>
+              <p className="display-heading text-lg text-foreground">{config.heading || "Shop the collection"}</p>
+            </div>
+            <span className="text-[9px] uppercase tracking-wider text-muted-foreground">View all</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="flex-shrink-0 w-28 space-y-2">
-                <div className="h-28 bg-gradient-to-b from-amber-100 to-amber-50 rounded-lg border border-amber-100 flex items-center justify-center">
-                  <ShoppingBag className="h-6 w-6 text-amber-300" />
+              <div key={i} className="min-w-0 overflow-hidden rounded-md border bg-white">
+                <div className="aspect-[4/5] bg-[#f4eee8] flex items-center justify-center">
+                  <ShoppingBag className="h-6 w-6 text-amber-800/40" />
                 </div>
-                <div className="h-2 bg-muted rounded w-3/4 mx-auto" />
-                <div className="h-2 bg-muted rounded w-1/2 mx-auto" />
+                <div className="space-y-1.5 p-2">
+                  <div className="h-2 bg-muted rounded w-4/5" />
+                  <div className="h-2 bg-muted rounded w-2/5" />
+                </div>
               </div>
             ))}
           </div>
           <p className="text-[10px] text-muted-foreground">
-            Source: {(config.productSource || "new-arrivals").replace(/-/g, " ")} · Limit: {config.limit || "10"}
+            Grid · Source: {(config.productSource || "new-arrivals").replace(/-/g, " ")} · Limit: {config.limit || "8"}
           </p>
         </div>
       )
@@ -376,21 +382,27 @@ function SectionPreviewContent({
       return (
         <div className="space-y-3">
           {config.heading && (
-            <p className="text-sm font-medium text-foreground">{config.heading}</p>
+            <div>
+              <p className="text-[9px] uppercase tracking-[0.18em] text-amber-800">The full collection</p>
+              <p className="display-heading text-lg text-foreground">{config.heading}</p>
+            </div>
           )}
-          <div className="flex gap-2 border-b pb-2">
+          <div className="flex flex-wrap gap-1.5">
             {(config.searchTerms || "earrings,necklaces,bangles,chains,pendants,rings")
               .split(",")
-              .slice(0, 4)
+              .slice(0, 6)
               .map((term) => (
-                <span key={term} className="text-xs px-3 py-1 rounded-full bg-rose-100 text-rose-700">
+                <span key={term} className="rounded-full border border-[#4b3147]/15 bg-white px-2.5 py-1 text-[9px] text-[#4b3147]">
                   {term.trim()}
                 </span>
               ))}
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-16 bg-gradient-to-b from-rose-50 to-pink-50 rounded border border-rose-100" />
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="overflow-hidden rounded-md border bg-white">
+                <div className="aspect-[4/5] bg-[#f4eee8]" />
+                <div className="space-y-1.5 p-2"><div className="h-2 w-4/5 rounded bg-muted" /><div className="h-2 w-2/5 rounded bg-muted" /></div>
+              </div>
             ))}
           </div>
         </div>
@@ -432,6 +444,21 @@ function SectionPreviewContent({
           </div>
         </div>
       )
+
+    case "marquee":
+      return <div className="overflow-hidden border-y border-amber-800/20 bg-[#f7f1ea] py-3 text-center text-xs uppercase tracking-[0.18em] text-[#4b3147]">Thoughtful details · Everyday elegance · Made for your moments</div>
+
+    case "shop-by-category":
+      return <div className="rounded-md border bg-[#fbf8f4] px-4 py-6 text-center"><p className="text-[9px] uppercase tracking-[0.18em] text-amber-800">Shop by category</p><p className="display-heading mt-1 text-xl">Find Your Everyday Forever</p><div className="mx-auto mt-4 grid max-w-xl grid-cols-4 gap-3">{[1, 2, 3, 4].map((item) => <div key={item} className="aspect-square rounded-full border border-amber-800/20 bg-[#eee3d8]" />)}</div></div>
+
+    case "about-story":
+      return <div className="grid overflow-hidden rounded-md border bg-[#fbf8f4] sm:grid-cols-2"><div className="aspect-[4/3] bg-[#e9ddd2]" /><div className="flex flex-col justify-center p-5"><p className="text-[9px] uppercase tracking-[0.18em] text-amber-800">The Ratnavya story</p><p className="display-heading mt-2 text-xl">Jewellery for the moments that matter</p><div className="mt-3 h-2 w-full rounded bg-muted" /><div className="mt-2 h-2 w-4/5 rounded bg-muted" /></div></div>
+
+    case "signature-edit":
+      return <div className="rounded-md border bg-[#fbf8f4] p-4 text-center"><p className="text-[9px] uppercase tracking-[0.18em] text-amber-800">Signature edit</p><p className="display-heading mt-1 text-xl">The pieces we return to</p><div className="mx-auto mt-4 grid max-w-2xl grid-cols-2 gap-2 sm:grid-cols-4">{[1, 2, 3, 4].map((item) => <div key={item} className="aspect-[4/5] rounded border bg-[#eee3d8]" />)}</div></div>
+
+    case "closing-cta":
+      return <div className="rounded-md bg-[#4b3147] px-4 py-8 text-center text-[#fbf8f4]"><p className="text-[9px] uppercase tracking-[0.18em] text-amber-200">A little something to keep</p><p className="display-heading mt-1 text-xl">Find the piece that feels like you</p><span className="mt-3 inline-block border-b border-amber-200 pb-1 text-[9px] uppercase tracking-wider">Explore the collection</span></div>
 
     case "testimonial":
       return (

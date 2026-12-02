@@ -42,11 +42,11 @@ export function HeroCopy() {
         Fashion jewellery
       </p>
 
-      <h1 className="display-heading text-4xl leading-[1.08] text-[var(--brand-cream)] sm:text-5xl lg:text-6xl">
+      <h2 className="display-heading text-4xl leading-[1.08] text-[var(--brand-cream)] sm:text-5xl lg:text-6xl">
         A Touch of Royalty.
         <br />
         <span className="accent-italic">A Lifetime of Beauty.</span>
-      </h1>
+      </h2>
 
       <p className="mt-5 max-w-md text-sm leading-relaxed text-[var(--brand-cream)]/75 sm:text-base">
         Explore earrings, necklaces and bangles for everyday wear, celebrations and gifting.
@@ -71,6 +71,7 @@ export function Hero({ children }: { children: ReactNode }) {
       className="jb-hero relative w-full overflow-hidden bg-[#4b3147]"
       aria-label="Featured collections"
     >
+      <h1 className="sr-only">Ratnavya fashion jewellery</h1>
       <div className="relative h-[78vh] min-h-[520px] w-full">
         <div className="absolute inset-0 bg-[radial-gradient(120%_120%_at_70%_10%,#7d5a74_0%,#4b3147_45%,#2a1a27_100%)]">
           <div className="ornament-band absolute inset-x-0 top-0 opacity-30" aria-hidden="true" />

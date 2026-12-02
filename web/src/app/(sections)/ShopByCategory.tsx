@@ -1,9 +1,7 @@
-"use client";
+import { getNavCategories } from "@/lib/home-data";
 import Image from "next/image";
 import Link from "next/link";
-import { useSelector } from "react-redux";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import type { RootState } from "@/redux/store/store";
 import type { CategoryData } from "@/types";
 
 const FALLBACKS = [
@@ -19,9 +17,8 @@ const FALLBACKS = [
  * Light, editorial category rail — circular medallions with a double gold
  * ring, serif captions and a soft pink halo behind the section.
  */
-export default function ShopByCategory() {
-  const navigation = useSelector((state: RootState) => state.ui.navigation);
-  const categories = ((navigation as { _data?: CategoryData[] })?._data ?? [])
+export default async function ShopByCategory() {
+  const categories = (await getNavCategories())
     .filter((cat) => cat?.name && cat?.slug)
     .slice(0, 6);
 

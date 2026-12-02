@@ -34,6 +34,7 @@ export interface OrderItem {
 }
 
 export interface OrderData {
+  notes?: { internal?: string; customer?: string };
   _id?: number | string;
   orderId: string;
   status: string;
@@ -43,6 +44,10 @@ export interface OrderData {
     email?: string;
     phone?: string;
     address?: string;
+    street?: string;
+    area?: string;
+    landmark?: string;
+    instructions?: string;
     city?: string;
     state?: string;
     pincode?: string;

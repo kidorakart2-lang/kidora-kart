@@ -9,7 +9,7 @@ export default function SimpleLoading({ type }: { type: string }) {
 
   if (type == "product") {
     return (
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         {Array.from({ length: 10 }, (_, index) => (
           <Skeleton key={index} className="w-full"></Skeleton>
         ))}
@@ -18,7 +18,7 @@ export default function SimpleLoading({ type }: { type: string }) {
   }
   if (type == "slider") {
     return (
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         {Array.from({ length: 4 }, (_, index) => (
           <Skeleton key={index} className="w-full"></Skeleton>
         ))}
@@ -39,6 +39,6 @@ export default function SimpleLoading({ type }: { type: string }) {
   }
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4"></div>
   );
 }

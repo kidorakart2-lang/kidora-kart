@@ -19,7 +19,7 @@ interface ProductListingResponse {
   _total?: number;
 }
 
-const PRODUCTS_PER_PAGE = 5;
+const PRODUCTS_PER_PAGE = 20;
 const MAX_PRODUCTS = 200;
 
 /**

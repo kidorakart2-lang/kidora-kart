@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/table";
 import type { OrderData } from "@/lib/types";
 import ManualFulfillment from "@/components/manual-fulfillment";
+import OrderManagement from "@/components/order-management";
 
 export default function OrdersPage() {
   const [cancelOrder, setCancelOrder] = useState<OrderData | null>(null);
@@ -74,18 +75,6 @@ export default function OrdersPage() {
       description: "Use cancel action instead",
     });
   };
-
-  if (isError) {
-    return (
-      <div className="p-6">
-        <ErrorState
-          title="Failed to load orders"
-          message={error instanceof Error ? error.message : "Could not fetch orders from the server."}
-          onRetry={() => queryClient.invalidateQueries({ queryKey: ["orders"] })}
-        />
-      </div>
-    );
-  }
 
   // ── Mutations ──
   const invalidateOrders = () => {
@@ -393,6 +382,18 @@ export default function OrdersPage() {
     },
   ];
 
+  if (isError) {
+    return (
+      <div className="p-6">
+        <ErrorState
+          title="Failed to load orders"
+          message={error instanceof Error ? error.message : "Could not fetch orders from the server."}
+          onRetry={() => queryClient.invalidateQueries({ queryKey: ["orders"] })}
+        />
+      </div>
+    );
+  }
+
   const statusOptions = [
     { value: "pending", label: "Pending" },
     { value: "confirmed", label: "Confirmed" },
@@ -651,7 +652,7 @@ export default function OrdersPage() {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {selectedOrder.status === "confirmed" && !selectedOrder.shipping?.manual && (
+              {selectedOrder.status === "confirmed" && selectedOrder.shipping?.shiprocketOrderId && !selectedOrder.shipping?.manual && (
                 <Button
                   size="sm"
                   onClick={() => handleShipWithShiprocket(selectedOrder)}
@@ -661,7 +662,7 @@ export default function OrdersPage() {
                   Ship with Shiprocket
                 </Button>
               )}
-              {selectedOrder.status !== "shipped" && selectedOrder.status !== "confirmed" && !selectedOrder.shipping?.manual && (
+              {selectedOrder.status === "processing" && selectedOrder.shipping?.shiprocketShipmentId && !selectedOrder.shipping?.manual && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -670,16 +671,6 @@ export default function OrdersPage() {
                 >
                   <Truck className="h-4 w-4 mr-1.5" />
                   Mark Shipped
-                </Button>
-              )}
-              {selectedOrder.status === "shipped" && (
-                <Button
-                  size="sm"
-                  onClick={() => handleMarkToDelivered(selectedOrder)}
-                  className="flex-1 min-w-[140px]"
-                >
-                  <CheckCircle className="h-4 w-4 mr-1.5" />
-                  Mark Delivered
                 </Button>
               )}
               {/* RTO / Cancel-or-RTO — shown when order has been shipped with Shiprocket but not delivered */}
@@ -746,7 +737,7 @@ export default function OrdersPage() {
                   {invoiceMutation.isPending ? "Generating..." : "Regen Invoice"}
                 </Button>
               )}
-              {selectedOrder.status !== "delivered" && (
+              {!["delivered", "cancelled", "refunded", "returned"].includes(selectedOrder.status) && (
                 <Button
                   variant="destructive"
                   size="sm"
@@ -758,7 +749,10 @@ export default function OrdersPage() {
               )}
             </div>
 
-            {selectedOrder.shipping?.manual && <ManualFulfillment order={selectedOrder}
+            <OrderManagement key={selectedOrder.orderId} order={selectedOrder}
+              onUpdated={(updated) => { setSelectedOrder(updated); invalidateOrders(); }} />
+
+            {(selectedOrder.shipping?.manual || !selectedOrder.shipping?.shiprocketShipmentId) && <ManualFulfillment order={selectedOrder}
               onUpdated={() => { invalidateOrders(); setDrawerOpen(false); setSelectedOrder(null); }} />}
 
             {/* RTO status badge if already initiated */}

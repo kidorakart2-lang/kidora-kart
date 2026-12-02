@@ -210,18 +210,18 @@ export default function DesktopNav({ categories }: DesktopNavProps) {
             isPages
               ? "mt-2 w-[min(560px,calc(100vw-2rem))]"
               : isSparse
-                ? "mt-1 w-[min(520px,calc(100vw-2rem))]"
-                : "mt-1 w-[min(1040px,calc(100vw-2rem))]"
+                ? "mt-1 w-[min(780px,calc(100vw-3rem))]"
+                : "mt-1 w-[min(1120px,calc(100vw-3rem))]"
           }`}
           onMouseEnter={clearCloseTimer}
           onMouseLeave={scheduleClose}
         >
           {isPages ? (
-            <div className="overflow-hidden rounded-[4px] border border-[var(--brand-gold)]/30 bg-[var(--brand-cream)] p-4 shadow-[0_24px_50px_-30px_rgba(74,37,66,0.4)]">
+            <div className="overflow-hidden rounded-[4px] border border-[var(--brand-gold)]/30 bg-[var(--brand-cream)] p-6 shadow-[0_24px_50px_-30px_rgba(74,37,66,0.4)]">
               <PagesPanel items={subCategories} onNavigate={closeMenu} />
             </div>
           ) : isSparse ? (
-            <div className="overflow-hidden rounded-[4px] border border-[var(--brand-gold)]/30 bg-[var(--brand-cream)] p-4 shadow-[0_24px_50px_-30px_rgba(74,37,66,0.4)]">
+            <div className="overflow-hidden rounded-[4px] border border-[var(--brand-gold)]/30 bg-[var(--brand-cream)] p-6 shadow-[0_24px_50px_-30px_rgba(74,37,66,0.4)]">
               <CompactPanel
                 category={active}
                 portrait={portrait}
@@ -262,12 +262,12 @@ function EditorialPanel({
   onNavigate: () => void;
 }) {
   return (
-    <div className="mx-auto grid max-w-[1040px] grid-cols-[140px_minmax(0,1fr)] gap-5 px-5 py-5 xl:grid-cols-[160px_minmax(0,1fr)_220px]">
+    <div className="mx-auto grid max-w-[1120px] grid-cols-[160px_minmax(0,1fr)_240px] gap-7 px-7 py-7">
       <aside className="border-r border-[var(--brand-gold)]/25 pr-4">
-        <p className="text-[8px] uppercase tracking-[0.22em] text-[var(--brand-gold-dark)]">
+        <p className="text-[10px] uppercase tracking-[0.22em] text-[var(--brand-gold-dark)]">
           Collections
         </p>
-        <ul className="mt-2 space-y-0.5">
+        <ul className="mt-4 space-y-2">
           {railCategories.map(({ cat, idx }) => {
             const isCurrent = idx === activeIdx;
             return (
@@ -276,7 +276,7 @@ function EditorialPanel({
                   href={urlPrefix(cat.slug)}
                   onMouseEnter={() => onHoverCategory(idx)}
                   onClick={onNavigate}
-                  className={`group flex items-center gap-2 py-1 text-[11px] tracking-[0.03em] transition-colors ${
+                  className={`group flex items-center gap-2 py-1 text-sm tracking-[0.03em] transition-colors ${
                     isCurrent
                       ? "text-[var(--brand-plum)]"
                       : "text-[var(--brand-ink)]/70 hover:text-[var(--brand-plum)]"
@@ -295,14 +295,14 @@ function EditorialPanel({
         </ul>
       </aside>
 
-      <section className="custom-scrollbar-thin max-h-[240px] overflow-y-auto pr-1">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-3 xl:grid-cols-3">
+      <section className="custom-scrollbar-thin max-h-[min(360px,60vh)] overflow-y-auto pr-1">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-4">
           {active.subCategories.map((sub, subIdx) => (
             <div key={sub._id ?? `${sub.slug}-${subIdx}`}>
               <Link
                 href={subcategoryHref(active.slug, sub.slug)}
                 onClick={onNavigate}
-                className="group flex items-center justify-between gap-2 border-b border-[var(--brand-gold)]/25 pb-1 text-[11.5px] font-medium text-[var(--brand-plum)]"
+                className="group flex items-center justify-between gap-2 border-b border-[var(--brand-gold)]/25 pb-1 text-sm font-medium text-[var(--brand-plum)]"
               >
                 <span>{sub.name}</span>
                 <ArrowUpRight
@@ -315,11 +315,11 @@ function EditorialPanel({
         </div>
       </section>
 
-      <aside className="hidden xl:block">
+      <aside className="block">
         <Link
           href={urlPrefix(active.slug)}
           onClick={onNavigate}
-          className="group relative block h-[220px] overflow-hidden rounded-[3px] bg-[var(--brand-surface)]"
+          className="group relative block h-[280px] overflow-hidden rounded-[3px] bg-[var(--brand-surface)]"
         >
           {portrait ? (
             <Image
@@ -368,26 +368,26 @@ function CompactPanel({
   onNavigate: () => void;
 }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_144px] gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)_240px] gap-7">
       <div>
-        <p className="text-[8px] uppercase tracking-[0.22em] text-[var(--brand-gold-dark)]">
+        <p className="text-[10px] uppercase tracking-[0.22em] text-[var(--brand-gold-dark)]">
           Explore the collection
         </p>
-        <ul className="mt-2 space-y-0.5">
+        <ul className="mt-4 space-y-2">
           {category.subCategories.map((sub) => (
             <li key={sub._id ?? sub.slug}>
               <Link
                 href={subcategoryHref(category.slug, sub.slug)}
                 onClick={onNavigate}
-                className="group flex items-center gap-2 rounded-[3px] px-1.5 py-1 transition-colors hover:bg-[var(--brand-rose)]/20"
+                className="group flex items-center gap-2 rounded-[3px] px-2 py-2 transition-colors hover:bg-[var(--brand-rose)]/20"
               >
-                <span className="relative size-8 shrink-0 overflow-hidden rounded-[2px] border border-[var(--brand-gold)]/15 bg-[var(--brand-rose)]/40">
+                <span className="relative size-12 shrink-0 overflow-hidden rounded-[2px] border border-[var(--brand-gold)]/15 bg-[var(--brand-rose)]/40">
                   {sub.image ? (
                     <Image
                       src={sub.image}
                       alt={sub.name}
                       fill
-                      sizes="32px"
+                      sizes="48px"
                       className="object-cover transition-transform duration-500 group-hover:scale-[1.06]"
                     />
                   ) : (
@@ -397,10 +397,10 @@ function CompactPanel({
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[11.5px] text-[var(--brand-plum)]">
+                  <span className="block truncate text-sm text-[var(--brand-plum)]">
                     {sub.name}
                   </span>
-                  <span className="mt-0.5 block text-[8px] uppercase tracking-[0.1em] text-[var(--muted-foreground)]">
+                  <span className="mt-0.5 block text-[10px] uppercase tracking-[0.1em] text-[var(--muted-foreground)]">
                     Shop collection
                   </span>
                 </span>
@@ -415,7 +415,7 @@ function CompactPanel({
         <Link
           href={urlPrefix(category.slug)}
           onClick={onNavigate}
-        className="mt-2 inline-flex items-center gap-1.5 border-b border-[var(--brand-gold)]/35 pb-0.5 text-[9px] uppercase tracking-[0.16em] text-[var(--brand-gold-dark)] transition-colors hover:text-[var(--brand-plum)]"
+        className="mt-5 inline-flex items-center gap-1.5 border-b border-[var(--brand-gold)]/35 pb-0.5 text-[9px] uppercase tracking-[0.16em] text-[var(--brand-gold-dark)] transition-colors hover:text-[var(--brand-plum)]"
         >
           View all {category.name}
           <ArrowRight size={12} />
@@ -425,14 +425,14 @@ function CompactPanel({
       <Link
         href={urlPrefix(category.slug)}
         onClick={onNavigate}
-        className="group relative block min-h-[144px] overflow-hidden rounded-[3px] bg-[var(--brand-surface)]"
+        className="group relative block min-h-[280px] overflow-hidden rounded-[3px] bg-[var(--brand-surface)]"
       >
         {portrait ? (
           <Image
             src={portrait}
             alt={category.name}
             fill
-            sizes="144px"
+            sizes="240px"
             className="object-cover transition-transform duration-700 group-hover:scale-[1.04]"
           />
         ) : (
@@ -444,13 +444,13 @@ function CompactPanel({
         )}
         <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(42,19,38,0.02)_25%,rgba(42,19,38,0.85)_100%)]" />
           <span className="absolute inset-x-3 bottom-3 text-[var(--brand-cream)]">
-          <span className="block text-[8px] uppercase tracking-[0.26em] text-[var(--brand-cream)]/65">
+          <span className="block text-[10px] uppercase tracking-[0.26em] text-[var(--brand-cream)]/65">
             The edit
           </span>
           <span className="mt-1 block font-display text-xl leading-tight">
             {category.name}
           </span>
-          <span className="mt-2 inline-flex items-center gap-1.5 border-b border-[var(--brand-gold)]/50 pb-0.5 text-[9px] uppercase tracking-[0.2em] text-[var(--brand-gold)]">
+          <span className="mt-5 inline-flex items-center gap-1.5 border-b border-[var(--brand-gold)]/50 pb-0.5 text-[9px] uppercase tracking-[0.2em] text-[var(--brand-gold)]">
             Discover
             <ArrowRight
               size={10}

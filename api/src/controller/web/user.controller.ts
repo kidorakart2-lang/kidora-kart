@@ -379,7 +379,7 @@ export const updateProfile = async (
 
     const profileData = user.toObject();
     const { createdAt, updatedAt, deletedAt, password, googleId, emailIdentity, ...rest } = profileData;
-    return success(res, rest, "User profile updated successfully");
+    return success(res, { ...rest, hasGoogleSignIn: Boolean(googleId) }, "User profile updated successfully");
   } catch (error) {
     logger.error({ err: error }, "Update profile error");
     return fail(res, "Internal Server Error", 500);
@@ -727,7 +727,7 @@ export const googleAuthCallback = async (req: Request, res: Response): Promise<R
       password, googleId: _googleId, emailIdentity, createdAt, updatedAt, deletedAt, ...cleanData
     } = user.toObject();
     const token = await setSessionCookies(res, user, "user");
-    return success(res, { user: cleanData, returnTo: flow.returnTo, linked: Boolean(flow.linkUserId) },
+    return success(res, { user: { ...cleanData, hasGoogleSignIn: Boolean(_googleId) }, returnTo: flow.returnTo, linked: Boolean(flow.linkUserId) },
       flow.linkUserId ? "Gmail linked to your account" : "Signed in", 200, { _token: token });
   } catch (error) {
     if (isDuplicateKey(error)) return errorReply("This address is already linked to an account. Please sign in again.", 409);

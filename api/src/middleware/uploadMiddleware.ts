@@ -35,7 +35,7 @@ const upload = multer({
   storage,
   limits: {
     fileSize: 5 * 1024 * 1024, // 5MB per file (reduced from 10MB)
-    files: 15, // one cover, up to nine gallery photos and five gift photos
+    files: 46, // up to ten colours with four photos, one legacy cover and five gift photos
   },
   fileFilter,
 });
@@ -44,7 +44,7 @@ const upload = multer({
 export const uploadAvatar = upload.single("avatar");
 export const uploadProduct = upload.fields([
   { name: "image", maxCount: 1 },
-  { name: "images", maxCount: 9 }, // reduced from 10 to respect total files limit
+  { name: "images", maxCount: 40 },
   { name: "giftImages", maxCount: 5 },
 ]);
 export const uploadSingle = upload.single("image");

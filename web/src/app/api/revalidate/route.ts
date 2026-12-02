@@ -1,6 +1,7 @@
-import { revalidateTag } from "next/cache";
+import { revalidateTag, revalidatePath } from "next/cache";
 import { type NextRequest, NextResponse } from "next/server";
 import type { RevalidateRequest, RevalidateResponse } from "@/lib/revalidation-tags";
+import { serverFetch } from "@/lib/server-fetch";
 
 // ── Version stamp for React Query client cache invalidation ──────────
 //
@@ -23,39 +24,7 @@ interface VersionResponse {
 
 // ── Tag → cacheLife profile mapping ────────────────────────────────
 //
-// When a tag is invalidated, the next fetch for that resource uses the
-// corresponding cacheLife profile to determine stale/revalidate/expire
-// timing.  Tags not listed here fall back to the "max" profile.
-
-const TAG_PROFILES: Record<string, string> = {
-  products: "products",
-  product: "products",          // for product:{id} scoped tags
-  homepage: "homepage",
-  categories: "categories",
-  category: "categories",       // for category:{slug} scoped tags
-  filters: "filters",
-  faq: "faq",
-  testimonials: "testimonials",
-  search: "search",
-  "best-sellers": "best-sellers",
-  "flash-sale": "best-sellers",   // same cadence as best-sellers
-  tabs: "tabs",
-  navigation: "navigation",
-  "product-faq": "faq",            // same cadence as faq
-  "featured-products": "best-sellers",
-  brand: "max",                   // brand:{slug} — no dedicated profile yet
-};
-
-/**
- * Pick the best matching cacheLife profile for a tag.
- * Scoped tags like `product:abc123` use the base profile (e.g., "products").
- */
-function profileForTag(tag: string): string {
-  const base = tag.split(":")[0];
-  return TAG_PROFILES[base] ?? "max";
-}
-
-// ── Environment ─────────────────────────────────────────────────────
+// Admin changes expire tagged data immediately on the next request.
 
 const AUTH_TOKEN = process.env.REVALIDATE_SECRET ?? "";
 
@@ -94,10 +63,15 @@ function serverError(error: string): NextResponse<RevalidateResponse> {
 // changes and invalidate React Query caches.
 
 export async function GET(): Promise<NextResponse<VersionResponse>> {
-  return NextResponse.json({
-    version: cacheVersion,
-    updatedAt: versionUpdatedAt,
-  });
+  try {
+    const response = await serverFetch("/api/website/cache-version", { cache: "no-store" });
+    if (!response.ok) throw new Error("Cache revision unavailable");
+    return NextResponse.json(await response.json(), { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json({ version: cacheVersion, updatedAt: versionUpdatedAt }, {
+      status: 503, headers: { "Cache-Control": "no-store" },
+    });
+  }
 }
 
 // ── POST handler ────────────────────────────────────────────────────
@@ -155,9 +129,8 @@ export async function POST(request: NextRequest) {
   const errors: string[] = [];
 
   for (const tag of uniqueTags) {
-    const profile = profileForTag(tag);
     try {
-      revalidateTag(tag, profile);
+      revalidateTag(tag, { expire: 0 });
       revalidated.push(tag);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -166,6 +139,7 @@ export async function POST(request: NextRequest) {
   }
 
   // 5. Bump version stamp for React Query client cache invalidation ---
+  if (uniqueTags.includes("homepage")) revalidatePath("/");
   cacheVersion++;
   versionUpdatedAt = new Date().toISOString();
 

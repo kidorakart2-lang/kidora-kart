@@ -97,7 +97,7 @@ export default function TabProducts({
                 value={key}
                 className="m-0 animate-in fade-in-0 duration-700"
               >
-                <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-4">
                   {data?.[key]?.map((p) => (
                     <div key={p._id}>
                       <ProductCard data={p} />

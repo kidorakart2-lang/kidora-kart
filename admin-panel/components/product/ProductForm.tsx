@@ -45,8 +45,6 @@ interface ProductFormProps {
   setSelectedSubCategory: (v: string[]) => void;
   selectedColors: string[];
   setSelectedColors: (v: string[]) => void;
-  removeImagesUrl: string[];
-  toggleRemoveImagesUrl: (url: string) => void;
   removeGiftImagesUrl: string[];
   toggleRemoveGiftImagesUrl: (url: string) => void;
   categories: { _id: string; name: string }[];
@@ -54,11 +52,7 @@ interface ProductFormProps {
   colors: { _id: string; name: string; code: string }[];
   tagLoading: boolean;
   handleAutoTag: () => void;
-  handleMainImageChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  handleAdditionalImageChange: (e: React.ChangeEvent<HTMLInputElement>, index: number) => void;
   handleGiftImageChange: (e: React.ChangeEvent<HTMLInputElement>, index: number) => void;
-  removeMainImage: () => void;
-  removeAdditionalImage: (index: number) => void;
   removeGiftImage: (index: number) => void;
   isMobile: boolean;
   isSaving: boolean;
@@ -95,13 +89,10 @@ export default function ProductForm({
   selectedSubCategory, setSelectedSubCategory,
   selectedColors, setSelectedColors,
 
-  removeImagesUrl, toggleRemoveImagesUrl,
   removeGiftImagesUrl, toggleRemoveGiftImagesUrl,
   categories, subCategories, colors,
   tagLoading, handleAutoTag,
-  handleMainImageChange, handleAdditionalImageChange,
   handleGiftImageChange,
-  removeMainImage, removeAdditionalImage,
   removeGiftImage,
   isMobile, isSaving, editingProduct, closeDrawer, handleSubmit,
 }: ProductFormProps) {
@@ -109,55 +100,44 @@ export default function ProductForm({
   const u = (val: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setFormData({ ...formData, [val]: e.target.value });
 
-  const galleryChoices = [
-    ...(formData.mainImagePreview ? [{ ref: formData.mainImage ? "@main" : formData.mainImagePreview, preview: formData.mainImagePreview }] : []),
-    ...formData.additionalImagePreviews.flatMap((preview, slot) =>
-      preview && !removeImagesUrl.includes(preview)
-        ? [{ ref: formData.additionalImages[slot] ? `@additional:${slot}` : preview, preview }]
-        : []),
-  ];
-  const changeGallery = (colorId: string, images: string[]) =>
-    setFormData((previous) => ({
-      ...previous,
-      colorGalleries: [
-        ...previous.colorGalleries.filter((entry) => entry.colorId !== colorId),
-        ...(images.length ? [{ colorId, images }] : []),
-      ],
-    }));
-
-  const addColorPhotos = (colorId: string, event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.currentTarget.files ?? []);
-    event.currentTarget.value = "";
+  const colorImageLimit = 4;
+  const changeColorPhoto = (colorId: string, position: number, file: File | null) => {
     setGalleryUploadError("");
-    if (!files.length) return;
-    const freeSlots = formData.additionalImages
-      .map((file, slot) => !file && !formData.additionalImagePreviews[slot] ? slot : -1)
-      .filter((slot) => slot >= 0);
-    if (files.length > freeSlots.length) {
-      setGalleryUploadError(`Choose up to ${freeSlots.length} more product photos. Remove an unused gallery photo to make room.`);
+    if (file && (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 5 * 1024 * 1024)) {
+      setGalleryUploadError("Choose a JPG, PNG or WebP image up to 5 MB.");
       return;
     }
-    const uploads = files.map((file, index) => ({
-      file, slot: freeSlots[index]!, preview: URL.createObjectURL(file),
-    }));
     setFormData((previous) => {
       const additionalImages = [...previous.additionalImages];
       const additionalImagePreviews = [...previous.additionalImagePreviews];
-      for (const upload of uploads) {
-        additionalImages[upload.slot] = upload.file;
-        additionalImagePreviews[upload.slot] = upload.preview;
+      const images = [...(previous.colorGalleries.find((entry) => entry.colorId === colorId)?.images ?? [])];
+      const oldRef = images[position];
+      if (oldRef?.startsWith("@additional:")) {
+        const oldSlot = Number(oldRef.split(":")[1]);
+        if (additionalImagePreviews[oldSlot]?.startsWith("blob:")) URL.revokeObjectURL(additionalImagePreviews[oldSlot]);
+        additionalImages[oldSlot] = null;
+        additionalImagePreviews[oldSlot] = "";
       }
-      const current = previous.colorGalleries.find((entry) => entry.colorId === colorId)?.images ?? [];
-      const added = uploads.map(({ slot }) => `@additional:${slot}`);
-      return {
-        ...previous, additionalImages, additionalImagePreviews,
+      if (file) {
+        let slot = additionalImagePreviews.findIndex((preview, index) => !preview && !additionalImages[index]);
+        if (slot < 0) slot = additionalImages.length;
+        additionalImages[slot] = file;
+        additionalImagePreviews[slot] = URL.createObjectURL(file);
+        images[position] = `@additional:${slot}`;
+      } else {
+        images.splice(position, 1);
+      }
+      return { ...previous, additionalImages, additionalImagePreviews,
         colorGalleries: [
           ...previous.colorGalleries.filter((entry) => entry.colorId !== colorId),
-          { colorId, images: [...current, ...added] },
+          { colorId, images: images.filter(Boolean).slice(0, colorImageLimit) },
         ],
       };
     });
   };
+  const previewFor = (ref?: string) => !ref ? "" : ref === "@main"
+    ? formData.mainImagePreview : ref.startsWith("@additional:")
+      ? formData.additionalImagePreviews[Number(ref.split(":")[1])] : ref;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-0">
@@ -419,120 +399,40 @@ export default function ProductForm({
         </div>
       </FormSection>
 
-      {/* Section 8: Product Images */}
-      <FormSection title="Product Images" defaultOpen={!isMobile}>
-        <div className="space-y-6 pb-4">
-          <div className="space-y-2">
-            <Label>Main Image *</Label>
-            <div className="flex items-center justify-center w-full">
-              <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer bg-muted hover:bg-accent transition">
-                <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                  <Cloud />
-                  <p className="mb-2 text-sm text-muted-foreground">Click to upload</p>
-                  <p className="text-xs text-muted-foreground">PNG, JPG, JPEG</p>
-                </div>
-                <input type="file" className="hidden" accept="image/*" onChange={handleMainImageChange} />
-              </label>
-            </div>
-            {formData.mainImagePreview && (
-              <div className="relative w-20 h-20">
-                <img src={formData.mainImagePreview} alt="Main" className="w-full h-full object-cover rounded" />
-                <button type="button" onClick={removeMainImage} className="absolute -top-2 -right-2 bg-destructive text-white rounded-full p-1 hover:bg-destructive/90"><X className="w-4 h-4" /></button>
-              </div>
-            )}
-          </div>
-          <div className="space-y-2">
-            <Label>Additional Images</Label>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-4">
-              {formData.additionalImages?.map((_, index) => (
-                <div key={index} className="flex flex-col items-center gap-2">
-                  <label className="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-lg cursor-pointer bg-muted hover:bg-accent transition">
-                    <div className="flex flex-col items-center justify-center"><Cloud /><p className="text-xs text-muted-foreground mt-1">Image {index + 1}</p></div>
-                    <input type="file" className="hidden" accept="image/*" onChange={(e) => handleAdditionalImageChange(e, index)} />
-                  </label>
-                  {formData.additionalImagePreviews[index] && (
-                    <div className="relative w-16 h-16">
-                      <img src={formData.additionalImagePreviews[index]} alt={`Additional ${index + 1}`} className="w-full h-full object-cover rounded" />
-                      <button type="button" onClick={() => removeAdditionalImage(index)} className="absolute -top-2 -right-2 bg-destructive text-white rounded-full p-1 hover:bg-destructive/90"><X className="w-3 h-3" /></button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-          {formData.additionalImagePreviews?.some((url) => url?.startsWith(`https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.ratnavya.in"}/`)) && (
-            <div className="space-y-2">
-              <Label>Images to Remove</Label>
-              <div className="flex flex-col space-y-2">
-                {formData.additionalImagePreviews?.map((url, index) =>
-                  url?.startsWith(`https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.ratnavya.in"}/`) && (
-                    <div key={index} className="flex items-center space-x-2">
-                      <input type="text" value={url} readOnly className="flex-1 border border-input rounded px-2 py-1 bg-background text-sm" />
-                      <button type="button" onClick={() => toggleRemoveImagesUrl(url)} className="bg-destructive text-white rounded px-2 py-1 text-sm hover:bg-destructive/90">
-                        {removeImagesUrl.includes(url) ? "Undo" : "Remove"}
-                      </button>
-                    </div>
-                  )
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      </FormSection>
-
-      {/* Section 9: Gift Images */}
-      <FormSection title="Photos by colour" defaultOpen={!isMobile}>
-        <div className="space-y-5 pb-4">
-          <p className="text-sm text-muted-foreground">Choose photos for each colour in display order. The first photo becomes its cover. Colours with no selection use the product gallery.</p>
-          {selectedColors.map((colorId) => {
-            const color = colors.find((item) => item._id === colorId);
-            const selected = formData.colorGalleries.find((entry) => entry.colorId === colorId)?.images ?? [];
-            return (
-              <div key={colorId} className="rounded-lg border p-3 space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <h4 className="font-medium">{color?.name ?? "Colour"}</h4>
-                  <div className="flex items-center gap-2">
-                    <Label htmlFor={`color-photo-${colorId}`} className="cursor-pointer rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
-                      Upload for {color?.name ?? "colour"}
-                    </Label>
-                    <input id={`color-photo-${colorId}`} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only"
-                      aria-label={`Upload photos for ${color?.name ?? "colour"}`} onChange={(event) => addColorPhotos(colorId, event)} />
-                    {selected.length > 0 && <Button type="button" size="sm" variant="ghost" onClick={() => changeGallery(colorId, [])}>Clear</Button>}
-                  </div>
-                </div>
-                <p className="text-xs text-muted-foreground">Photos uploaded here are assigned to this colour and added to the product gallery.</p>
-                {galleryUploadError && <p role="alert" className="text-xs text-destructive">{galleryUploadError}</p>}
-                <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
-                  {galleryChoices.map(({ ref, preview }) => {
-                    const position = selected.indexOf(ref);
-                    return (
-                      <button key={ref} type="button" aria-pressed={position >= 0}
-                        aria-label={`${position >= 0 ? "Remove" : "Add"} photo for ${color?.name ?? "colour"}`}
-                        onClick={() => changeGallery(colorId, position >= 0 ? selected.filter((item) => item !== ref) : [...selected, ref])}
-                        className={`relative aspect-square rounded-md border-2 overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 ${position >= 0 ? "border-primary" : "border-border"}`}>
-                        <img src={preview} alt="" className="h-full w-full object-cover" />
-                        {position >= 0 && <span className="absolute bottom-1 right-1 rounded bg-background px-2 text-xs font-semibold">{position + 1}</span>}
-                      </button>
-                    );
+      {selectedColors.length > 0 && (
+        <FormSection title="Photos by colour" defaultOpen>
+          <div className="space-y-5 pb-4">
+            <p className="text-sm text-muted-foreground">Add up to four photos per colour. The first photo is its cover; the first selected colour supplies the product cover.</p>
+            {galleryUploadError && <p role="alert" className="text-sm text-destructive">{galleryUploadError}</p>}
+            {selectedColors.map((colorId) => {
+              const color = colors.find((item) => item._id === colorId);
+              const selected = formData.colorGalleries.find((entry) => entry.colorId === colorId)?.images ?? [];
+              return <section key={colorId} className="space-y-3 rounded-lg border p-4" aria-label={`${color?.name ?? "Colour"} photos`}>
+                <h4 className="flex items-center gap-2 font-medium"><span className="size-4 rounded-full border" style={{ backgroundColor: color?.code }} />{color?.name ?? "Colour"}</h4>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {Array.from({ length: colorImageLimit }, (_, position) => {
+                    const preview = previewFor(selected[position]);
+                    return <div key={position} className="space-y-2">
+                      <label className="relative flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-md border-2 border-dashed bg-muted transition-colors hover:border-primary focus-within:ring-2 focus-within:ring-primary">
+                        {preview ? <img src={preview} alt={`${color?.name ?? "Colour"} photo ${position + 1}`} className="absolute inset-0 h-full w-full object-cover" />
+                          : <span className="flex flex-col items-center gap-2 text-xs text-muted-foreground"><Cloud className="size-5" />{position === 0 ? "Cover photo" : `Photo ${position + 1}`}</span>}
+                        <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={isSaving}
+                          aria-label={`${preview ? "Replace" : "Upload"} ${color?.name ?? "colour"} photo ${position + 1}`}
+                          onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) changeColorPhoto(colorId, position, file); event.currentTarget.value = ""; }} />
+                      </label>
+                      {preview && <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs text-muted-foreground">{position === 0 ? "Cover" : `Photo ${position + 1}`}</span>
+                        <button type="button" disabled={isSaving} onClick={() => changeColorPhoto(colorId, position, null)} aria-label={`Remove ${color?.name ?? "colour"} photo ${position + 1}`} className="rounded p-1 text-destructive"><X className="size-4" /></button>
+                      </div>}
+                    </div>;
                   })}
                 </div>
-                {selected.length > 1 && (
-                  <div className="flex flex-wrap gap-2">
-                    {selected.slice(1).map((ref, index) => (
-                      <Button key={ref} type="button" size="sm" variant="outline"
-                        onClick={() => {
-                          const next = [...selected];
-                          [next[index], next[index + 1]] = [next[index + 1], next[index]];
-                          changeGallery(colorId, next);
-                        }}>Move photo {index + 2} earlier</Button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </FormSection>
+              </section>;
+            })}
+          </div>
+        </FormSection>
+      )}
+      {selectedColors.length > 0 && formData.isGift && (
       <FormSection title="Gift Images" defaultOpen={!isMobile}>
         <div className="space-y-4 pb-4">
           <p className="text-sm text-muted-foreground">Upload images related to gift packaging / presentation. Displayed below the product description.</p>
@@ -571,6 +471,8 @@ export default function ProductForm({
           )}
         </div>
       </FormSection>
+
+      )}
 
       {/* Form Actions */}
       <div className="flex justify-end space-x-4 py-4">

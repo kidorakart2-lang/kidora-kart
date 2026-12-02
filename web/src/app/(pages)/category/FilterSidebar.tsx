@@ -1,4 +1,5 @@
 "use client";
+import * as Dialog from "@radix-ui/react-dialog";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
@@ -106,17 +107,12 @@ export default function FilterSidebar({ color }: FilterSidebarProps) {
   }, [dispatch, isOpen]);
 
   return (
-    <>
-      {/* Backdrop keeps the filter drawer modal on both desktop and mobile. */}
-      <div
-        className={`fixed inset-0 bg-black/50 backdrop-blur-sm z-[1500] transition-opacity duration-300 ${
-          isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
-        }`}
-        onClick={handleOverlayClick}
-      />
+    <Dialog.Root open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Dialog.Portal>
+      <Dialog.Overlay className="fixed inset-0 z-[1500] bg-black/50 backdrop-blur-sm" />
 
       {/* Sidebar */}
-      <div
+      <Dialog.Content
         className={`
           fixed inset-y-0 left-0 z-[1501]
           w-[min(20rem,88vw)] bg-background shadow-2xl
@@ -128,20 +124,17 @@ export default function FilterSidebar({ color }: FilterSidebarProps) {
               : "-translate-x-full"
           }
         `}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="product-filter-title"
-        aria-hidden={!isOpen}
-        inert={!isOpen}
+        aria-describedby={undefined}
       >
         {/* Header */}
         <div className="border-b p-4 ">
           <div className="flex items-center justify-between">
-            <h2 id="product-filter-title" className="text-xl font-bold text-brand-900">Filters</h2>
+            <Dialog.Title asChild><h2 id="product-filter-title" className="text-xl font-bold text-brand-900">Filters</h2></Dialog.Title>
             <Button
               variant="ghost"
               size="icon"
               className="hover:bg-brand-100 transition-colors"
+              aria-label="Close filters"
               onClick={onClose}
             >
               <X className="h-5 w-5 text-brand-700" />
@@ -262,7 +255,8 @@ export default function FilterSidebar({ color }: FilterSidebarProps) {
 
 
         </div>
-      </div>
-    </>
+      </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

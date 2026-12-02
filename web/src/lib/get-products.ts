@@ -9,7 +9,7 @@ export async function getProducts(q: string) {
 
   try {
     const response = await serverFetch(
-      `/api/website/product/get-by-search?search=${q}&limit=8`,
+      `/api/website/product/get-by-search?search=${encodeURIComponent(q)}&limit=8`,
       { timeout: 5000 },
     );
     if (!response.ok) return [];

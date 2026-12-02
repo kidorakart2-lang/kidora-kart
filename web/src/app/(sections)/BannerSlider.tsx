@@ -46,7 +46,7 @@ export default function BannerSlider({ slides, overlay }: BannerSliderProps) {
               sizes="100vw"
             />
             {/* Plum scrim so the copy stays legible over any photograph */}
-            <div className="absolute inset-0 bg-[linear-gradient(90deg,#4b3147_0%,rgba(75,49,71,0.88)_34%,rgba(75,49,71,0.35)_62%,rgba(75,49,71,0.05)_100%)]" />
+            {!slide.hideTextButton && <div className="absolute inset-0 bg-[linear-gradient(90deg,#4b3147_0%,rgba(75,49,71,0.88)_34%,rgba(75,49,71,0.35)_62%,rgba(75,49,71,0.05)_100%)]" />}
             {overlay && !slide.hideTextButton && (
               <div className="pointer-events-none absolute inset-0 z-10 flex items-center">
                 {overlay}

@@ -5,6 +5,8 @@ import { Hero, HeroCopy } from "./DefaultBanner";
 import WhyChooseUs from "./WhyChooseUs";
 import ProductsTab from "./ProductsTab";
 import ProductGrid from "./ProductGrid";
+import { getProducts } from "@/lib/get-products";
+import type { ProductData } from "@/types";
 import {
   getHomeSections,
   getWebsiteBanners,
@@ -13,9 +15,6 @@ import {
   type HomeSection,
 } from "@/lib/home-data";
 
-const Slider = dynamic(() => import("./Slider"), {
-  loading: () => <div className="h-96 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
-});
 const Testimonial = dynamic(() => import("./Testimonial"), {
   loading: () => <div className="h-80 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
 });
@@ -40,6 +39,11 @@ const VideoSection = dynamic(() => import("./VideoSection").then((m) => ({ defau
 const BentoGrid = dynamic(() => import("@/components/bento"), {
   loading: () => <div className="h-64 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
 });
+const MarqueeStrip = dynamic(() => import("./MarqueeStrip"));
+const ShopByCategory = dynamic(() => import("./ShopByCategory"));
+const AboutStory = dynamic(() => import("./AboutStory"));
+const SignatureEdit = dynamic(() => import("./SignatureEdit"));
+const ClosingCta = dynamic(() => import("./ClosingCta"));
 
 
 
@@ -106,21 +110,13 @@ async function DynamicSection({ section }: { section: HomeSection }) {
         />
       );
 
-    case "product-slider": {
-      const source = (cfg.productSource as string) ?? "new-arrivals";
-      const limit = (cfg.limit as string) ?? "10";
-      const heading = (cfg.heading as string) ?? "";
-      const products = await fetchProducts(source, parseInt(limit, 10));
-      if (!products || products.length === 0) return null;
-      return <Slider data={products} heading={heading} />;
-    }
-
+    case "product-slider":
     case "product-grid": {
       const source = (cfg.productSource as string) ?? "new-arrivals";
       const limit = Math.min(16, Math.max(1, Number(cfg.limit) || 8));
-      const heading = (cfg.heading as string) ?? "Shop the collection";
+      const heading = (cfg.heading as string) ?? "";
       const products = await fetchProducts(source, limit);
-      if (!products?.length) return null;
+      if (!products || products.length === 0) return null;
       return <ProductGrid data={products} heading={heading} limit={limit} />;
     }
 
@@ -137,6 +133,25 @@ async function DynamicSection({ section }: { section: HomeSection }) {
 
     case "why-choose-us":
       return <WhyChooseUs />;
+
+    case "marquee":
+      return <MarqueeStrip />;
+
+    case "shop-by-category":
+      return <ShopByCategory />;
+
+    case "about-story":
+      return <AboutStory />;
+
+    case "signature-edit": {
+      const products = (await getProducts("necklace")) as ProductData[];
+      const unique = Array.from(new Map(products.map((product) => [product._id, product])).values());
+      if (!unique.length) return null;
+      return <SignatureEdit products={unique} />;
+    }
+
+    case "closing-cta":
+      return <ClosingCta />;
 
     case "testimonial": {
       const testimonials = await fetchTestimonials();

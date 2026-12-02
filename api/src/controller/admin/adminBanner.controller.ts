@@ -1,3 +1,4 @@
+import { invalidateStorefront } from "../../lib/storefrontCache.js";
 import type { Request, Response } from "express";
 import type { FilterQuery } from "mongoose";
 import bannerModal from "../../models/banner.js";
@@ -41,6 +42,7 @@ export const createBanner = async (
 
     const banner = await bannerModal.create(data);
     cache.del("bannerData");
+    await invalidateStorefront(["homepage"]);
     res.status(201).json({
       _status: true,
       _message: "Banner Created Successfully",
@@ -167,6 +169,7 @@ export const updateBanner = async (
     );
 
     cache.del("bannerData");
+    await invalidateStorefront(["homepage"]);
     res.status(200).json({
       _status: !!banner,
       _message: banner ? "Banner Updated Successfully" : "Banner Not Found",
@@ -195,6 +198,7 @@ export const deleteBanner = async (
       // Already soft-deleted → permanently delete
       await bannerModal.findByIdAndDelete(req.params.id);
       cache.del("bannerData");
+    await invalidateStorefront(["homepage"]);
       res.status(200).json({ _status: true, _message: "Banner Permanently Deleted", _data: null });
       return;
     }
@@ -204,6 +208,7 @@ export const deleteBanner = async (
       { new: true },
     );
     cache.del("bannerData");
+    await invalidateStorefront(["homepage"]);
     res.status(200).json({
       _status: true,
       _message: "Banner Deleted Successfully",
@@ -323,6 +328,7 @@ export const restore = async (
       { $set: { deletedAt: null } },
     );
     cache.del("bannerData");
+    await invalidateStorefront(["homepage"]);
     res.status(200).json({
       _status: true,
       _message: "Banner restored successfully",
@@ -347,6 +353,7 @@ export const changeStatus = async (
       [{ $set: { status: { $not: "$status" } } }],
     );
     cache.del("bannerData");
+    await invalidateStorefront(["homepage"]);
     res.status(200).json({
       _status: true,
       _message: "Status Changed Successfully",

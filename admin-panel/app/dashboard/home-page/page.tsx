@@ -93,6 +93,7 @@ function saveSections(sections: HomeSection[]) {
 export default function HomePagePage() {
   const [sections, setSections] = useState<HomeSection[]>([])
   const [saving, setSaving] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [addDialogOpen, setAddDialogOpen] = useState(false)
   const [editingSection, setEditingSection] = useState<HomeSection | null>(null)
@@ -318,6 +319,13 @@ export default function HomePagePage() {
         <div className="flex items-center gap-2">
           <Button onClick={() => setAddDialogOpen(true)} variant="outline"><Plus className="h-4 w-4 mr-2" />Add Section</Button>
           <Button variant="secondary" onClick={() => setPreviewOpen(true)}><Monitor className="h-4 w-4 mr-2" />Preview</Button>
+          <Button variant="outline" disabled={refreshing} onClick={async () => {
+            setRefreshing(true)
+            try {
+              const result = await invalidateCache(["homepage"])
+              if (result.success) toast({ title: "Storefront refreshed" })
+            } finally { setRefreshing(false) }
+          }}>{refreshing ? "Refreshing…" : "Refresh storefront"}</Button>
           <Button onClick={handleSaveAll} disabled={saving || saveMutation.isPending}>
             {saving || saveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
             Save All

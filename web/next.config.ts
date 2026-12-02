@@ -46,24 +46,6 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/category/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=300, stale-while-revalidate=3600",
-          },
-        ],
-      },
-      {
-        source: "/product-details/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=300, stale-while-revalidate=3600",
-          },
-        ],
-      },
-      {
         source: "/(contact-us|faq|our-policy)",
         headers: [
           {
@@ -73,34 +55,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=900, stale-while-revalidate=3600",
-          },
-        ],
-      },
-      {
         source: "/(cart|checkout|order-success|profile|order-track|login|signup)",
         headers: [
           {
             key: "Cache-Control",
             value: "private, no-cache, no-store, must-revalidate",
-          },
-        ],
-      },
-      // Allow the admin panel (cross-origin) to call the revalidation endpoint.
-      // The endpoint is already protected by Bearer token auth, so we can be
-      // permissive with the allowed origin.
-      {
-        source: "/api/revalidate",
-        headers: [
-          { key: "Access-Control-Allow-Origin", value: "*" },
-          { key: "Access-Control-Allow-Methods", value: "POST, OPTIONS" },
-          {
-            key: "Access-Control-Allow-Headers",
-            value: "Content-Type, Authorization",
           },
         ],
       },

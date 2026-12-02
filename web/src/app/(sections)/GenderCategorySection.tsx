@@ -1,6 +1,4 @@
-"use client";
-import { useSelector } from "react-redux";
-import type { RootState } from "@/redux/store/store";
+import { getNavCategories } from "@/lib/home-data";
 import type { CategoryData, SubCategoryData } from "@/types";
 import Image from "next/image";
 import Link from "next/link";
@@ -12,13 +10,12 @@ interface GenderCategorySectionProps {
   selectedItemIds?: string[];
 }
 
-export default function GenderCategorySection({
+export default async function GenderCategorySection({
   heading,
   sourceType,
   selectedItemIds,
 }: GenderCategorySectionProps) {
-  const navigation = useSelector((state: RootState) => state.ui.navigation);
-  const categories = (navigation as { _data?: CategoryData[] })?._data ?? [];
+  const categories = await getNavCategories();
 
   if (sourceType && selectedItemIds && selectedItemIds.length > 0) {
     const displayItems: { _id: string; name: string; image: string; slug: string }[] = [];

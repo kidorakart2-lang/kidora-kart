@@ -17,5 +17,6 @@ export interface UserDetails {
   avatar?: string;
   gender?: string;
   isEmailVerified?: boolean;
+  hasGoogleSignIn?: boolean;
   address?: UserAddress;
 }

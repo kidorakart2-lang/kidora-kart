@@ -91,7 +91,7 @@ export default function Loading() {
       {/* Related Products */}
       <div className="mb-16">
         <Skeleton className="h-8 w-48 mb-6" />
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
           {[1, 2, 3, 4].map((item) => (
             <div key={item} className="space-y-2">
               <Skeleton className="aspect-square w-full rounded-lg" />

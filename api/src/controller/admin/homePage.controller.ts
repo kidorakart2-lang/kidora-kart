@@ -1,3 +1,4 @@
+import { invalidateStorefront } from "../../lib/storefrontCache.js";
 import type { Request, Response } from "express";
 import homePage from "../../models/homePage.js";
 import cache from "../../lib/cache.js";
@@ -101,6 +102,11 @@ const SECTION_SCHEMAS: Record<string, { fields: SectionSchema; titleRequired?: b
   "testimonial": {
     fields: {},
   },
+  "marquee": { fields: {} },
+  "shop-by-category": { fields: {} },
+  "about-story": { fields: {} },
+  "signature-edit": { fields: {} },
+  "closing-cta": { fields: {} },
   // ── Promo banner ──
   // Form saves: heading, buttonText, selectedBannerId, bannerImage, bannerLinkData, bannerSearch
   "promo-banner": {
@@ -260,6 +266,7 @@ export const update = async (req: Request, res: Response): Promise<void> => {
       { new: true, upsert: true },
     );
     cache.del(CACHE_KEY);
+    await invalidateStorefront(["homepage"]);
     const sectionCount = page?.sections?.length ?? 0;
     success(res, page, `Home page updated successfully with ${sectionCount} section${sectionCount !== 1 ? "s" : ""}`);
   } catch (err) {
@@ -291,6 +298,7 @@ export const addSection = async (req: Request, res: Response): Promise<void> => 
       { new: true, upsert: true },
     );
     cache.del(CACHE_KEY);
+    await invalidateStorefront(["homepage"]);
 
     const added = page!.sections[page!.sections.length - 1];
     success(res, { section: added, page }, `"${sectionType}" section added successfully`);
@@ -356,6 +364,7 @@ export const updateSection = async (req: Request, res: Response): Promise<void> 
       return;
     }
     cache.del(CACHE_KEY);
+    await invalidateStorefront(["homepage"]);
     success(res, page, "Section updated successfully");
   } catch (err) {
     fail(res, "Failed to update section. Please try again.", 500);
@@ -375,6 +384,7 @@ export const removeSection = async (req: Request, res: Response): Promise<void> 
       return;
     }
     cache.del(CACHE_KEY);
+    await invalidateStorefront(["homepage"]);
     success(res, page, "Section removed successfully");
   } catch (err) {
     fail(res, "Failed to remove section. Please try again.", 500);

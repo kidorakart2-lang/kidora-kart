@@ -143,6 +143,7 @@ export function colorGalleries(
       throw new Error("Invalid colour gallery");
     }
     seen.add(colorId);
+    if (row.images.length > 4) throw new Error("Each colour supports up to four photos");
     const chosen = row.images.map((value: unknown) => {
       const ref = value as Record<string, unknown>;
       const url = typeof ref?.url === "string" ? ref.url
@@ -244,6 +245,8 @@ export const create = async (
         [String(updateData.image ?? ""), ...((updateData.images as string[] | undefined) ?? [])],
         uploadedMain, uploadedAdditional,
       );
+      const galleries = updateData.colorGalleries as { images: string[] }[];
+      if (galleries[0]?.images[0]) updateData.image = galleries[0].images[0];
     }
 
     if (updateData.category) {
@@ -495,6 +498,8 @@ export const update = async (
           .map((entry) => ({ colorId: entry.colorId, images: entry.images.filter((url) => finalImages.includes(url)) }))
           .filter((entry) => entry.images.length > 0)
       : colorGalleries(updateData.colorGalleries, finalColors, finalImages, uploadedMain, uploadedAdditional);
+    const galleries = updateData.colorGalleries as { images: string[] }[];
+    if (galleries[0]?.images[0]) updateData.image = galleries[0].images[0];
 
     // ── Price & discount price mutual validation (only if both fields were sent) ──
     const priceIncluded = updateData.price !== undefined;

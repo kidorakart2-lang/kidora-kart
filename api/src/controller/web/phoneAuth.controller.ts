@@ -87,7 +87,7 @@ export async function verifyPhoneAuth(req: Request, res: Response) {
     invalidateUserCache(user._id);
     const token = await setSessionCookies(res, user, "user");
     const { password, googleId, emailIdentity, deletedAt, ...cleanUser } = user.toObject();
-    return success(res, { user: cleanUser }, scope.linkUserId ? "Mobile number linked" : "Signed in", 200, { _token: token });
+    return success(res, { user: { ...cleanUser, hasGoogleSignIn: Boolean(googleId) } }, scope.linkUserId ? "Mobile number linked" : "Signed in", 200, { _token: token });
   } catch (error) {
     return phoneAuthFailure(res, error);
   }

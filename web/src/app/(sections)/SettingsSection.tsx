@@ -111,7 +111,11 @@ export default function SettingsSection({ data }: { data: UserDetails }) {
             </div>
           </details>
         )}
-        {data.email && /@(?:gmail|googlemail)\.com$/i.test(data.email) && <GoogleLoginBtn mode="link" label="Connect Google sign-in" />}
+        {data.hasGoogleSignIn ? (
+          <p role="status" className="flex items-center gap-2 text-sm text-[var(--brand-plum)]"><CheckCircle size={16} />Google sign-in connected</p>
+        ) : data.email && /@(?:gmail|googlemail)\.com$/i.test(data.email) ? (
+          <GoogleLoginBtn mode="link" label="Connect Google sign-in" />
+        ) : null}
 
         {/* Forgot Password Button */}
         {data.email && <Link href="/reset-password">

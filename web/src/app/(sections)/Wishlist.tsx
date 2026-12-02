@@ -160,7 +160,7 @@ export default function Wishlist({
             <div className="h-8 w-48 animate-pulse rounded bg-[var(--brand-gold)]/15" />
             <div className="mt-2 h-4 w-32 animate-pulse rounded bg-[var(--brand-gold)]/10" />
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 lg:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 lg:gap-4">
             {[1, 2, 3].map((i) => (
               <div key={i} className="overflow-hidden rounded-xl border border-[var(--brand-gold)]/25 bg-white">
                 <div className="h-40 animate-pulse bg-[var(--brand-cream)]" />
@@ -205,7 +205,7 @@ export default function Wishlist({
           </motion.div>
 
           {/* Wishlist Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 lg:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 lg:gap-4">
             <AnimatePresence mode="popLayout">
               {displayItems.map((item, index) => (
                 <WishlistCard

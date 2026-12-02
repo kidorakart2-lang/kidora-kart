@@ -10,8 +10,9 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const args = process.argv.slice(2);
 const production = args.includes("--production");
 const apply = args.includes("--apply");
+const restoreEditorial = args.includes("--restore-editorial");
 const backupArg = args.find((arg) => arg.startsWith("--backup="))?.slice("--backup=".length);
-if (args.some((arg) => !["--production", "--apply"].includes(arg) && !arg.startsWith("--backup="))) {
+if (args.some((arg) => !["--production", "--apply", "--restore-editorial"].includes(arg) && !arg.startsWith("--backup="))) {
   throw new Error("Usage: pnpm seed:homepage [--production] [--apply --backup=backups/mongodb/<archive>]");
 }
 
@@ -62,25 +63,28 @@ try {
   }, { projection: { name: 1, image: 1, slug: 1, sku: 1 } })
     .sort({ isBestSeller: -1, isNewArrival: -1, createdAt: -1 }).limit(4).toArray();
 
-  const sections = [
+  let sections = [
     {
       _id: new ObjectId(), schemaVersion: 1, type: "banner",
       config: { selectedBannerIds: [String(banners[0]._id)], bannerMode: "single" }, order: 0,
     },
+    { _id: new ObjectId(), schemaVersion: 1, type: "marquee", config: {}, order: 1 },
+    { _id: new ObjectId(), schemaVersion: 1, type: "shop-by-category", config: {}, order: 2 },
+    { _id: new ObjectId(), schemaVersion: 1, type: "about-story", config: {}, order: 3 },
   ];
   if (categories.length) {
     sections.push({
       _id: new ObjectId(), schemaVersion: 1, type: "category-grid",
       config: {
-        heading: "Find Your Everyday Forever", categorySourceType: "category",
+        heading: "Collections for Every Moment", categorySourceType: "category",
         categorySelectedIds: categories.map((item) => String(item._id)),
         categoryItems: categories.map(({ _id, name, image, slug }) => ({ _id: String(_id), name, image, slug })),
-      }, order: 1,
+      }, order: 4,
     });
   }
   sections.push({
     _id: new ObjectId(), schemaVersion: 1, type: "product-grid",
-    config: { heading: "Just Landed", productSource: "new-arrivals", limit: "8" }, order: 2,
+    config: { heading: "Just Landed", productSource: "new-arrivals", limit: "8" }, order: 5,
   });
   if (featuredProducts.length >= 3) {
     sections.push({
@@ -91,20 +95,17 @@ try {
           image: product.image, title: product.name, subtitle: "Explore the edit",
           linkType: "product", linkTarget: product.slug, sourceType: "product", sourceId: String(product._id),
         })),
-      }, order: 3,
+      }, order: 6,
     });
   }
   sections.push(
     {
       _id: new ObjectId(), schemaVersion: 1, type: "product-grid",
-      config: { heading: "Bestselling Pieces", productSource: "best-sellers", limit: "8" }, order: 4,
+      config: { heading: "Bestselling Pieces", productSource: "best-sellers", limit: "8" }, order: 7,
     },
     {
-      _id: new ObjectId(), schemaVersion: 1, type: "products-tab",
-      config: {
-        heading: "Shop by Style",
-        searchTerms: "earrings,necklaces,bangles,chains,pendants,rings",
-      }, order: 5,
+      _id: new ObjectId(), schemaVersion: 1, type: "signature-edit",
+      config: {}, order: 8,
     },
     {
       _id: new ObjectId(), schemaVersion: 1, type: "shop-by-price",
@@ -116,11 +117,23 @@ try {
           { label: "₹2,000–₹2,999", min: 2000, max: 2999 },
           { label: "₹3,000 and above", min: 3000, max: 100000 },
         ],
-      }, order: 6,
+      }, order: 9,
     },
-    { _id: new ObjectId(), schemaVersion: 1, type: "why-choose-us", config: {}, order: 7 },
-    { _id: new ObjectId(), schemaVersion: 1, type: "testimonial", config: {}, order: 8 },
+    { _id: new ObjectId(), schemaVersion: 1, type: "why-choose-us", config: {}, order: 10 },
+    { _id: new ObjectId(), schemaVersion: 1, type: "testimonial", config: {}, order: 11 },
+    { _id: new ObjectId(), schemaVersion: 1, type: "closing-cta", config: {}, order: 12 },
   );
+
+  sections.push({ _id: new ObjectId(), schemaVersion: 1, type: "products-tab",
+    config: { heading: "Shop by Style", searchTerms: "earrings,necklaces,bangles,chains,pendants,rings" }, order: 0 });
+  const rank = (section) => {
+    if (section.type === "product-grid") return section.config.productSource === "best-sellers" ? 4 : 8;
+    return ({ banner: 0, marquee: 1, "shop-by-category": 2, "about-story": 3, "signature-edit": 5,
+      "why-choose-us": 6, "category-grid": 7, "bento-grid": 9, "products-tab": 10,
+      "shop-by-price": 11, testimonial: 12, "closing-cta": 13 })[section.type] ?? 14;
+  };
+  sections.sort((a, b) => rank(a) - rank(b));
+  sections = sections.map((section, order) => ({ ...section, order }));
 
   const legacySkus = await products.find({ sku: /^TOY-/i }, { projection: { _id: 1, sku: 1 } }).toArray();
   const skuMigrations = legacySkus.map(({ _id, sku }) => ({ _id, oldSku: sku, newSku: sku.replace(/^TOY-/i, "RAT-") }));
@@ -131,8 +144,29 @@ try {
   if (apply && collisions) throw new Error(`SKU update stopped: ${collisions} RAT- SKU collision(s) require manual review`);
 
   const currentHomePage = await db.collection("homepages").findOne({}, { projection: { sections: 1, version: 1 } });
+  if (restoreEditorial && currentHomePage?.sections?.length) {
+    // Preserve admin selections, order and hidden states while restoring the
+    // established Ratnavya components omitted by the first dynamic seed.
+    sections = currentHomePage.sections.map((section) => ({ ...section,
+      type: section.type === "product-slider" ? "product-grid" : section.type,
+    }));
+    const insertAfter = (type, afterType) => {
+      if (sections.some((section) => section.type === type)) return;
+      const index = sections.findLastIndex((section) => section.type === afterType);
+      sections.splice(index >= 0 ? index + 1 : sections.length, 0,
+        { _id: new ObjectId(), schemaVersion: 1, type, config: {}, order: 0 });
+    };
+    insertAfter("marquee", "banner");
+    insertAfter("shop-by-category", "marquee");
+    insertAfter("about-story", "shop-by-category");
+    insertAfter("signature-edit", "products-tab");
+    if (!sections.some((section) => section.type === "closing-cta")) {
+      sections.push({ _id: new ObjectId(), schemaVersion: 1, type: "closing-cta", config: {}, order: 0 });
+    }
+    sections = sections.map((section, order) => ({ ...section, order }));
+  }
   console.log(JSON.stringify({
-    mode: apply ? "apply" : "dry-run", database: dbName,
+    mode: apply ? "apply" : "dry-run", database: dbName, restoreEditorial,
     previousHomepageSections: currentHomePage?.sections?.length ?? 0,
     seededHomepageSections: sections.map(({ type }) => type),
     activeBannersAvailable: banners.length, categoriesUsed: categories.length,

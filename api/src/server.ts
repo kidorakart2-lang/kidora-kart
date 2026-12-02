@@ -62,6 +62,8 @@ import settingsRoutes from "./routes/admin/settings.routes.js";
 import emailAdminRoutes from "./routes/admin/emailAdmin.routes.js";
 import cascadeDeleteRoutes from "./routes/admin/cascadeDelete.routes.js";
 import { getCsrfToken } from "./controller/csrf.controller.js";
+import cacheAdminRoutes from "./routes/admin/cache.routes.js";
+import StorefrontRevision from "./models/storefrontRevision.js";
 
 // Hoisted body-parser instances — created once at startup, reused on every request
 const urlencodedParser = express.urlencoded({ extended: true, limit: "1mb" });
@@ -159,6 +161,11 @@ app.use((req, _res, next) => {
 });
 
 app.use("/api/website/logo", logoRoutes);
+app.get("/api/website/cache-version", async (_req, res) => {
+  const revision = await StorefrontRevision.findById("storefront").lean();
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ version: revision?.version ?? 0, updatedAt: revision?.updatedAt ?? null });
+});
 app.use("/api/website/banner", bannerRoutes);
 app.use("/api/website/nav", navRoutes);
 app.use("/api/website/user", userRoutes);
@@ -196,6 +203,7 @@ if (env.NODE_ENV === "development" || env.ENABLE_SWAGGER === true) {
   logger.info("📖 Swagger docs available at /api/docs");
 }
 
+app.use("/api/admin/cache", cacheAdminRoutes);
 app.use("/api/admin/logo", adminLogoRoutes);
 app.use("/api/admin/banner", adminBannerRoutes);
 app.use("/api/admin/user", userAdminRoutes);

@@ -63,7 +63,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Product FAQs", href: "/dashboard/product-faqs", icon: HelpCircle },
       { label: "Categories", href: "/dashboard/categories", icon: FolderTree },
       { label: "Sub Categories", href: "/dashboard/sub-category", icon: Tags },
-      { label: "Sub Sub Categories", href: "/dashboard/sub-sub-category", icon: Tags },
       { label: "Materials & Colors", href: "/dashboard/materials", icon: Palette },
     ],
   },

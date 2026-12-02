@@ -23,7 +23,11 @@ async function getCachedUser(userId: string) {
   const cacheKey = userCacheKey(userId);
   const cached = cache.get(cacheKey);
   if (cached !== undefined) return cached as Record<string, unknown>;
-  const user = await User.findById(userId).select("-password -googleId -emailIdentity -avatarFileName -avatarFileId -updatedAt -__v").lean();
+  const record = await User.findById(userId).select("-password -emailIdentity -avatarFileName -avatarFileId -updatedAt -__v").lean();
+  const user = record ? (() => {
+    const { googleId, ...safe } = record;
+    return { ...safe, hasGoogleSignIn: Boolean(googleId) };
+  })() : null;
   if (user && !user.deletedAt && user.status !== false) {
     cache.set(cacheKey, user, USER_CACHE_TTL);
     return user;

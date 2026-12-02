@@ -170,8 +170,8 @@ export default function ProductListing() {
           <div
             className={`animate-fade-in grid gap-2.5 duration-100 sm:gap-3 sm:px-0 lg:gap-4 ${
               gridLayout === "single"
-                ? "mx-auto grid-cols-1 max-w-md"
-                : "grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
+                ? "mx-auto grid-cols-1 max-w-md lg:mx-0 lg:max-w-none lg:grid-cols-5"
+                : "grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5"
             }`}
           >
             {sortedProducts.map((p, index) => (
@@ -189,7 +189,7 @@ export default function ProductListing() {
                 onClick={() => fetchNextPage()}
               >
                 {isFetchingNextPage ? <Loader className="mr-2 size-4 animate-spin" /> : null}
-                {isFetchingNextPage ? "Loading products" : "Show 5 more"}
+                {isFetchingNextPage ? "Loading products" : "Load more products"}
               </Button>
             </div>
           )}

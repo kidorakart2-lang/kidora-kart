@@ -17,3 +17,16 @@ pnpm seed:homepage --production --apply --backup=backups/mongodb/<production-arc
 ```
 
 The apply command refuses a missing, stale, wrong-environment, empty or invalid gzip backup. It stops before changing data if any target `RAT-` SKU already exists. It replaces the homepage section configuration with the seed layout and only rewrites product SKUs beginning with `TOY-`; it does not update orders or other catalog fields.
+
+## Restoring the editorial homepage
+
+`pnpm seed:homepage --production --restore-editorial` previews the restoration.
+With an existing homepage it preserves section IDs, selections, visibility and ordering,
+converts legacy product rails to grids, and adds missing story, category, signature,
+brand strip and closing sections. With an empty homepage it seeds the complete design.
+Apply with `--apply --backup=backups/mongodb/<fresh-production-archive>` after backup.
+
+On 2 December 2026 the production configuration was empty. The restoration seeded
+14 sections after backup `production-2026-12-02T06-42-55-633Z-G7VG9k.archive.gz`.
+No TOY-prefixed SKUs remained. Product grids show five columns from the desktop
+breakpoint and two on phones. Banner and testimonial carousels are retained.
