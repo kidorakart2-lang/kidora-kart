@@ -16,8 +16,8 @@ export const contact = async (req: Request, res: Response): Promise<Response> =>
       return fail(res, "All fields are required", 400);
     }
 
-    if (env.MY_GMAIL) {
-      sendEmail(env.MY_GMAIL, "contactEmail", {
+    if (env.SUPPORT_EMAIL) {
+      sendEmail(env.SUPPORT_EMAIL, "contactEmail", {
         name,
         email,
         message,

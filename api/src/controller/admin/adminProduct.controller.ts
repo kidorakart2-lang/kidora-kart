@@ -118,7 +118,9 @@ const PRODUCT_WRITE_FIELDS = new Set([
 ]);
 
 function productInput(body: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(body).filter(([key]) => PRODUCT_WRITE_FIELDS.has(key)));
+  const input = Object.fromEntries(Object.entries(body).filter(([key]) => PRODUCT_WRITE_FIELDS.has(key)));
+  if (typeof input.sku === "string") input.sku = input.sku.trim().replace(/^TOY-/i, "RAT-");
+  return input;
 }
 
 export function colorGalleries(

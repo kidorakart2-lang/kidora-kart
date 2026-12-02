@@ -152,9 +152,11 @@ export default function EmailsPage() {
     },
     onSuccess: (result) => {
       invalidateMailbox();
-      setComposeOpen(false);
-      setForm({ to: "", subject: "", message: "", asHtml: false });
-      setRecipientQuery("");
+      if (result.failed === 0) {
+        setComposeOpen(false);
+        setForm({ to: "", subject: "", message: "", asHtml: false });
+        setRecipientQuery("");
+      }
       toast({
         title:
           result.failed > 0
@@ -248,10 +250,8 @@ export default function EmailsPage() {
           <AlertTriangle className="h-4 w-4" />
           <AlertTitle>Resend is not configured</AlertTitle>
           <AlertDescription>
-            Emails fall back to Gmail SMTP{providerStatus.gmailConfigured ? "" : " (not configured either)"}.
-            Set <code className="font-mono text-xs">RESEND_API_KEY</code> and{" "}
-            <code className="font-mono text-xs">RESEND_FROM_EMAIL</code> on the API server to send
-            through Resend.
+            Production delivery requires Resend. Configure <code className="font-mono text-xs">RESEND_API_KEY</code> and
+            verify the Ratnavya sender domain and inboxes before sending.
           </AlertDescription>
         </Alert>
       )}
@@ -446,6 +446,9 @@ export default function EmailsPage() {
               <p className="text-sm text-muted-foreground">
                 To {details.to} · {formatDate(details.createdAt)}
               </p>
+              {details.fromEmail && (
+                <p className="text-sm text-muted-foreground">From {details.fromEmail}</p>
+              )}
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -521,7 +524,7 @@ export default function EmailsPage() {
         className="h-screen"
       >
         <form
-          className="h-full space-y-4 overflow-y-auto p-6 pb-24"
+          className="-m-6 h-full space-y-4 overflow-y-auto p-4 pb-6"
           onSubmit={(event) => {
             event.preventDefault();
             handleSend();
@@ -609,8 +612,9 @@ export default function EmailsPage() {
 
           {providerStatus && (
             <p className="text-xs text-muted-foreground">
-              Sending as {providerStatus.appName} &lt;{providerStatus.fromEmail}&gt; via{" "}
-              {providerStatus.resendConfigured ? "Resend" : "Gmail SMTP"}
+              Admin email: {providerStatus.appName} &lt;{providerStatus.fromEmail}&gt; via{" "}
+              {providerStatus.resendConfigured ? "Resend" : "development SMTP"}
+              <br />Account: {providerStatus.accountsFromEmail} · Orders: {providerStatus.orderFromEmail}
             </p>
           )}
 

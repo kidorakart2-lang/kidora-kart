@@ -14,8 +14,8 @@ export const INITIAL_FORM_STATE: ProductFormData = {
   sku: "", tags: [], videoUrl: "", code: "", price: "",
   discount_price: "", stock: "", estimated_delivery_time: "", status: "draft",
   isNewArrival: false, isBestSeller: false, isPersonalized: false, isGift: false,
-  order: 0, variants: [], colorGalleries: [], mainImage: null, additionalImages: [null, null, null, null, null],
-  mainImagePreview: "", additionalImagePreviews: ["", "", "", "", ""],
+  order: 0, variants: [], colorGalleries: [], mainImage: null, additionalImages: Array(9).fill(null),
+  mainImagePreview: "", additionalImagePreviews: Array(9).fill(""),
   giftImages: [null, null, null, null, null], giftImagePreviews: ["", "", "", "", ""],
 };
 

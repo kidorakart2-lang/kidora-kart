@@ -9,6 +9,7 @@ import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
 const emailLogSchema = new Schema(
   {
     to: { type: String, required: [true, "Recipient is required"], trim: true, lowercase: true },
+    fromEmail: { type: String, default: null },
     subject: { type: String, required: true, default: "(no subject)" },
     // Template key from lib/nodemailer.ts, or "custom" for admin-composed mail.
     template: { type: String, default: null },

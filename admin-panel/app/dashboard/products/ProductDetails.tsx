@@ -75,7 +75,7 @@ export default function ProductDetails({ product }: { product: ProductData }) {
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <div><dt className="text-muted-foreground">Stock</dt><dd>{product.stock}</dd></div>
             <div><dt className="text-muted-foreground">Code</dt><dd>{product.code}</dd></div>
-            {product.sku && <div><dt className="text-muted-foreground">SKU</dt><dd>{product.sku}</dd></div>}
+            {product.sku && <div><dt className="text-muted-foreground">SKU</dt><dd>{product.sku.replace(/^TOY-/i, "RAT-")}</dd></div>}
             {product.estimated_delivery_time && <div><dt className="text-muted-foreground">Delivery estimate</dt><dd>{product.estimated_delivery_time}</dd></div>}
             <div><dt className="text-muted-foreground">Category</dt><dd>{product.category?.map((entry) => entry.name).join(", ") || "—"}</dd></div>
             <div><dt className="text-muted-foreground">Subcategory</dt><dd>{product.subCategory?.map((entry) => entry.name).join(", ") || "—"}</dd></div>

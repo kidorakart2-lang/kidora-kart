@@ -411,22 +411,23 @@ export interface EmailLogEntry {
   to: string;
   subject: string;
   template?: string | null;
-  source?: string | null;
   provider?: string | null;
-  providerId?: string | null;
   status: "sent" | "failed";
-  error?: string | null;
   attempts: number;
-  lastAttemptAt?: string | null;
-  sentAt?: string | null;
   deliveryStatus?: string | null;
-  deliveredAt?: string | null;
-  lastEvent?: string | null;
-  adminEmail?: string | null;
   createdAt: string;
 }
 
 export interface EmailLogDetails extends EmailLogEntry {
+  fromEmail?: string | null;
+  providerId?: string | null;
+  source?: string | null;
+  error?: string | null;
+  lastAttemptAt?: string | null;
+  sentAt?: string | null;
+  deliveredAt?: string | null;
+  lastEvent?: string | null;
+  adminEmail?: string | null;
   html?: string;
 }
 
@@ -450,6 +451,8 @@ export interface EmailProviderStatus {
   resendConfigured: boolean;
   gmailConfigured: boolean;
   fromEmail: string;
+  orderFromEmail: string;
+  accountsFromEmail: string;
   appName: string;
   supportEmail: string;
   templates: string[];
