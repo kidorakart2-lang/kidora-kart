@@ -24,8 +24,13 @@ function resolveUrl(url: string): string {
   if (!url.startsWith("http")) {
     // Server-side (Next.js server components): Node.js fetch needs an absolute URL
     if (typeof window === "undefined") {
-      const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000";
-      return `${baseUrl.replace(/\/+$/, "")}${url}`;
+      const baseUrl = (
+        process.env.NEXT_PUBLIC_BACKEND_URL ||
+        (process.env.NODE_ENV === "production"
+          ? "https://api.ratnavya.in"
+          : "http://localhost:5000")
+      ).replace(/\/+$/, "");
+      return `${baseUrl}${url.startsWith("/") ? url : `/${url}`}`;
     }
     return url;
   }
