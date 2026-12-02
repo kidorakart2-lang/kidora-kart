@@ -1,12 +1,14 @@
 import dynamic from "next/dynamic";
 import { Suspense } from "react";
 import DefaultBanner from "./(sections)/DefaultBanner";
+import DynamicSections from "./(sections)/DynamicSections";
 import { siteConfig } from "@/lib/utils";
 import type { ProductData } from "@/types";
 import { cacheLife, cacheTag } from "next/cache";
 import { Skeleton } from "@/components/ui/skeleton";
 import { serverFetch } from "@/lib/server-fetch";
 import { getProducts } from "@/lib/get-products";
+import { getHomeSections } from "@/lib/home-data";
 import {
   TAG_PRODUCTS,
   TAG_HOMEPAGE,
@@ -17,9 +19,7 @@ import {
 const ShopByCategory = dynamic(() => import("./(sections)/ShopByCategory"), {
   loading: () => <div className="h-64 bg-muted animate-pulse rounded-lg mx-4 my-6" />,
 });
-const Slider = dynamic(() => import("./(sections)/Slider"), {
-  loading: () => <div className="h-96 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
-});
+const ProductGrid = dynamic(() => import("./(sections)/ProductGrid"));
 const Testimonial = dynamic(() => import("./(sections)/Testimonial"), {
   loading: () => <div className="h-80 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
 });
@@ -187,11 +187,10 @@ async function NewArrivalsSection() {
   const data = await getNewArrivals();
   if (!data?.length) return null;
   return (
-    <Slider
+    <ProductGrid
       data={data}
       heading="New Arrivals"
-      accent="just landed"
-      eyebrow="Freshly crafted"
+      href="/category/new-arrivals"
     />
   );
 }
@@ -200,11 +199,10 @@ async function BestSellersSection() {
   const data = await getBestSellers();
   if (!data?.length) return null;
   return (
-    <Slider
+    <ProductGrid
       data={data}
-      heading="The Pieces"
-      accent="Everyone Loves"
-      eyebrow="Handpicked for you"
+      heading="Bestselling Pieces"
+      href="/category/shop-by-category"
     />
   );
 }
@@ -311,19 +309,12 @@ function DefaultLayoutSections() {
 }
 
 // ── Streaming layout router ────────────────────────────────────────
-// Fetches sections config in the background (behind Suspense).
-// Renders DynamicSections if configured, otherwise the default layout.
-// Since getHomeSections() uses "use cache", calling it again here is free
-// if it was already fetched (cache hit from same render).
-
-// DEV ONLY: the dynamic homepage section builder is intentionally bypassed.
-// The homepage always renders the static editorial layout below until the
-// dynamic sections are re-enabled.
+// Home reads the configured sections first and falls back to the designed
+// editorial layout when the API has no usable configuration.
 
 // ── Home page ────────────────────────────────────────────────────────
-// The page renders immediately — no blocking await on getHomeSections().
-// The default layout streams in as its Suspense boundaries resolve.
-// A lightweight Suspense wrapper checks for dynamic sections in the background.
+// The page renders the configured homepage; its designed default remains the
+// fallback for API errors or an empty configuration.
 
 function WebsiteSchema() {
   const schema = {
@@ -356,6 +347,9 @@ function WebsiteSchema() {
 
 
 export default async function Home() {
+  const sections = await getHomeSections();
+  const visibleSections = sections.filter((section) => !section.config?.hidden);
+
   return (
     <>
       <script
@@ -364,7 +358,11 @@ export default async function Home() {
       />
 
       <WebsiteSchema />
-      <DefaultLayoutSections />
+      {visibleSections.length > 0 ? (
+        <DynamicSections sections={visibleSections} />
+      ) : (
+        <DefaultLayoutSections />
+      )}
     </>
   );
 }

@@ -29,7 +29,7 @@ export default function AboutStory() {
   const collage = [0, 1, 2].map((i) => images[i] ?? FALLBACKS[i]);
 
   return (
-    <section id="about-ratnavya" className="relative overflow-hidden bg-white py-14 lg:py-20">
+    <section id="about-ratnavya" className="relative overflow-hidden bg-white py-9 lg:py-12">
       {/* fine gold editorial line work */}
       <svg
         viewBox="0 0 720 520"
@@ -51,7 +51,7 @@ export default function AboutStory() {
         <circle cx="352" cy="316" r="4" fill="currentColor" />
       </svg>
 
-      <div className="section-container relative z-10 grid items-center gap-14 lg:grid-cols-[1fr_1.02fr] lg:gap-20">
+      <div className="section-container relative z-10 grid items-center gap-8 lg:grid-cols-[1fr_1.02fr] lg:gap-12">
         <div className="max-w-xl">
           <p className="eyebrow mb-5">
             <span className="mr-2">✦</span>

@@ -15,7 +15,7 @@ export default function SignatureEdit({
   if (!products || products.length === 0) return null;
 
   return (
-    <section className="relative overflow-hidden bg-[var(--brand-section-bg)] py-16 lg:py-20">
+    <section className="relative overflow-hidden bg-[var(--brand-section-bg)] py-10 lg:py-12">
       <div
         className="pointer-events-none absolute -right-24 top-10 size-[320px] rounded-full bg-[var(--brand-rose)]/60 blur-3xl"
         aria-hidden="true"

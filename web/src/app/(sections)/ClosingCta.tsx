@@ -7,7 +7,7 @@ import { ArrowRight } from "lucide-react";
  */
 export default function ClosingCta() {
   return (
-    <section className="bg-white px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+    <section className="bg-white px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
       <div className="relative mx-auto max-w-7xl overflow-hidden rounded-2xl bg-[#14100f] px-6 pb-14 pt-16 text-center sm:px-10 lg:pb-16">
         <div className="ornament-band absolute inset-x-0 top-0" aria-hidden="true" />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(80%_70%_at_50%_0%,rgba(62,39,57,0.6),transparent_72%)]" />

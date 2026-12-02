@@ -87,53 +87,12 @@ export default function MobileNav({
                               );
                             }
 
-                            if (!menu.subSubCategories?.length) {
-                              return (
-                                <MobileLink
-                                  key={menu._id ?? menu.slug ?? menuIdx}
-                                  name={menu.name}
-                                  href={subHref}
-                                />
-                              );
-                            }
-
                             return (
-                              <Accordion
+                              <MobileLink
                                 key={menu._id ?? menu.slug ?? menuIdx}
-                                type="single"
-                                collapsible
-                                className="w-full"
-                              >
-                                <AccordionItem
-                                  value={`sub-${menuIdx}`}
-                                  className="border-b-0"
-                                >
-                                  <AccordionTrigger className="px-6 py-2.5 text-sm text-foreground fw-heading hover:no-underline">
-                                    {menu.name}
-                                  </AccordionTrigger>
-                                  <AccordionContent className="p-0">
-                                    <div className="pl-4">
-                                      <MobileLink
-                                        name={`View all ${menu.name}`}
-                                        href={subHref}
-                                      />
-                                      {menu.subSubCategories.map(
-                                        (subcat, subIdx) => (
-                                          <MobileLink
-                                            key={
-                                              subcat._id ??
-                                              subcat.slug ??
-                                              subIdx
-                                            }
-                                            name={subcat.name}
-                                            href={`${subHref}/${subcat.slug}`}
-                                          />
-                                        ),
-                                      )}
-                                    </div>
-                                  </AccordionContent>
-                                </AccordionItem>
-                              </Accordion>
+                                name={menu.name}
+                                href={subHref}
+                              />
                             );
                           },
                         )}

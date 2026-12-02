@@ -4,6 +4,8 @@ Updated on 30 November 2026 after reviewing the working tree based on `5663ead` 
 
 Email sender routing and production delivery behavior are documented in [email senders and delivery](email-senders-and-delivery.md). Account emails use `accounts@ratnavya.in`, order emails use `order@ratnavya.in`, and support/admin mail uses `help@ratnavya.in`; production verification remains dependent on Resend domain and secret configuration.
 
+Homepage API rendering, the 2 December 2026 production section seed, and the backup-gated SKU migration are documented in [homepage and product SKU seed](homepage-and-product-sku-seed.md).
+
 The [product variant and catalogue plan](ratnavya-product-variant-plan.md) covers colour-specific galleries and the product fields being retired.
 
 ## Scope and decisions

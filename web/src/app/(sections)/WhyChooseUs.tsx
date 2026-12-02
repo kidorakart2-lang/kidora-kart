@@ -102,7 +102,7 @@ const SkeletonCard = () => (
 const WhyChooseUs = () => {
   return (
     <section
-      className="relative w-full overflow-hidden bg-white py-16 lg:py-20"
+      className="relative w-full overflow-hidden bg-white py-10 lg:py-12"
       aria-labelledby="why-choose-us"
     >
       <div
@@ -111,7 +111,7 @@ const WhyChooseUs = () => {
       />
 
       <div className="section-container relative z-10">
-        <div className="mb-11 text-center lg:mb-14">
+        <div className="mb-8 text-center lg:mb-10">
           <p className="eyebrow mb-4">
             <span className="mr-2">✦</span>
             The Ratnavya promise

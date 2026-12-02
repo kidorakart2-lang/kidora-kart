@@ -349,6 +349,7 @@ function SectionPreviewContent({
     }
 
     case "product-slider":
+    case "product-grid":
       return (
         <div className="space-y-3">
           {config.heading && (
@@ -378,7 +379,7 @@ function SectionPreviewContent({
             <p className="text-sm font-medium text-foreground">{config.heading}</p>
           )}
           <div className="flex gap-2 border-b pb-2">
-            {(config.searchTerms || "earrings,necklace,bracelet")
+            {(config.searchTerms || "earrings,necklaces,bangles,chains,pendants,rings")
               .split(",")
               .slice(0, 4)
               .map((term) => (

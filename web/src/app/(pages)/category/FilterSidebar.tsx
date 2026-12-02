@@ -96,11 +96,20 @@ export default function FilterSidebar({ color }: FilterSidebarProps) {
     clearFilters();
   }, [pathName]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dispatch(closeSidebar());
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [dispatch, isOpen]);
+
   return (
     <>
-      {/* Mobile Overlay */}
+      {/* Backdrop keeps the filter drawer modal on both desktop and mobile. */}
       <div
-        className={`lg:hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-[1500] transition-opacity duration-300 ${
+        className={`fixed inset-0 bg-black/50 backdrop-blur-sm z-[1500] transition-opacity duration-300 ${
           isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
         onClick={handleOverlayClick}
@@ -109,25 +118,30 @@ export default function FilterSidebar({ color }: FilterSidebarProps) {
       {/* Sidebar */}
       <div
         className={`
-          fixed lg:static inset-y-0 left-0 z-50
-          w-80 bg-background shadow-xl lg:shadow-none
-          flex flex-col h-full border border-border
-          transition-transform duration-300 ease-in-out md:rounded-2xl
+          fixed inset-y-0 left-0 z-[1501]
+          w-[min(20rem,88vw)] bg-background shadow-2xl
+          flex flex-col h-full border-r border-border
+          transition-transform duration-300 ease-in-out
           ${
             isOpen
-              ? "translate-x-0 z-[1501]"
-              : "-translate-x-full lg:translate-x-0"
+              ? "translate-x-0"
+              : "-translate-x-full"
           }
         `}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="product-filter-title"
+        aria-hidden={!isOpen}
+        inert={!isOpen}
       >
         {/* Header */}
         <div className="border-b p-4 ">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-brand-900">Filters</h2>
+            <h2 id="product-filter-title" className="text-xl font-bold text-brand-900">Filters</h2>
             <Button
               variant="ghost"
               size="icon"
-              className="lg:hidden hover:bg-brand-100 transition-colors"
+              className="hover:bg-brand-100 transition-colors"
               onClick={onClose}
             >
               <X className="h-5 w-5 text-brand-700" />

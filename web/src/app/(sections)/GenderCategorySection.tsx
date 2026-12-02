@@ -74,24 +74,24 @@ export default function GenderCategorySection({
     if (displayItems.length === 0) return null;
 
     return (
-      <div className="w-full max-w-[100vw] mx-auto py-10 px-4 overflow-hidden">
-        <div className="text-center mb-12 relative">
+      <div className="mx-auto w-full max-w-7xl overflow-hidden px-4 py-7">
+        <div className="relative mb-6 text-center">
           <div className="inline-block relative">
-            <h2 className="display-heading mb-3 text-4xl tracking-wide md:text-5xl">
+            <h2 className="display-heading mb-2 text-3xl tracking-wide md:text-4xl">
               {heading || "Explore Our Collection"}
             </h2>
           </div>
 
-          <p className="text-muted-foreground mt-6 fw-body tracking-widest text-sm md:text-base">
+          <p className="mt-2 text-sm text-muted-foreground md:text-base">
             Shop by Category
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 h-[420px] md:h-[75vh] max-h-[600px]">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {displayItems.map((item, index) => (
             <Link
               key={item._id}
-              className="h-full group relative"
+              className="group relative h-48 sm:h-56 lg:h-64"
               href={`/category/${item.slug}`}
             >
               <div className="relative overflow-hidden h-full rounded-lg shadow-lg">
@@ -112,7 +112,7 @@ export default function GenderCategorySection({
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent transition-opacity duration-500 group-hover:from-black/50" />
 
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-3 md:p-8">
-                  <h3 className="display-heading mb-4 text-4xl tracking-wide text-[var(--brand-cream)] md:text-5xl lg:text-6xl">
+                  <h3 className="display-heading mb-3 text-2xl tracking-wide text-[var(--brand-cream)] sm:text-3xl lg:text-4xl">
                     {item.name}
                   </h3>
 

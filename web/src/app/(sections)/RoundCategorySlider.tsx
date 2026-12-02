@@ -37,13 +37,13 @@ export default function RoundCategorySlider({ heading }: { heading?: string }) {
   if (allSubCategories.length === 0) return null;
 
   return (
-    <section className="relative w-full overflow-hidden bg-[#14100f] py-14 lg:py-20">
+    <section className="relative w-full overflow-hidden bg-[#14100f] py-9 lg:py-12">
       {/* ornamental lace along the top edge */}
       <div className="ornament-band absolute inset-x-0 top-0" aria-hidden="true" />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_70%_at_50%_0%,rgba(62,39,57,0.55),transparent_70%)]" />
 
       <div className="relative z-10">
-        <div className="section-container mb-10 text-center lg:mb-14">
+        <div className="section-container mb-7 text-center lg:mb-9">
           <p className="eyebrow mb-4">
             <span className="mr-2">✦</span>
             Discover your style

@@ -59,12 +59,20 @@ export const SECTION_TYPES = [
     defaults: { config: { heading: "New Arrivals", productSource: "new-arrivals", limit: "10" }, title: "Product Slider" },
   },
   {
+    value: "product-grid",
+    label: "Product Grid",
+    description: "Shoppable product grid with more products visible at once",
+    icon: LayoutGrid,
+    color: "bg-amber-100 text-amber-700",
+    defaults: { config: { heading: "New Arrivals", productSource: "new-arrivals", limit: "8" }, title: "Product Grid" },
+  },
+  {
     value: "products-tab",
     label: "Products Tab",
     description: "Tabbed product grid by search terms",
     icon: Tag,
     color: "bg-rose-100 text-rose-700",
-    defaults: { config: { heading: "Our Products", searchTerms: "earrings,necklace,bracelet" }, title: "Products Tab" },
+    defaults: { config: { heading: "Shop by Style", searchTerms: "earrings,necklaces,bangles,chains,pendants,rings" }, title: "Products Tab" },
   },
   {
     value: "shop-by-price",

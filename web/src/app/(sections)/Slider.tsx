@@ -33,11 +33,11 @@ const Slider = ({ data, heading, accent, eyebrow, href }: SliderProps) => {
 
   return (
     <section
-      className="relative overflow-hidden bg-white py-14 lg:py-20"
+      className="relative overflow-hidden bg-white py-9 lg:py-12"
       id={heading}
     >
       <div className="section-container relative z-10">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-5 lg:mb-10">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4 lg:mb-7">
           <div>
             {eyebrow && (
               <p className="eyebrow mb-3">

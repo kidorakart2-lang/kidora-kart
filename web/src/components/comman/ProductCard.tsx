@@ -207,7 +207,7 @@ export default function ProductCard({
 
   return (
     <article
-      className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border p-2 transition-[transform,border-color,box-shadow] duration-300 ease-out will-change-transform hover:-translate-y-1 ${
+      className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border p-1.5 transition-[transform,border-color,box-shadow] duration-300 ease-out will-change-transform hover:-translate-y-1 ${
         isDark
           ? "border-[var(--brand-gold)]/20 bg-[#2e1b29] shadow-[0_18px_40px_-30px_rgba(0,0,0,0.9)] hover:border-[var(--brand-gold)]/50"
           : "border-[var(--brand-gold)]/20 bg-white shadow-[0_10px_30px_-28px_rgba(62,39,57,0.55)] hover:border-[var(--brand-gold)]/55"
@@ -358,7 +358,7 @@ export default function ProductCard({
         />
       </button>
 
-      <div className="flex flex-1 flex-col px-1.5 pb-1.5 pt-3">
+      <div className="flex flex-1 flex-col px-1 pb-1 pt-2.5">
         <Link href={`/product-details/${data.slug}`} prefetch={false}>
           <h3
             className={`display-heading line-clamp-2 text-[15px] leading-snug transition-colors sm:text-[16.5px] ${

@@ -28,7 +28,7 @@ export default function ShopByCategory() {
   if (categories.length === 0) return null;
 
   return (
-    <section className="relative overflow-hidden bg-white py-11 lg:py-14">
+    <section className="relative overflow-hidden bg-white py-8 lg:py-10">
       {/* soft pink halo + thin gold orbit */}
       <div
         className="pointer-events-none absolute left-1/2 top-0 h-[420px] w-[980px] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgba(247,226,234,0.85),rgba(247,226,234,0)_78%)]"
@@ -54,7 +54,7 @@ export default function ShopByCategory() {
           </p>
         </div>
 
-        <div className="mt-8 grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:mt-10 lg:grid-cols-6 lg:gap-x-6">
+        <div className="mt-6 grid grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-3 lg:mt-7 lg:grid-cols-6 lg:gap-x-6">
           {categories.map((cat, index) => (
             <Link
               key={cat._id ?? cat.slug}

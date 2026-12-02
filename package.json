@@ -6,6 +6,7 @@
     "backup:db": "node scripts/backup-mongodb.mjs",
     "images:cdn": "node scripts/migrate-image-cdn.mjs",
     "catalog:migrate": "node api/scripts/migrate-product-catalog.mjs",
+    "seed:homepage": "node api/scripts/seed-ratnavya-homepage.mjs",
     "dev": "concurrently -n api,admin,web -c blue,green,yellow \"pnpm --filter api run dev\" \"pnpm --filter admin-panel run dev\" \"pnpm --filter web run dev\"",
     "dev:web": "pnpm --filter web run dev",
     "dev:admin": "pnpm --filter admin-panel run dev",

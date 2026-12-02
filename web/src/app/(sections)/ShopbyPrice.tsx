@@ -21,9 +21,9 @@ const ShopByPrice = ({ heading }: { heading?: string }) => {
   const categoryHref = getCategoryHref(categories);
 
   return (
-    <section className="w-full overflow-hidden bg-white py-14 lg:py-20">
+    <section className="w-full overflow-hidden bg-white py-9 lg:py-12">
       <div className="section-container">
-        <div className="mb-10 text-center lg:mb-14">
+        <div className="mb-7 text-center lg:mb-9">
           <p className="eyebrow mb-4">
             <span className="mr-2">✦</span>
             Shop by price

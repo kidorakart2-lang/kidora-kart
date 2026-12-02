@@ -53,6 +53,7 @@ export async function getHomeSections(): Promise<HomeSection[]> {
 
   try {
     const res = await serverFetch("/api/website/home-page", { timeout: 5000 });
+    if (!res.ok) return [];
     const data = await res.json();
     return (data._data?.sections ?? []) as HomeSection[];
   } catch {

@@ -42,12 +42,12 @@ const Testimonial = ({ data }: { data: TestimonialItem[] | null | undefined }) =
 
   return (
     <section
-      className="relative w-full overflow-hidden bg-white py-14 lg:py-20"
+      className="relative w-full overflow-hidden bg-white py-10 lg:py-14"
       itemScope
       itemType="https://schema.org/Review"
     >
       <div className="section-container relative z-10">
-        <div className="mb-10 text-center lg:mb-14">
+        <div className="mb-7 text-center lg:mb-9">
           <p className="eyebrow mb-4">
             <span className="mr-2">✦</span>
             Words that matter

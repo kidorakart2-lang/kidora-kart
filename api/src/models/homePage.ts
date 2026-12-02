@@ -11,6 +11,7 @@ const homeSectionSchema = new Schema({
       "square-categories",
       "category-grid",
       "product-slider",
+      "product-grid",
       "products-tab",
       "shop-by-price",
       "why-choose-us",

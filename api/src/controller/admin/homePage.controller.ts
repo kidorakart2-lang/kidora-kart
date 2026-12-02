@@ -63,6 +63,13 @@ const SECTION_SCHEMAS: Record<string, { fields: SectionSchema; titleRequired?: b
       limit: { type: "string" },
     },
   },
+  "product-grid": {
+    fields: {
+      heading: { type: "string" },
+      productSource: { type: "string" },
+      limit: { type: "string" },
+    },
+  },
   // ── Products tab ──
   // Form saves: heading, searchTerms
   "products-tab": {

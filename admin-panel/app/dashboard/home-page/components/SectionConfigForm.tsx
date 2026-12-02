@@ -59,6 +59,7 @@ export default function SectionConfigForm({ type, config, onChange }: Props) {
       )
 
     case "product-slider":
+    case "product-grid":
       return (
         <div className="space-y-4">
           <div className="space-y-2">
@@ -115,7 +116,7 @@ export default function SectionConfigForm({ type, config, onChange }: Props) {
             <Input
               value={config.searchTerms ?? ""}
               onChange={(e) => set("searchTerms", e.target.value)}
-              placeholder="earrings,necklace,bracelet"
+              placeholder="earrings,necklaces,bangles,chains,pendants,rings"
             />
             <p className="text-xs text-muted-foreground">
               Each term becomes a tab showing matching products.

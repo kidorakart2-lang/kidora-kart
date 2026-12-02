@@ -292,11 +292,9 @@ async function CategoryContent({
       </div>
 
       {/* Main Content */}
-      <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 pb-16">
-        <div className="lg:sticky lg:top-8 lg:self-start">
-          <FilterSidebar color={color} />
-        </div>
-        <div className="flex-1 animate-fadeIn">
+      <div className="pb-12">
+        <FilterSidebar color={color} />
+        <div className="animate-fadeIn">
           <ProductListing />
         </div>
       </div>

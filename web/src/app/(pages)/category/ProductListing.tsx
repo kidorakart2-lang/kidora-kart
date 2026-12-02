@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import ProductCard from "@/components/comman/ProductCard";
 import {
@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { openSidebar } from "@/redux/features/uiSlice";
 import { useDispatch, useSelector } from "react-redux";
-import { Loader, LayoutGrid, List } from "lucide-react";
+import { Loader, LayoutGrid, List, SlidersHorizontal } from "lucide-react";
 import type { RootState } from "@/redux/store/store";
 import type { ProductData } from "@/types";
 import { useProductListing } from "@/lib/useProductListing";
@@ -26,10 +26,7 @@ export default function ProductListing() {
   const subCategorySlug = searchParams.slug[1];
 
   const [selectedSort, setSelectedSort] = useState<string>();
-  const [isScrolled, setIsScrolled] = useState(false);
   const [gridLayout, setGridLayout] = useState("normal");
-
-  const observerTarget = useRef<HTMLDivElement | null>(null);
   const isOpen = useSelector((state: RootState) => state.ui.isSidebarOpen);
   const dispatch = useDispatch();
   const { category, color, priceFrom, priceTo, quickFilter } =
@@ -83,31 +80,6 @@ export default function ProductListing() {
     }
     return sorted;
   }, [allProducts, selectedSort]);
-
-  // ── Scroll effect ──────────────────────────────────────────────────
-  useEffect(() => {
-    const handleScroll = () => setIsScrolled(window.scrollY > 350);
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  // ── Infinite scroll observer ───────────────────────────────────────
-  useEffect(() => {
-    const target = observerTarget.current;
-    if (!target) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && hasNextPage && !isFetchingNextPage && !isLoading) {
-          fetchNextPage();
-        }
-      },
-      { threshold: 0.1, rootMargin: "100px" }
-    );
-
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, isLoading, fetchNextPage]);
 
   const toggle = () => {
     dispatch(openSidebar());
@@ -168,24 +140,15 @@ export default function ProductListing() {
             </button>
           </div>
         </div>
-        <div className={`flex items-center gap-3`}>
+        <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            className={`lg:hidden ${
-              isScrolled && !isOpen
-                ? "block animate-slide-in fixed top-[12%] z-[500] left-[10px]"
-                : "hidden animate-slide-out"
-            }`}
+            className="h-9 rounded-full border-[var(--brand-gold)]/30 px-3 text-[11px] uppercase tracking-[0.08em]"
+            aria-expanded={isOpen}
             onClick={toggle}
           >
-            Filter
-          </Button>
-          <Button
-            variant="outline"
-            className={`block lg:hidden`}
-            onClick={toggle}
-          >
-            Filter
+            <SlidersHorizontal className="mr-1.5 size-3.5" />
+            Filters
           </Button>
           <Select value={selectedSort} onValueChange={setSelectedSort}>
             <SelectTrigger className="h-9 w-[160px] rounded-full border-[var(--brand-gold)]/30 text-[11px] uppercase tracking-[0.08em]">
@@ -216,21 +179,18 @@ export default function ProductListing() {
             ))}
           </div>
 
-          {(hasNextPage || isFetchingNextPage) && (
-            <div
-              ref={observerTarget}
-              className="mt-8 flex h-16 items-center justify-center rounded-xl border border-dashed border-[var(--brand-gold)]/30 bg-[var(--brand-section-bg)]"
-            >
-              {isFetchingNextPage ? (
-                <div className="text-center flex items-center justify-center gap-2">
-                  <Loader className="animate-spin" size={20} />
-                  <span className="text-sm text-muted-foreground">
-                    Loading more products...
-                  </span>
-                </div>
-              ) : (
-                <span className="text-xs text-muted-foreground"></span>
-              )}
+          {hasNextPage && (
+            <div className="mt-7 flex justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-w-44 rounded-full border-[var(--brand-gold)]/45 px-6"
+                disabled={isFetchingNextPage}
+                onClick={() => fetchNextPage()}
+              >
+                {isFetchingNextPage ? <Loader className="mr-2 size-4 animate-spin" /> : null}
+                {isFetchingNextPage ? "Loading products" : "Show 5 more"}
+              </Button>
             </div>
           )}
         </div>

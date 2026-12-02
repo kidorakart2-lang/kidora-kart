@@ -3,11 +3,12 @@ import dynamic from "next/dynamic";
 import BannerSlider from "./BannerSlider";
 import { Hero } from "./DefaultBanner";
 import WhyChooseUs from "./WhyChooseUs";
+import ProductsTab from "./ProductsTab";
+import ProductGrid from "./ProductGrid";
 import {
   getHomeSections,
   getWebsiteBanners,
   fetchProducts,
-  fetchProductsBySearch,
   fetchTestimonials,
   type HomeSection,
 } from "@/lib/home-data";
@@ -42,8 +43,12 @@ const BentoGrid = dynamic(() => import("@/components/bento"), {
 
 
 
-export default async function DynamicSections() {
-  const sections = await getHomeSections();
+export default async function DynamicSections({
+  sections: providedSections,
+}: {
+  sections?: HomeSection[];
+} = {}) {
+  const sections = providedSections ?? await getHomeSections();
 
   if (sections.length === 0) return null;
 
@@ -110,21 +115,21 @@ async function DynamicSection({ section }: { section: HomeSection }) {
       return <Slider data={products} heading={heading} />;
     }
 
+    case "product-grid": {
+      const source = (cfg.productSource as string) ?? "new-arrivals";
+      const limit = Math.min(16, Math.max(1, Number(cfg.limit) || 8));
+      const heading = (cfg.heading as string) ?? "Shop the collection";
+      const products = await fetchProducts(source, limit);
+      if (!products?.length) return null;
+      return <ProductGrid data={products} heading={heading} limit={limit} />;
+    }
+
     case "products-tab": {
       const searchTerms = ((cfg.searchTerms as string) ?? "earrings,necklaces,bangles")
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
-      // We render a simplified version since the TabProducts component
-      // expects specific data structure. For dynamic sections, we
-      // render Slider components per search term.
-      return (
-        <>
-          {searchTerms.map((term) => (
-            <ProductsTabSection key={term} searchTerm={term} heading={cfg.heading as string} />
-          ))}
-        </>
-      );
+      return <ProductsTab heading={cfg.heading as string | undefined} searchTerms={searchTerms} />;
     }
 
     case "shop-by-price":
@@ -187,24 +192,11 @@ async function DynamicSection({ section }: { section: HomeSection }) {
   }
 }
 
-// ── Helper: Products tab section ──
-
-async function ProductsTabSection({
-  searchTerm,
-  heading,
-}: {
-  searchTerm: string;
-  heading?: string;
-}) {
-  const products = await fetchProductsBySearch(searchTerm);
-  if (!products || products.length === 0) return null;
-  return <Slider data={products} heading={heading || searchTerm} />;
-}
-
 // ── Banner helper ──
 
 async function BannerFromConfig({
   selectedBannerIds,
+  bannerMode,
 }: {
   selectedBannerIds?: string[]
   bannerMode?: "single" | "slider"
@@ -224,5 +216,9 @@ async function BannerFromConfig({
   }))
 
   // Every homepage layout uses the editorial hero, including single banners.
-  return <BannerSlider slides={slides} />
+  return (
+    <Hero>
+      <BannerSlider slides={bannerMode === "single" ? slides.slice(0, 1) : slides} />
+    </Hero>
+  );
 }

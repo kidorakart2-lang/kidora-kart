@@ -126,7 +126,7 @@ export async function generateMetadata({ params }: ProductDetailsPageProps) {
   };
 }
 
-export async function generateProductSchema(product: ProductData, productUrl: string) {
+async function generateProductSchema(product: ProductData, productUrl: string) {
   const productImage = product.image || `${siteConfig.url}/images/og-image.jpg`;
   const price = product.discount_price || product.price;
   const currency = "INR";

@@ -23,8 +23,8 @@ export default function BannerSlider({ slides }: BannerSliderProps) {
   return (
     <Swiper
       modules={[A11y, Pagination, Navigation]}
-      pagination={{ clickable: true }}
-      navigation
+      pagination={slides.length > 1 ? { clickable: true } : false}
+      navigation={slides.length > 1}
       loop={slides.length > 1}
       speed={300}
       className="h-full w-full"
