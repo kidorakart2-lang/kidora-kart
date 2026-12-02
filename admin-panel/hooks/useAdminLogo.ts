@@ -2,10 +2,6 @@
 
 import { useState, useEffect, useRef } from "react";
 
-const BACKEND_URL =
-  (typeof process !== "undefined" && process.env.NEXT_PUBLIC_BACKEND_URL) ||
-  "http://localhost:5000/";
-
 // Shown until an admin uploads a logo, and whenever the logo API fails.
 const FALLBACK_LOGO = "/Ratnavya Gold Leaf Logo.webp";
 
@@ -33,8 +29,7 @@ export function useAdminLogo(cacheKey = "admin-logo") {
       return;
     }
 
-    const base = BACKEND_URL.endsWith("/") ? BACKEND_URL : BACKEND_URL + "/";
-    fetch(base + "api/website/logo", {
+    fetch("/api/website/logo", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: "{}",

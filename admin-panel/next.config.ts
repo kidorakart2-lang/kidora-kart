@@ -23,10 +23,18 @@ const nextConfig: NextConfig = {
     removeConsole: { exclude: ["error"] },
   },
   async rewrites() {
-    const backendUrl =
-      process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000/";
-    const frontendUrl =
-      process.env.NEXT_PUBLIC_FRONTEND_URL || "http://localhost:3000";
+    const backendUrl = (
+      process.env.NEXT_PUBLIC_BACKEND_URL ||
+      (process.env.NODE_ENV === "production"
+        ? "https://api.ratnavya.in"
+        : "http://localhost:5000")
+    ).replace(/\/+$/, "");
+    const frontendUrl = (
+      process.env.NEXT_PUBLIC_FRONTEND_URL ||
+      (process.env.NODE_ENV === "production"
+        ? "https://ratnavya.in"
+        : "http://localhost:3000")
+    ).replace(/\/+$/, "");
     return [
       // Route /api/revalidate to the web frontend (for cache invalidation)
       // so it doesn't get proxied to the backend API server.
@@ -36,7 +44,7 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/api/:path*",
-        destination: `${backendUrl}api/:path*`,
+        destination: `${backendUrl}/api/:path*`,
       },
     ];
   },
