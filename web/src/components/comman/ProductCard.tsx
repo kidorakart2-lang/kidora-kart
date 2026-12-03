@@ -30,7 +30,6 @@ export default function ProductCard({
 
   const [loading, setLoading] = useState(false);
   const [wishlistLoading, setWishlistLoading] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
 
   const isWishlisted = useSelector((state: RootState) =>
     (state.wishlist?.wishlistItems ?? []).find(
@@ -59,7 +58,12 @@ export default function ProductCard({
       ? displayPrice - displayCurrentPrice
       : 0;
 
-  const hasSecondaryImage = Boolean(data?.images && data.images.length > 0);
+  // The hover photo is the first gallery image that is not the cover. The admin
+  // save copies a colour photo into `image`, so `images[0]` can be the same
+  // file as the cover and the swap would be invisible.
+  const secondaryImage =
+    data?.images?.find((src) => src && src !== data.image) ?? null;
+  const hasSecondaryImage = Boolean(secondaryImage);
   const outOfStock = data.stock === 0;
   const sellingPrice = displayCurrentPrice ?? displayPrice;
 
@@ -74,10 +78,10 @@ export default function ProductCard({
   const packDealPerUnit = bestPack?.perUnit ?? null;
 
   useEffect(() => {
-    if (!hasSecondaryImage || typeof window === "undefined") return;
+    if (!secondaryImage || typeof window === "undefined") return;
     const preload = new window.Image();
-    preload.src = data.images![0];
-  }, [hasSecondaryImage, data?.images]);
+    preload.src = secondaryImage;
+  }, [secondaryImage]);
 
   const handleWishlistToggle = async () => {
     const isLoggedIn = !!getAuthToken();
@@ -245,11 +249,7 @@ export default function ProductCard({
         title={data.name}
         prefetch={false}
       >
-        <div
-          className="framed-tile relative aspect-square rounded-xl"
-          onMouseEnter={() => setIsHovered(true)}
-          onMouseLeave={() => setIsHovered(false)}
-        >
+        <div className="framed-tile relative aspect-square rounded-xl">
           {discountPercentage > 0 && (
             <span
               className="absolute left-3 top-3 z-20 rounded-full bg-[var(--brand-gold)] px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--brand-plum)] shadow-sm"
@@ -261,9 +261,9 @@ export default function ProductCard({
           )}
 
           <div
-            className={`absolute inset-0 transition-all duration-500 ease-out ${
-              isHovered && hasSecondaryImage ? "opacity-0" : "opacity-100"
-            } ${isHovered ? "scale-[1.03]" : "scale-100"}`}
+            className={`absolute inset-0 scale-100 transition-all duration-500 ease-out group-hover:scale-[1.03] ${
+              hasSecondaryImage ? "group-hover:opacity-0" : ""
+            }`}
           >
             <Image
               fill
@@ -278,14 +278,10 @@ export default function ProductCard({
           </div>
 
           {hasSecondaryImage && (
-            <div
-              className={`absolute inset-0 transition-all duration-500 ease-out ${
-                isHovered ? "opacity-100 scale-[1.03]" : "opacity-0 scale-100"
-              }`}
-            >
+            <div className="absolute inset-0 scale-100 opacity-0 transition-all duration-500 ease-out group-hover:scale-[1.03] group-hover:opacity-100">
               <Image
                 fill
-                src={data.images![0]}
+                src={secondaryImage!}
                 alt={`${data.name} - Product image hover`}
                 className="object-cover"
                 itemProp="image"

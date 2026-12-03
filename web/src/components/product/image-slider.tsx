@@ -130,7 +130,7 @@ export default function ImageSlider({
                 onClick={() => goTo(index)}
                 aria-label={`View ${productName} image ${index + 1}`}
                 aria-current={!showVideo && currentImage === index}
-                className={`size-[58px] overflow-hidden rounded-[2px] border bg-[var(--brand-surface)] transition-all sm:size-[68px] ${
+                className={`size-[68px] overflow-hidden rounded-[2px] border bg-[var(--brand-surface)] transition-all sm:size-[82px] ${
                   !showVideo && currentImage === index
                     ? "border-[var(--brand-gold)] opacity-100 shadow-[0_6px_16px_-12px_rgba(74,37,66,0.6)]"
                     : "border-transparent opacity-70 hover:opacity-100"
@@ -139,10 +139,10 @@ export default function ImageSlider({
                 <Image
                   src={img || "/placeholder.svg"}
                   alt={`${productName} - ${index + 1}`}
-                  width={76}
-                  height={76}
+                  width={96}
+                  height={96}
                   className="h-full w-full object-cover"
-                  sizes="64px"
+                  sizes="96px"
                 />
               </button>
             </SwiperSlide>

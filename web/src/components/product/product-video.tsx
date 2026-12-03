@@ -64,7 +64,7 @@ export function VideoThumbnail({
       <button
         onClick={onClick}
         aria-label="Watch product video"
-        className={`flex-shrink-0 size-20 md:size-28 overflow-hidden border-3 transition-all rounded-md relative ${
+        className={`flex-shrink-0 size-[68px] sm:size-[82px] overflow-hidden border-3 transition-all rounded-md relative ${
           isActive
             ? "border-brand-500 shadow-lg ring-2 ring-brand-200"
             : "border-brand-100 hover:border-brand-300"
@@ -86,7 +86,7 @@ export function VideoThumbnail({
     <button
       onClick={onClick}
       aria-label="Watch product video"
-      className={`flex-shrink-0 size-20 md:size-28 overflow-hidden border-3 transition-all rounded-md relative ${
+      className={`flex-shrink-0 size-[68px] sm:size-[82px] overflow-hidden border-3 transition-all rounded-md relative ${
         isActive
           ? "border-brand-500 shadow-lg ring-2 ring-brand-200"
           : "border-brand-100 hover:border-brand-300"
