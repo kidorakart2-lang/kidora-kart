@@ -40,7 +40,7 @@ export default function BannerSlider({ slides, overlay }: BannerSliderProps) {
               height={1080}
               src={slide.src}
               alt=""
-              className="h-full w-full object-cover"
+              className="h-full w-full object-fill"
               loading={i === 0 ? "eager" : "lazy"}
               fetchPriority={i === 0 ? "high" : undefined}
               sizes="100vw"

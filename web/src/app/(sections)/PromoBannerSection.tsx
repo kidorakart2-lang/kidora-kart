@@ -82,7 +82,7 @@ export function PromoBannerSection({
         </div>
       ) : bannerImage ? (
         <motion.div
-          className="absolute inset-0 bg-center bg-cover"
+          className="absolute inset-0 bg-center bg-[length:100%_100%]"
           style={{ backgroundImage: `url('${bannerImage}')` }}
           initial={{ scale: 1.1 }}
           animate={{ scale: 1 }}
