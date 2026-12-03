@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { Clock, CheckCircle, Truck, Package, XCircle, AlertTriangle } from "lucide-react";
+import { Clock, CheckCircle, Truck, Package, XCircle, AlertTriangle, MapPin } from "lucide-react";
 
 interface StatusHistoryItem {
   status: string;
@@ -19,7 +19,9 @@ function getStatusIcon(status: string) {
   switch (status) {
     case "pending": return <Clock className="h-5 w-5" strokeWidth={1.6} />;
     case "confirmed": return <CheckCircle className="h-5 w-5" strokeWidth={1.6} />;
+    case "processing": return <Package className="h-5 w-5" strokeWidth={1.6} />;
     case "shipped": return <Truck className="h-5 w-5" strokeWidth={1.6} />;
+    case "out_for_delivery": return <MapPin className="h-5 w-5" strokeWidth={1.6} />;
     case "delivered": return <Package className="h-5 w-5" strokeWidth={1.6} />;
     case "cancelled": return <XCircle className="h-5 w-5" strokeWidth={1.6} />;
     case "payment_failed": return <AlertTriangle className="h-5 w-5" strokeWidth={1.6} />;
@@ -37,12 +39,18 @@ function getStatusColor(status: string, isActive: boolean, isCompleted: boolean)
 function getProgressWidth(status: string) {
   if (status === "cancelled" || status === "pending") return "0%";
   if (status === "confirmed") return "33%";
+  if (status === "processing") return "50%";
   if (status === "shipped") return "66%";
+  if (status === "out_for_delivery") return "83%";
   if (status === "delivered") return "100%";
   return "0%";
 }
 
-const STATUSES = ["pending", "confirmed", "shipped", "delivered"];
+const STATUSES = ["pending", "confirmed", "processing", "shipped", "out_for_delivery", "delivered"];
+
+function statusLabel(status: string) {
+  return status.replaceAll("_", " ");
+}
 
 export default function OrderTimeline({ status, statusHistory, isCancelled, isPaymentFailed }: OrderTimelineProps) {
   if (isCancelled) return null;
@@ -83,7 +91,7 @@ export default function OrderTimeline({ status, statusHistory, isCancelled, isPa
                   <motion.div animate={isActive ? { scale: [1, 1.06, 1] } : {}} transition={{ repeat: Infinity, duration: 2 }} className={`flex size-11 items-center justify-center rounded-full ${getStatusColor(s, isActive, isCompleted)}`}>
                     {getStatusIcon(s)}
                   </motion.div>
-                  <span className="mt-2 text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">{s}</span>
+                  <span className="mt-2 text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">{statusLabel(s)}</span>
                   {item && <span className="mt-1 text-[10.5px] text-[var(--brand-ink)]/65">{new Date(item.timestamp).toLocaleDateString("en-IN")}</span>}
                 </motion.div>
               );
@@ -101,7 +109,7 @@ export default function OrderTimeline({ status, statusHistory, isCancelled, isPa
               <motion.div key={s} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 * index }} className="flex items-center gap-4">
                 <div className={`flex size-10 shrink-0 items-center justify-center rounded-full ${getStatusColor(s, isActive, isCompleted)}`}>{getStatusIcon(s)}</div>
                 <div className="flex-1">
-                  <p className="text-[12px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/75">{s}</p>
+                  <p className="text-[12px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/75">{statusLabel(s)}</p>
                   {item && <p className="text-[11px] text-[var(--brand-ink)]/65">{new Date(item.timestamp).toLocaleDateString("en-IN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</p>}
                 </div>
               </motion.div>

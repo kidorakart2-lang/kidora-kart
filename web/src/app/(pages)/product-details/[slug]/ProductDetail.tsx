@@ -284,6 +284,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
                   },
                 ]
               : []),
+            { label: product.name },
           ]}
         />
       </div>
@@ -293,7 +294,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
         <div className="grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:gap-12">
           {/* Mobile: gallery first, then the single product heading. Desktop
               keeps the editorial heading above both columns. */}
-          <header className="order-2 w-full pb-7 pt-5 text-center lg:order-none lg:col-span-2 lg:pt-7">
+          <header className="hidden">
             {product.category?.[0]?.name && (
               <p className="eyebrow">{product.category[0].name}</p>
             )}
@@ -347,6 +348,16 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
           </motion.div>
 
           {/* ── Right: Purchase panel (sticky on desktop) ── */}
+          <div className="order-2 min-w-0 pb-1 lg:hidden">
+            {product.category?.[0]?.name && <p className="eyebrow">{product.category[0].name}</p>}
+            <h1 className="display-heading mt-2 text-[2rem] leading-[1.08] tracking-tight sm:text-4xl">{product.name}</h1>
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[12px] text-[var(--brand-ink)]/70">
+              <span className="inline-flex items-center gap-1.5"><span className="flex items-center gap-0.5">{renderStars(product.rating ?? 0)}</span><span>{product.rating ? Number(product.rating).toFixed(1) : "0.0"} · {product.reviewCount || 0} reviews</span></span>
+              <span className="text-[10px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/60">SKU {(product.sku || product._id.slice(-6)).replace(/^TOY-/i, "RAT-")}</span>
+              <button type="button" onClick={handleShare} className="inline-flex min-h-11 items-center gap-1.5 transition-colors hover:text-[var(--brand-plum)]"><Share2 size={13} /> Share</button>
+            </div>
+          </div>
+
           <motion.div
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
@@ -354,6 +365,15 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
             className="order-3 flex min-w-0 flex-col lg:order-none lg:sticky lg:top-28 lg:self-start"
           >
             <div className="rounded-[4px] border border-[var(--brand-gold)]/25 bg-white p-5 shadow-[0_30px_70px_-52px_rgba(74,37,66,0.55)] sm:p-6 lg:p-7">
+              <div className="mb-6 hidden lg:block">
+                {product.category?.[0]?.name && <p className="eyebrow">{product.category[0].name}</p>}
+                <h1 className="display-heading mt-2 text-[2.65rem] leading-[1.03] tracking-tight">{product.name}</h1>
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[12px] text-[var(--brand-ink)]/70">
+                  <span className="inline-flex items-center gap-1.5"><span className="flex items-center gap-0.5">{renderStars(product.rating ?? 0)}</span><span>{product.rating ? Number(product.rating).toFixed(1) : "0.0"} · {product.reviewCount || 0} reviews</span></span>
+                  <span className="text-[10px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/60">SKU {(product.sku || product._id.slice(-6)).replace(/^TOY-/i, "RAT-")}</span>
+                  <button type="button" onClick={handleShare} className="inline-flex min-h-11 items-center gap-1.5 transition-colors hover:text-[var(--brand-plum)]"><Share2 size={13} /> Share</button>
+                </div>
+              </div>
               <div className="mb-5 flex items-center justify-between gap-4">
                 <p className="text-[10px] uppercase tracking-[0.22em] text-[var(--brand-gold-dark)]">
                   The piece

@@ -81,6 +81,7 @@ export interface OrderData {
     trackingNumber?: string;
     trackingUrl?: string;
     shippedAt?: string;
+    outForDeliveryAt?: string;
     deliveredAt?: string;
   };
   packageId: string;

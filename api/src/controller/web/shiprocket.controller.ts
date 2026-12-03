@@ -369,6 +369,16 @@ export const trackShippingOrder = async (
         });
         return;
       }
+    } else if (trackInfo && trackInfo.status === "Out for Delivery" && order.status === "shipped") {
+      logger.info({ orderId }, "Shiprocket reports Out for Delivery — auto-updating order status");
+      const outForDeliveryAt = new Date();
+      await Order.updateOne(
+        { orderId, status: "shipped" },
+        { $set: { status: "out_for_delivery", "shipping.outForDeliveryAt": outForDeliveryAt },
+          $push: { statusHistory: { status: "out_for_delivery", timestamp: outForDeliveryAt, note: "Auto-updated via Shiprocket tracking" } } },
+      );
+      order.status = "out_for_delivery";
+      if (order.shipping) order.shipping.outForDeliveryAt = outForDeliveryAt;
     } else if (trackInfo && trackInfo.status === "Cancelled" && order.status !== "cancelled") {
       logger.info({ orderId }, "Shiprocket reports Cancelled — auto-updating order status");
       await Order.updateOne(
@@ -930,6 +940,11 @@ export const shiprocketWebhook = async (
       order.status = "shipped";
       if (!order.shipping) order.shipping = {};
       order.shipping.shippedAt = new Date();
+    } else if (normalizedStatus === "out for delivery" && order.status === "shipped") {
+      logger.info({ orderId: order.orderId, awb }, "Shiprocket webhook: marking as out for delivery");
+      order.status = "out_for_delivery";
+      if (!order.shipping) order.shipping = {};
+      order.shipping.outForDeliveryAt = new Date();
     }
 
     if (previousStatus !== order.status) {

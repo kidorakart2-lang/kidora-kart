@@ -67,7 +67,7 @@ router.post("/collect-cod", async (req, res) => {
   const saved = await mongoose.connection.transaction(async (session) => {
     const now = new Date();
     const order = await Order.findOneAndUpdate({
-      orderId: number, status: { $in: ["shipped", "delivered"] }, "shipping.manual": true,
+      orderId: number, status: { $in: ["shipped", "out_for_delivery", "delivered"] }, "shipping.manual": true,
       "payment.collectionMethod": "cod", "payment.status": "cod-advance",
       "payment.codCollectedAt": { $exists: false }, "pricing.dueOnDeliveryPaise": amountPaise,
     }, {

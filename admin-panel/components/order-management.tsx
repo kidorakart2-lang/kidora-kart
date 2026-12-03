@@ -41,7 +41,9 @@ export default function OrderManagement({ order, onUpdated }: { order: OrderData
     {notice && <p role="status" className="text-sm">{notice}</p>}
     <div className="flex flex-wrap gap-2">
       {order.status === "confirmed" && paid && <Button disabled={busy} onClick={() => void update({ action: "processing" })}>Start processing</Button>}
-      {order.status === "shipped" && <Button disabled={busy} onClick={() => { if (window.confirm("Confirm that this order was delivered? COD collection is recorded separately.")) void update({ action: "delivered" }); }}>Mark delivered</Button>}
+      {order.status === "processing" && paid && <Button disabled={busy} onClick={() => void update({ action: "shipped" })}>Mark shipped</Button>}
+      {order.status === "shipped" && <Button disabled={busy} onClick={() => void update({ action: "out_for_delivery" })}>Out for delivery</Button>}
+      {["shipped", "out_for_delivery"].includes(order.status) && <Button disabled={busy} onClick={() => { if (window.confirm("Confirm that this order was delivered? COD collection is recorded separately.")) void update({ action: "delivered" }); }}>Mark delivered</Button>}
       {order.status === "delivered" && <Button variant="outline" disabled={busy} onClick={() => { if (window.confirm("Record this order as returned? Refunds and stock reconciliation are handled separately.")) void update({ action: "returned" }); }}>Record return</Button>}
     </div>
     {editableAddress && <details className="border-t pt-3">
@@ -57,7 +59,7 @@ export default function OrderManagement({ order, onUpdated }: { order: OrderData
         <Button disabled={busy} type="submit" className="sm:col-span-2">Save delivery details</Button>
       </form>
     </details>}
-    {order.shipping?.manual && ["shipped", "delivered"].includes(order.status) && <details className="border-t pt-3">
+    {order.shipping?.manual && ["shipped", "out_for_delivery", "delivered"].includes(order.status) && <details className="border-t pt-3">
       <summary className="cursor-pointer text-sm font-medium">Correct tracking details</summary>
       <form className="mt-3 space-y-3" onSubmit={(event) => { event.preventDefault(); void update({ action: "tracking", carrier, trackingNumber, trackingUrl }); }}>
         <div><Label htmlFor="edit-order-carrier">Courier</Label><Input id="edit-order-carrier" required value={carrier} onChange={(event) => setCarrier(event.target.value)} /></div>

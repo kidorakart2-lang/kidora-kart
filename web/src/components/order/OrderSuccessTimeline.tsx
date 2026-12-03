@@ -12,6 +12,7 @@ export default function OrderSuccessTimeline({
   const steps = [
     { key: "placed", label: "Placed" },
     { key: "confirmed", label: "Confirmed" },
+    { key: "processing", label: "Processing" },
     { key: "shipped", label: "Shipped" },
     { key: "out_for_delivery", label: "Out for Delivery" },
     { key: "delivered", label: "Delivered" },
@@ -19,6 +20,7 @@ export default function OrderSuccessTimeline({
   const statusOrder = [
     "placed",
     "confirmed",
+    "processing",
     "shipped",
     "out_for_delivery",
     "delivered",

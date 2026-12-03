@@ -4,6 +4,7 @@ import Category from "../../models/category.js";
 import SubCategory from "../../models/subCategory.js";
 import SubSubCategory from "../../models/subSubCategory.js";
 import { buildCacheListController } from "./_helpers.js";
+import { normalizeBannerAssetUrl, normalizeExternalBannerUrl } from "../../lib/bannerUrl.js";
 import type { Request } from "express";
 
 interface ModelWithSlug {
@@ -60,12 +61,17 @@ const fetchBanners = async (_req: Request) => {
   );
 
   return banners.map((b) => {
+    b.image = normalizeBannerAssetUrl(b.image);
     const link = b.link as (typeof b.link) & { url?: string | null } | null;
     if (!link || !link.type) return b;
 
     let url: string | null = null;
     if (link.type === "external") {
-      url = link.externalUrl || null;
+      try {
+        url = link.externalUrl ? normalizeExternalBannerUrl(link.externalUrl) : null;
+      } catch {
+        url = null;
+      }
     } else if (link.type === "product") {
       const slug = productSlugMap.get(String(link.target));
       if (slug) url = `/product-details/${slug}`;
@@ -116,6 +122,7 @@ export const getBannerById = async (
 
     // Resolve the link target to a URL (same logic as fetchBanners)
     const link = banner.link as Record<string, unknown> | null;
+    banner.image = normalizeBannerAssetUrl(banner.image);
     if (link && link.type && link.target) {
       let slug: string | null = null;
 
@@ -135,7 +142,12 @@ export const getBannerById = async (
 
       let url: string | null = null;
       if (link.type === "external") {
-        url = (link as Record<string, unknown>).externalUrl as string | null || null;
+        try {
+          const externalUrl = (link as Record<string, unknown>).externalUrl as string | null;
+          url = externalUrl ? normalizeExternalBannerUrl(externalUrl) : null;
+        } catch {
+          url = null;
+        }
       } else if (slug) {
         if (link.type === "product") url = `/product-details/${slug}`;
         else url = `/category/${slug}`;

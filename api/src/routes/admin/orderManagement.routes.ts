@@ -19,7 +19,7 @@ const address = z.object({
 const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("details"), shippingAddress: address }),
   z.object({ action: z.literal("note"), note: z.string().trim().min(1).max(2000) }),
-  z.object({ action: z.enum(["processing", "delivered", "returned"]), note: z.string().trim().max(500).optional() }),
+  z.object({ action: z.enum(["processing", "shipped", "out_for_delivery", "delivered", "returned"]), note: z.string().trim().max(500).optional() }),
   z.object({ action: z.literal("tracking"), carrier: z.string().trim().min(2).max(80),
     trackingNumber: z.string().trim().regex(/^[A-Za-z0-9._/-]{4,80}$/),
     trackingUrl: z.union([z.string().url().refine((url) => url.startsWith("https://")), z.literal("")]),
@@ -44,24 +44,46 @@ router.patch("/:orderId", async (req, res) => {
     } else if (data.action === "note") {
       set["notes.internal"] = data.note;
     } else if (data.action === "tracking") {
-      filter.status = { $in: ["shipped", "delivered"] };
+      filter.status = { $in: ["shipped", "out_for_delivery", "delivered"] };
       filter["shipping.manual"] = true;
       set["shipping.carrier"] = data.carrier;
       set["shipping.trackingNumber"] = data.trackingNumber;
       set["shipping.trackingUrl"] = data.trackingUrl;
     } else {
-      filter.status = data.action === "processing" ? "confirmed" : data.action === "delivered" ? "shipped" : "delivered";
-      if (data.action === "processing") filter["payment.status"] = { $in: ["completed", "cod-advance"] };
+      const fromStatuses = {
+        processing: ["confirmed"],
+        shipped: ["processing", "confirmed"],
+        out_for_delivery: ["shipped"],
+        delivered: ["shipped", "out_for_delivery"],
+        returned: ["delivered"],
+      } as const;
+      filter.status = { $in: fromStatuses[data.action] };
+      if (data.action === "processing" || data.action === "shipped") {
+        filter["payment.status"] = { $in: ["completed", "cod-advance"] };
+      }
       set.status = data.action;
+      if (data.action === "shipped") set["shipping.shippedAt"] = new Date();
+      if (data.action === "out_for_delivery") set["shipping.outForDeliveryAt"] = new Date();
       if (data.action === "delivered") set["shipping.deliveredAt"] = new Date();
     }
     const note = data.action === "details" ? "Delivery details corrected by admin"
       : data.action === "note" ? "Internal note updated"
       : data.action === "tracking" ? "Manual tracking details corrected"
       : data.note || `Admin marked order ${data.action}`;
-    const order = await Order.findOneAndUpdate(filter, { $set: set,
-      $push: { statusHistory: { status: `admin_${data.action}`, note, timestamp: new Date(), updatedBy: admin._id } },
-    }, { new: true, runValidators: true, session });
+    const update: Record<string, unknown> = {
+      $set: set,
+      $push: {
+        statusHistory: {
+          status: ["processing", "shipped", "out_for_delivery", "delivered", "returned"].includes(data.action)
+            ? data.action
+            : `admin_${data.action}`,
+          note,
+          timestamp: new Date(),
+          updatedBy: admin._id,
+        },
+      },
+    };
+    const order = await Order.findOneAndUpdate(filter, update, { new: true, runValidators: true, session });
     if (!order) return null;
     await AuditLog.create([{ action: "order_fulfillment", adminId: admin._id, adminEmail: admin.email,
       ip: req.ip, details: { orderId: order.orderId, event: data.action },

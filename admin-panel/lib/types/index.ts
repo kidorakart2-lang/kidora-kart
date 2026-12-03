@@ -70,6 +70,9 @@ export interface OrderData {
     estimatedDelivery?: string;
     trackingNumber?: string;
     trackingUrl?: string;
+    shippedAt?: string;
+    outForDeliveryAt?: string;
+    deliveredAt?: string;
     shiprocketOrderId?: number;
     shiprocketShipmentId?: number;
     rtoRequested?: boolean;

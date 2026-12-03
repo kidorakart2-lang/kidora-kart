@@ -10,6 +10,26 @@ type BannerLinkInput =
   | { type: "subSubCategory"; target: string }
   | { type: "external"; externalUrl: string };
 
+/**
+ * Keep externally entered banner links safe and usable when an admin pastes a
+ * hostname without the protocol (for example, `ratnavya.in/collections`).
+ */
+export function normalizeExternalBannerUrl(value: string): string {
+  const trimmed = value.trim();
+  const candidate = /^[a-z][a-z\d+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  const url = new URL(candidate);
+  if (!/^https?:$/.test(url.protocol)) throw new Error("Invalid protocol");
+  return url.toString();
+}
+
+/** R2/CDN values created before the CDN migration may be missing `https://`. */
+export function normalizeBannerAssetUrl(value: string): string {
+  const trimmed = value.trim();
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("/")) return trimmed;
+  if (/^(?:cdn\.)?ratnavya\.in\//i.test(trimmed)) return `https://${trimmed}`;
+  return trimmed;
+}
+
 export async function resolveBannerLink(input: BannerLinkInput): Promise<{ url: string; label: string }> {
   switch (input.type) {
     case "product": {
@@ -53,9 +73,8 @@ export async function resolveBannerLink(input: BannerLinkInput): Promise<{ url: 
     }
     case "external": {
       try {
-        const u = new URL(input.externalUrl);
-        if (!/^https?:$/.test(u.protocol)) throw new Error("Invalid protocol");
-        return { url: u.toString(), label: u.hostname };
+        const url = normalizeExternalBannerUrl(input.externalUrl);
+        return { url, label: new URL(url).hostname };
       } catch {
         throw new Error("Invalid external URL");
       }

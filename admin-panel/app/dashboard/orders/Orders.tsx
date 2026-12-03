@@ -259,6 +259,8 @@ export default function OrdersPage() {
         return <Package className="h-4 w-4" />;
       case "shipped":
         return <Truck className="h-4 w-4" />;
+      case "out_for_delivery":
+        return <Truck className="h-4 w-4" />;
       case "delivered":
         return <CheckCircle className="h-4 w-4" />;
       default:
@@ -273,6 +275,8 @@ export default function OrdersPage() {
       case "processing":
         return "default";
       case "shipped":
+        return "default";
+      case "out_for_delivery":
         return "default";
       case "delivered":
         return "default";
@@ -343,7 +347,7 @@ export default function OrdersPage() {
           className="capitalize gap-1"
         >
           {getStatusIcon(item.status)}
-          {item.status}
+          {item.status.replaceAll("_", " ")}
         </Badge>
       ),
     },
@@ -397,7 +401,9 @@ export default function OrdersPage() {
   const statusOptions = [
     { value: "pending", label: "Pending" },
     { value: "confirmed", label: "Confirmed" },
+    { value: "processing", label: "Processing" },
     { value: "shipped", label: "Shipped" },
+    { value: "out_for_delivery", label: "Out for delivery" },
     { value: "delivered", label: "Delivered" },
     { value: "cancelled", label: "Cancelled" },
   ];
@@ -642,7 +648,7 @@ export default function OrdersPage() {
             <div className="flex items-center justify-between">
               <Badge variant={getStatusColor(selectedOrder.status)} className="capitalize gap-1.5 text-sm px-3 py-1">
                 {getStatusIcon(selectedOrder.status)}
-                {selectedOrder.status}
+                {selectedOrder.status.replaceAll("_", " ")}
               </Badge>
               <span className="text-xs text-muted-foreground">
                 {new Date(selectedOrder.createdAt).toLocaleDateString("en-IN", {

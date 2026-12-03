@@ -85,7 +85,8 @@ try {
     area: "Test Area", city: "Jodhpur", state: "Rajasthan", pincode: "342001" };
   assert.equal((await call({ action: "details", shippingAddress: { ...address, pincode: "bad" } })).status, 422);
   assert.equal((await call({ action: "details", shippingAddress: address })).status, 200);
-  record.status = "shipped";
+  assert.equal((await call({ action: "shipped" })).status, 200, "processing can move to shipped");
+  assert.equal((await call({ action: "out_for_delivery" })).status, 200, "shipped can move to out for delivery");
   assert.equal((await call({ action: "details", shippingAddress: address })).status, 409);
   assert.equal((await call({ action: "tracking", carrier: "Delhivery", trackingNumber: "TEST1234", trackingUrl: "javascript:alert(1)" })).status, 422);
   assert.equal((await call({ action: "tracking", carrier: "Delhivery", trackingNumber: "TEST1234", trackingUrl: "https://example.com/tracking" })).status, 200);
@@ -95,7 +96,7 @@ try {
   assert.equal(record.statusHistory.at(-1).note, "Internal note updated");
   assert.equal((await call({ action: "returned" })).status, 200);
   assert.equal(record.payment.status, "completed", "a return must not fabricate a gateway refund");
-  assert.equal(auditCount, 6);
+  assert.equal(auditCount, 8);
   const profile = await (await fetch(`${base}/api/website/profile-proof`, { headers: { Authorization: `Bearer ${token(customerId)}` } })).json();
   assert.equal(profile.hasGoogleSignIn, true);
   assert.equal(profile.googleId, undefined);

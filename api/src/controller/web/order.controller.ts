@@ -487,7 +487,7 @@ export const verifyDeliveryOTP = async (
       return;
     }
 
-    if (order.status !== "shipped") {
+    if (!["shipped", "out_for_delivery"].includes(order.status)) {
       res
         .status(400)
         .json({ success: false, message: "Order cannot be marked as delivered" });
