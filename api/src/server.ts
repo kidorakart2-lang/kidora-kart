@@ -35,6 +35,7 @@ import homePageRoutes from "./routes/web/homePage.routes.js";
 import shiprocketRoutes from "./routes/web/shiprocket.routes.js";
 import locationRoutes from "./routes/web/location.routes.js";
 import emailWebhookRoutes from "./routes/web/emailWebhook.routes.js";
+import whatsappWebhookRoutes from "./routes/web/whatsappWebhook.routes.js";
 import materialRoutes from "./routes/admin/material.routes.js";
 import colorRoutes from "./routes/admin/color.routes.js";
 import userAdminRoutes from "./routes/admin/userAdmin.routes.js";
@@ -60,6 +61,7 @@ import aiAgentRoutes from "./routes/admin/ai-agent.routes.js";
 import auditLogRoutes from "./routes/admin/auditLog.routes.js";
 import settingsRoutes from "./routes/admin/settings.routes.js";
 import emailAdminRoutes from "./routes/admin/emailAdmin.routes.js";
+import whatsappAdminRoutes from "./routes/admin/whatsappAdmin.routes.js";
 import cascadeDeleteRoutes from "./routes/admin/cascadeDelete.routes.js";
 import { getCsrfToken } from "./controller/csrf.controller.js";
 import cacheAdminRoutes from "./routes/admin/cache.routes.js";
@@ -137,6 +139,7 @@ function sanitize(obj: Sanitizable): Sanitizable {
 const RAW_BODY_PATHS = new Set([
   "/api/website/orders/webhooks/razorpay",
   "/api/website/email/webhook/resend",
+  "/api/website/whatsapp/webhook",
 ]);
 
 app.use((req, res, next) => {
@@ -188,6 +191,7 @@ app.use("/api/website/home-page", homePageRoutes);
 app.use("/api/website/shipping", shiprocketRoutes);
 app.use("/api/website/location", locationRoutes);
 app.use("/api/website/email", emailWebhookRoutes);
+app.use("/api/website/whatsapp", whatsappWebhookRoutes);
 
 // ── Swagger Docs ──
 // Available in all environments in development; in production only when ENABLE_SWAGGER=true
@@ -226,6 +230,7 @@ app.use("/api/admin/home-page", homePageAdminRoutes);
 app.use("/api/admin/audit-log", auditLogRoutes);
 app.use("/api/admin/settings", settingsRoutes);
 app.use("/api/admin/email", emailAdminRoutes);
+app.use("/api/admin/whatsapp", whatsappAdminRoutes);
 app.use("/api/admin/ai", aiRoutes);
 app.use("/api/admin/ai-response", aiResponseRoutes);
 app.use("/api/admin/utils", cascadeDeleteRoutes);

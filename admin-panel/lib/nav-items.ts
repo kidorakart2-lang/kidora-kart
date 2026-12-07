@@ -92,6 +92,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "AI Agent", href: "/dashboard/ai-agent", icon: Sparkles, target: "_blank" },
       { label: "AI Responses", href: "/dashboard/ai-responses", icon: History },
       { label: "Emails", href: "/dashboard/emails", icon: Mail },
+      { label: "WhatsApp", href: "/dashboard/whatsapp", icon: MessageCircle },
       { label: "Audit Log", href: "/dashboard/audit-log", icon: History },
       { label: "Settings", href: "/dashboard/settings", icon: LayoutDashboard },
     ],

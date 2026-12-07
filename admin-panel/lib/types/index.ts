@@ -489,3 +489,38 @@ export interface DashboardStats {
   orderStatusData: { name: string; value: number }[];
   productCategoryData: { name: string; value: number }[];
 }
+
+export interface WhatsAppMessageEntry {
+  _id: string;
+  phone: string;
+  purpose?: string | null;
+  template?: string | null;
+  language?: string | null;
+  status: "sent" | "delivered" | "read" | "failed";
+  costInr: number;
+  error?: string | null;
+  messageId?: string | null;
+  sentAt?: string | null;
+  deliveredAt?: string | null;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export interface WhatsAppMessageStats {
+  total: number;
+  sent: number;
+  delivered: number;
+  read: number;
+  failed: number;
+  estimatedCostInr: number;
+  costLast30dInr: number;
+  costRate: number;
+}
+
+export interface WhatsAppMessageListResponse {
+  items: WhatsAppMessageEntry[];
+  total: number;
+  page: number;
+  limit: number;
+  stats: WhatsAppMessageStats;
+}

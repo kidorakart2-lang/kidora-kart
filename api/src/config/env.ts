@@ -13,6 +13,15 @@ const envSchema = z.object({
   META_WHATSAPP_OTP_TEMPLATE: z.string().trim().optional(),
   META_WHATSAPP_OTP_LANGUAGE: z.string().trim().default("en_US"),
   META_GRAPH_API_VERSION: z.string().trim().optional(),
+  // Meta app secret — validates X-Hub-Signature-256 on incoming webhooks.
+  // When unset, the WhatsApp webhook rejects every event.
+  META_WHATSAPP_APP_SECRET: z.string().trim().optional(),
+  // Shared secret echoed back during Meta's callback-URL verification.
+  // Must match the value entered in the Meta app dashboard.
+  META_WHATSAPP_VERIFY_TOKEN: z.string().trim().optional(),
+  // Estimated Meta charge per authentication message, in INR. Used only for
+  // the admin panel cost estimate; Meta bills the app directly.
+  META_WHATSAPP_AUTH_COST_INR: z.coerce.number().nonnegative().default(0.115),
 
   APP_URL: z.string().url().default("http://localhost:3000"),
   FRONTEND_URL: z.string().url().default("http://localhost:3000"),

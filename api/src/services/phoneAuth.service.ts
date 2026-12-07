@@ -1,6 +1,7 @@
 import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { env } from "../config/env.js";
 import PhoneAuthChallenge from "../models/phoneAuthChallenge.js";
+import WhatsAppMessage from "../models/whatsappMessage.js";
 
 const OTP_POLICY = {
   expiresMs: 5 * 60_000,
@@ -79,8 +80,21 @@ async function sendWhatsAppCode(phone: string, code: string) {
     }),
     signal: AbortSignal.timeout(OTP_POLICY.deliveryTimeoutMs),
   });
-  const result = await response.json().catch(() => null) as { messages?: { id?: string }[] } | null;
-  if (!response.ok || !result?.messages?.[0]?.id) throw new Error("WhatsApp delivery was not accepted");
+  const result = await response.json().catch(() => null) as {
+    messages?: { id?: string }[];
+    error?: { message?: string; error_data?: { details?: string } };
+  } | null;
+  const messageId = result?.messages?.[0]?.id;
+  if (!response.ok || !messageId) {
+    // Detail is stored on the admin message log; the customer still gets the
+    // generic PhoneAuthError thrown by the caller.
+    throw new Error(
+      result?.error?.error_data?.details ??
+      result?.error?.message ??
+      "WhatsApp delivery was not accepted",
+    );
+  }
+  return messageId;
 }
 
 export async function sendPhoneAuthCode(scope: PhoneAuthScope) {
@@ -111,7 +125,7 @@ export async function sendPhoneAuthCode(scope: PhoneAuthScope) {
         expiresAt: sendWindowEndsAt,
       },
       $setOnInsert: { sendWindowEndsAt },
-      $unset: { codeDigest: 1, codeExpiresAt: 1 },
+      $unset: { codeDigest: 1, codeExpiresAt: 1, messageId: 1, deliveryStatus: 1, sentAt: 1, deliveredAt: 1, readAt: 1, deliveryError: 1, deliveryUpdatedAt: 1 },
     }, { upsert: true });
   } catch (error) {
     if (!isDuplicateKey(error)) throw error;
@@ -123,17 +137,51 @@ export async function sendPhoneAuthCode(scope: PhoneAuthScope) {
   }
 
   const code = String(randomInt(100_000, 1_000_000));
+  let messageId: string;
   try {
-    await sendWhatsAppCode(scope.phone, code);
-  } catch {
+    messageId = await sendWhatsAppCode(scope.phone, code);
+  } catch (error) {
+    // Best effort: a log write must not mask the delivery failure below.
+    await WhatsAppMessage.create({
+      phone: scope.phone,
+      purpose: scope.purpose,
+      template: env.META_WHATSAPP_OTP_TEMPLATE ?? null,
+      language: env.META_WHATSAPP_OTP_LANGUAGE,
+      category: "authentication",
+      status: "failed",
+      error: error instanceof Error ? error.message : "WhatsApp delivery was not accepted",
+      failedAt: new Date(),
+    }).catch(() => undefined);
     throw new PhoneAuthError("We couldn't send the WhatsApp code. Try again shortly or continue with Google.", 503, resendAt.getTime());
   }
 
   const codeExpiresAt = new Date(Date.now() + OTP_POLICY.expiresMs);
   const saved = await PhoneAuthChallenge.updateOne(challenge, {
-    $set: { codeDigest: digest(scope.phone, challengeId, code), codeExpiresAt },
+    $set: {
+      codeDigest: digest(scope.phone, challengeId, code),
+      codeExpiresAt,
+      messageId,
+      deliveryStatus: "sent",
+      sentAt: new Date(),
+      deliveryUpdatedAt: new Date(),
+    },
   });
   if (!saved.modifiedCount) throw new PhoneAuthError("Request a new WhatsApp code.", 409);
+
+  // History row for the admin WhatsApp page. Meta bills per message, so the
+  // estimate is fixed at send time and cleared if the webhook reports failure.
+  await WhatsAppMessage.create({
+    phone: scope.phone,
+    purpose: scope.purpose,
+    template: env.META_WHATSAPP_OTP_TEMPLATE ?? null,
+    language: env.META_WHATSAPP_OTP_LANGUAGE,
+    category: "authentication",
+    messageId,
+    status: "sent",
+    costInr: env.META_WHATSAPP_AUTH_COST_INR,
+    sentAt: new Date(),
+  }).catch(() => undefined);
+
   return { challengeId, resendAt: resendAt.getTime(), expiresAt: codeExpiresAt.getTime() };
 }
 

@@ -1,12 +1,13 @@
-# Integration Setup — Razorpay & Resend Webhooks
+# Integration Setup — Razorpay, Resend & WhatsApp OTP
 
-Everything needed to take payments and mail working end to end on Ratnavya:
-keys, dashboard configuration, webhook endpoints, signature verification, local
-testing, and troubleshooting.
+Everything needed to take payments, mail and WhatsApp sign-in working end to
+end on Ratnavya: keys, dashboard configuration, webhook endpoints, signature
+verification, local testing, and troubleshooting.
 
-Both webhooks are receiver endpoints only — the storefront and admin panel never
-call them. If the API has no public HTTPS URL, the providers cannot deliver
-events and payments/email status will drift.
+The Razorpay and Resend webhooks are receiver endpoints only — the storefront and
+admin panel never call them. If the API has no public HTTPS URL, the providers
+cannot deliver events and payments/email status will drift. WhatsApp also has a
+webhook receiver; see 3.5.
 
 ## Brand inboxes
 
@@ -277,7 +278,189 @@ install with Resend configured but no Gmail credentials drops contact-form mail.
 
 ---
 
-# 3. Environment reference
+# 3. Meta WhatsApp (OTP sign-in)
+
+The API sends one-time codes over the WhatsApp Cloud API. Shoppers enter a
+mobile number, receive a six-digit code in WhatsApp, and get a signed-in session
+back. There is no SMS fallback; Google sign-in is the alternative.
+
+## 3.1 Endpoints
+
+Mounted at `/api/website/user`.
+
+| Endpoint | Body | Result |
+| --- | --- | --- |
+| `GET /phone-auth/config` | — | `{"available": true}` when the env shape is complete |
+| `POST /phone-auth/start` | `{ phone, purpose, consent: true }` | `200` with `challengeId`, `resendAt`, `expiresAt` |
+| `POST /phone-auth/verify` | `{ phone, purpose, challengeId, code }` | signs the shopper in (or links the number) and sets session cookies |
+
+`purpose` is one of `login`, `checkout`, `tracking`, `link`. `link` requires an
+already signed-in shopper; the other three reject one.
+
+`/start` sets an httpOnly `ratnavyaAuthBrowser` cookie and the challenge is bound
+to it. `/verify` must come from the same browser or it answers `400 Request a new
+WhatsApp code from this browser.` Requests with a cross-site `Origin` are
+rejected with `403`.
+
+Limits: code valid **5 minutes**, resend cooldown **60 seconds**, **5 sends per
+hour** per number, **5 wrong attempts** per code. Per-IP rate limits are 12 sends
+and 30 verifies per 15 minutes.
+
+## 3.2 Meta prerequisites
+
+1. Create a **Business**-type app at [developers.facebook.com](https://developers.facebook.com)
+   and add the **WhatsApp** product.
+2. Connect a WhatsApp Business Account and add your sender phone number. A test
+   number can only message recipients added under **API Setup → To → Manage
+   phone number list**.
+3. Create an **AUTHENTICATION** template (the copy-code variant, not a marketing
+   template). The API sends exactly two components:
+   - a body parameter holding the six-digit code (`{{1}}` in the body)
+   - a URL button parameter at index `0` (`sub_type: "url"`), also the code
+
+   Record its name and language. This repo defaults to the name `login_otp` and
+   language `en_US`; if yours differ, set the env vars instead of editing code.
+4. Generate a **permanent System User token** in Meta Business Suite → **System
+   Users** → *Generate token* with `whatsapp_business_messaging` (and
+   `whatsapp_business_management` for template reads). Do **not** copy the
+   temporary token from API Setup — it can expire in 24 hours, and an expired
+   token makes every send fail while `/phone-auth/config` still reports
+   `available: true`.
+
+```env
+META_WHATSAPP_ACCESS_TOKEN=<permanent system-user token>
+META_WHATSAPP_PHONE_NUMBER_ID=1471596066041216
+META_WHATSAPP_OTP_TEMPLATE=login_otp
+META_WHATSAPP_OTP_LANGUAGE=en_US
+META_GRAPH_API_VERSION=v23.0
+META_WHATSAPP_VERIFY_TOKEN=<random string, also entered in Meta>
+META_WHATSAPP_APP_SECRET=<Meta app → Settings → Basic → App secret>
+# Admin panel cost estimate only; Meta bills the app directly.
+META_WHATSAPP_AUTH_COST_INR=0.115
+```
+
+`META_GRAPH_API_VERSION` must look like `v23.0` and the template name must match
+`^[a-z][a-z0-9_]*$`; otherwise sign-in reports `temporarily unavailable`.
+Restart the API after changing any of these — env is read once at boot.
+
+## 3.3 Verify the credentials before blaming the app
+
+`/phone-auth/config` only checks that the variables are present and well-formed.
+It does not call Meta. To prove the token is live:
+
+```bash
+curl -s "https://graph.facebook.com/$META_GRAPH_API_VERSION/$META_WHATSAPP_PHONE_NUMBER_ID?fields=display_phone_number,verified_name,quality_rating" \
+  -H "Authorization: Bearer $META_WHATSAPP_ACCESS_TOKEN"
+```
+
+- `200` with the number's display name and quality rating: credentials are good.
+- `401` / `code 190`: the token is invalid or expired. Error subcode `463` means
+  it expired on a specific date — regenerate a permanent System User token.
+- `400` / `code 100`: wrong phone number ID or wrong Graph version.
+
+## 3.4 Test the flow
+
+Keep a cookie jar; `/verify` needs the cookie set by `/start`.
+
+```bash
+B=http://localhost:5000/api/website/user/phone-auth
+J=/tmp/wa-cookies.txt; rm -f $J
+
+curl -s -c $J -b $J -X POST "$B/start" -H 'content-type: application/json' \
+  -d '{"phone":"8387840848","purpose":"login","consent":true}'
+
+curl -s -c $J -b $J -X POST "$B/verify" -H 'content-type: application/json' \
+  -d '{"phone":"8387840848","purpose":"login","challengeId":"<from start>","code":"<from WhatsApp>"}'
+```
+
+| Response | Meaning |
+| --- | --- |
+| `200` from `/start` | Meta accepted the template message — the code is on its way |
+| `503 We couldn't send the WhatsApp code` | Meta rejected the send: expired token, unapproved template, or a recipient not on the test-number allow list |
+| `429 Please wait before requesting another code` | 60-second cooldown, or 5 sends used in the hour |
+| `400 The WhatsApp code is incorrect or expired` | wrong code, already used, or older than 5 minutes |
+| `200` from `/verify` | signed in; a user is created on first use and linked on `purpose: "link"` |
+
+Sends cost money and reach a real phone. Use the test number and its allow-listed
+recipients while validating.
+
+## 3.5 Webhooks
+
+The receiver lives at `/api/website/whatsapp/webhook` and is public — it is
+called by Meta, never by the storefront. It answers both halves of Meta's
+handshake:
+
+- **`GET`** — callback-URL verification. Echoes `hub.challenge` as `text/plain`
+  only when `hub.mode` is `subscribe` and `hub.verify_token` matches
+  `META_WHATSAPP_VERIFY_TOKEN`. Anything else gets `403`; if the env var is
+  unset it gets `503`.
+- **`POST`** — event delivery. Requires `X-Hub-Signature-256`, an HMAC-SHA256 of
+  the **raw** request body keyed with the Meta **app secret**
+  (`META_WHATSAPP_APP_SECRET`). Missing or wrong signature gets `401` and the
+  body is ignored. The route is registered in `RAW_BODY_PATHS` in
+  `api/src/server.ts` for exactly this reason: a JSON round-trip would change
+  the bytes and break the signature.
+
+### Register the callback
+
+1. Set `META_WHATSAPP_VERIFY_TOKEN` to a long random string and
+   `META_WHATSAPP_APP_SECRET` to the **App secret** from Meta app → **Settings →
+   Basic**. Restart the API.
+2. Meta app → **WhatsApp → Configuration → Webhook → Edit**:
+   - Callback URL: `https://<api-host>/api/website/whatsapp/webhook`
+   - Verify token: the same string as `META_WHATSAPP_VERIFY_TOKEN`
+3. Click **Verify and save** — Meta calls the `GET` endpoint and expects the
+   challenge echoed back.
+4. **Manage** the subscription and tick **messages**.
+
+### What the events do
+
+| Event | Handling |
+| --- | --- |
+| `statuses` → `sent` / `delivered` / `read` | Updates `deliveryStatus` on the OTP challenge that sent the message, plus `sentAt` / `deliveredAt` / `readAt` |
+| `statuses` → `failed` | Stores `deliveryStatus: "failed"` and the Meta error reason in `deliveryError`; logged as a warning |
+| inbound `messages` | Logged only — this app never replies |
+
+Statuses are matched on the WhatsApp message id (`wamid...`) returned by the
+send, which `/phone-auth/start` now stores on the challenge. A status for an
+unknown message is logged and acknowledged with `200` so Meta stops retrying.
+
+### Check it locally
+
+```bash
+# 1. Verification handshake (should print the challenge)
+curl "http://localhost:5000/api/website/whatsapp/webhook?hub.mode=subscribe\
+&hub.verify_token=$META_WHATSAPP_VERIFY_TOKEN&hub.challenge=1234567890"
+
+# 2. A signed event (should return {"received":true})
+BODY='{"object":"whatsapp_business_account","entry":[]}'
+SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$META_WHATSAPP_APP_SECRET" | awk '{print $2}')
+curl -X POST http://localhost:5000/api/website/whatsapp/webhook \
+  -H 'content-type: application/json' \
+  -H "x-hub-signature-256: sha256=$SIG" \
+  --data "$BODY"
+```
+
+To reach the endpoint from Meta during local development, expose the API with a
+tunnel (ngrok or Cloudflare Tunnel) and use the HTTPS URL as the callback.
+
+## 3.6 Troubleshooting
+
+| Symptom | Likely cause |
+| --- | --- |
+| `available: false` or `503 ... continue with Google` | One of the five env vars is missing or malformed |
+| `503` immediately after a config that says available | Expired token — check with the Graph call in 3.3 |
+| `503` with a valid token | Template not approved, wrong name/language, or recipient not allow-listed on a test number |
+| `400 Request a new WhatsApp code from this browser.` | `/verify` sent without the cookie, or from another browser |
+| `403 Request origin was not accepted` | `Origin` does not match `FRONTEND_URL` / `APP_URL` |
+| Meta says the callback URL could not be verified | `GET` returned `403` — verify token differs, or `hub.mode` was not passed |
+| Webhook returns `503` on verification | `META_WHATSAPP_VERIFY_TOKEN` is unset; restart after setting it |
+| Every event returns `401` | `META_WHATSAPP_APP_SECRET` is wrong or unset — it must be the app secret, not the access token |
+| Webhook returns `500` | `META_WHATSAPP_APP_SECRET` unset, or event processing threw; check the API log |
+
+---
+
+# 4. Environment reference
 
 | Variable | Required | Used by |
 | --- | --- | --- |
@@ -290,7 +473,15 @@ install with Resend configured but no Gmail credentials drops contact-form mail.
 | `MY_GMAIL` / `MY_GMAIL_PASSWORD` | no | API — SMTP fallback, contact-form notifications |
 | `APP_NAME` | yes | API — sender display name and email subjects |
 | `SUPPORT_EMAIL` | yes | API — reply-to and email footer (`help@ratnavya.in`) |
-| `APP_URL` / `FRONTEND_URL` | yes | API — links inside emails, CORS |
+| `APP_URL` / `FRONTEND_URL` | yes | API — links inside emails, CORS, WhatsApp request origin |
+| `META_WHATSAPP_ACCESS_TOKEN` | for WhatsApp sign-in | API — permanent System User token |
+| `META_WHATSAPP_PHONE_NUMBER_ID` | for WhatsApp sign-in | API — sender phone number ID |
+| `META_WHATSAPP_OTP_TEMPLATE` | for WhatsApp sign-in | API — approved authentication template name |
+| `META_WHATSAPP_OTP_LANGUAGE` | no | API — template language, defaults to `en_US` |
+| `META_GRAPH_API_VERSION` | for WhatsApp sign-in | API — Graph version, e.g. `v23.0` |
+| `META_WHATSAPP_VERIFY_TOKEN` | for WhatsApp webhooks | API — shared secret echoed during Meta's callback verification |
+| `META_WHATSAPP_APP_SECRET` | for WhatsApp webhooks | API — Meta app secret used to validate `X-Hub-Signature-256` |
+| `META_WHATSAPP_AUTH_COST_INR` | no | API — estimated ₹ per authentication message for the admin WhatsApp page (default `0.115`, Meta India rate) |
 
 Checklist for a new environment:
 
@@ -301,8 +492,10 @@ Checklist for a new environment:
 4. Send both provider test events from their dashboards and confirm `200`.
 5. Place one test order end to end and confirm both the order email and the
    refund/cancellation email reach the admin mailbox.
+6. Call `GET /api/website/user/phone-auth/config`; `available` must be `true`,
+   then confirm the Graph token is live with the check in 3.3.
 
-# 4. Security notes
+# 5. Security notes
 
 - Rotate a secret by adding the new one in the dashboard, updating the env var,
   restarting, then deleting the old one. Both webhooks accept one secret at a
