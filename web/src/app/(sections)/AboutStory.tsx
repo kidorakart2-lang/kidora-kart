@@ -1,30 +1,24 @@
-import { getNavCategories } from "@/lib/home-data";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import type { CategoryData, SubCategoryData } from "@/types";
 
-const FALLBACKS = [
-  "/images/products/silver-earrings.webp",
-  "/images/products/pearl-connector-chain.webp",
-  "/images/products/silver-bracelet.webp",
+/**
+ * Story collage images, matched to their slots by aspect ratio:
+ * - 1 (1086×1358 portrait) fills the tall arch
+ * - 2 (1254×1254 square) fills the wide pill
+ * - 3 (1122×1402 portrait) fills the lower panel
+ */
+const STORY_IMAGES = [
+  { src: "/images/our-story-1.webp", alt: "Floral necklace styled on slate" },
+  { src: "/images/our-story-2.webp", alt: "Rose gold bow earrings on silk" },
+  { src: "/images/our-story-3.webp", alt: "Evil eye charm bangle" },
 ];
 
 /**
  * Editorial "about us" spread — serif copy on the left, an asymmetric
  * arch-and-pill collage on the right, drawn together with fine gold line art.
  */
-export default async function AboutStory() {
-  const categories = await getNavCategories();
-
-  const images = categories
-    .flatMap((cat) => cat.subCategories ?? [])
-    .map((sub: SubCategoryData) => sub.image)
-    .filter((img): img is string => Boolean(img))
-    .slice(0, 3);
-
-  const collage = [0, 1, 2].map((i) => images[i] ?? FALLBACKS[i]);
-
+export default function AboutStory() {
   return (
     <section id="about-ratnavya" className="relative overflow-hidden bg-white py-9 lg:py-12">
       {/* fine gold editorial line work */}
@@ -84,8 +78,8 @@ export default async function AboutStory() {
           <div className="grid grid-cols-5 gap-4 sm:gap-5">
             <div className="relative col-span-3 row-span-2 h-[360px] overflow-hidden rounded-t-[10rem] rounded-b-xl bg-[var(--brand-rose)] shadow-[0_26px_60px_-42px_rgba(74,37,66,0.65)] sm:h-[440px] sm:rounded-t-[13rem]">
               <Image
-                src={collage[0]}
-                alt="Jewellery editorial"
+                src={STORY_IMAGES[0].src}
+                alt={STORY_IMAGES[0].alt}
                 fill
                 sizes="(max-width: 1024px) 55vw, 27vw"
                 className="object-cover"
@@ -95,8 +89,8 @@ export default async function AboutStory() {
             <div className="col-span-2 flex flex-col gap-4 sm:gap-5">
               <div className="relative h-[150px] overflow-hidden rounded-full ring-1 ring-[var(--brand-gold)]/30 sm:h-[168px]">
                 <Image
-                  src={collage[1]}
-                  alt="Jewellery close-up"
+                  src={STORY_IMAGES[1].src}
+                  alt={STORY_IMAGES[1].alt}
                   fill
                   sizes="(max-width: 1024px) 36vw, 18vw"
                   className="object-cover"
@@ -104,8 +98,8 @@ export default async function AboutStory() {
               </div>
               <div className="relative h-[194px] overflow-hidden rounded-xl ring-1 ring-[var(--brand-gold)]/30 sm:h-[252px]">
                 <Image
-                  src={collage[2]}
-                  alt="Jewellery styling"
+                  src={STORY_IMAGES[2].src}
+                  alt={STORY_IMAGES[2].alt}
                   fill
                   sizes="(max-width: 1024px) 36vw, 18vw"
                   className="object-cover"

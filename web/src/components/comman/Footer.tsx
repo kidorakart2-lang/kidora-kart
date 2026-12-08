@@ -43,7 +43,7 @@ interface NavCategory {
 /* ── Data ───────────────────────────────────────────────────────────────── */
 
 const FEATURES = [
-  { Icon: Truck, title: "Free Shipping", desc: "On orders over ₹499" },
+  { Icon: Truck, title: "Free Shipping", desc: "On every order" },
   { Icon: Shield, title: "Secure Payment", desc: "100% Protected" },
   { Icon: Award, title: "Jewellery Care", desc: "Care tips available" },
   { Icon: Heart, title: "Lifetime Support", desc: "24/7 Customer Care" },

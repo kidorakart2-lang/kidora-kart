@@ -13,7 +13,7 @@ interface OrderSummaryPanelProps {
 
 const TRUST = [
   { icon: Shield, label: "Secure checkout via Razorpay" },
-  { icon: Truck, label: "Free shipping on orders over ₹499" },
+  { icon: Truck, label: "Free shipping on every order" },
   { icon: RotateCcw, label: "Easy 15-day returns" },
 ];
 

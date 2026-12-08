@@ -168,8 +168,12 @@ const OurPolicy = () => {
               involved.
             </p>
             <p>
-              All deliveries are handled by our own trusted delivery agents.
-              Each package has a unique Package ID to ensure secure and timely
+              <strong className="text-foreground">
+                Delivery is free on every order
+              </strong>
+              , with no shipping or delivery charges added at checkout. All
+              deliveries are handled by our own trusted delivery agents. Each
+              package has a unique Package ID to ensure secure and timely
               delivery. We guarantee your order will reach you safely and
               intact.
             </p>

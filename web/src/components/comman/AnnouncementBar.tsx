@@ -45,7 +45,7 @@ export default function AnnouncementBar() {
         <div className="flex items-center gap-2 text-[11.5px] tracking-wide">
           <Truck size={13} className="text-[var(--brand-gold)]" />
           <span className="truncate">
-            Free shipping on orders over ₹499
+            Free shipping on every order
           </span>
         </div>
 

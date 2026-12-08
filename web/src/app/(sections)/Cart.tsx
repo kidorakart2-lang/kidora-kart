@@ -235,7 +235,9 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
 
   const subtotal = effectiveCart?._data?.totalPrice || 0;
   const discountAmount = 0;
-  const shipping = 50;
+  // Delivery is free across India (COMMERCE_POLICY.deliveryFeePaise = 0),
+  // matching what checkout charges.
+  const shipping = 0;
   const estimatedTotal = subtotal + shipping - discountAmount;
 
   const isGuestHydrating =
