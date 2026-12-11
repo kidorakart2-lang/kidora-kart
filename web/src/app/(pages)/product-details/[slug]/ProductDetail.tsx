@@ -14,6 +14,7 @@ import {
 import ProductReviews from "@/components/product/product-reviews";
 import ImageSlider from "@/components/product/image-slider";
 import { getAuthToken } from "@/lib/cookies";
+import { useCheckoutConfig } from "@/lib/useCheckoutConfig";
 import { useDispatch } from "react-redux";
 import { addToCart, setBuyNowItem } from "@/redux/features/cart";
 import { toast } from "sonner";
@@ -59,6 +60,12 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [showVideo, setShowVideo] = useState(false);
   const isMobile = useIsMobile();
+  const { data: checkoutConfig } = useCheckoutConfig();
+  const freeDeliveryThreshold = checkoutConfig?.display.freeDeliveryThreshold;
+  const deliveryFee = checkoutConfig?.display.deliveryFee;
+  const shippingSummary = freeDeliveryThreshold
+    ? `Free shipping over ₹${freeDeliveryThreshold.toLocaleString("en-IN")}`
+    : "Free shipping available";
 
   useEffect(() => {
     if (details && Object.keys(details).length > 0) {
@@ -431,7 +438,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
                 )}
               </div>
               <p className="mt-2 text-[10.5px] text-[var(--brand-ink)]/65">
-                Inclusive of all taxes · Free shipping across India
+                Inclusive of all taxes · {shippingSummary} across India
               </p>
             </motion.div>
 
@@ -533,6 +540,8 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
       <section className="border-y border-[var(--brand-gold)]/20 bg-white">
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-7 px-4 py-7 sm:px-6 md:grid-cols-4 lg:px-8">
           {TRUST_BADGES.map((badge) => (
+            // The free-shipping badge reads the server-owned threshold so copy
+            // and checkout never disagree.
             <div key={badge.label} className="flex items-start gap-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-full border border-[var(--brand-gold)]/30 bg-[var(--brand-cream)] text-[var(--brand-gold-dark)]">
                 <badge.icon size={16} strokeWidth={1.4} />
@@ -542,7 +551,9 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
                   {badge.label}
                 </span>
                 <span className="mt-1 block text-[10.5px] leading-snug text-[var(--brand-ink)]/65">
-                  {badge.desc}
+                  {badge.label === "Free Shipping" && freeDeliveryThreshold
+                    ? `On orders over ₹${freeDeliveryThreshold.toLocaleString("en-IN")}`
+                    : badge.desc}
                 </span>
               </span>
             </div>
@@ -647,9 +658,15 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
                   Shipping
                 </AccordionTrigger>
                 <AccordionContent className="pb-6 pr-4 text-[13.5px] leading-relaxed text-[var(--brand-ink)]/70">
-                  Free shipping on every order across India. Dispatched within 1–2
-                  business days; delivery usually takes 3–7 working days. You will
-                  receive tracking details as soon as the parcel leaves our studio.
+                  {freeDeliveryThreshold
+                    ? `Free shipping on orders over ₹${freeDeliveryThreshold.toLocaleString("en-IN")} across India`
+                    : "Free shipping across India"}
+                  {freeDeliveryThreshold && deliveryFee
+                    ? `; a flat ₹${deliveryFee.toLocaleString("en-IN")} delivery fee applies below that`
+                    : ""}
+                  . Dispatched within 1–2 business days; delivery usually takes 3–7
+                  working days. You will receive tracking details as soon as the
+                  parcel leaves our studio.
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem value="packaging" className="border-b border-[var(--brand-gold)]/20">

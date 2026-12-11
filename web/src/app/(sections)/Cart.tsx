@@ -11,6 +11,7 @@ import {
   removeFromCart,
 } from "@/redux/features/cart";
 import { useProductsByIds } from "@/lib/useProduct";
+import { useCheckoutConfig } from "@/lib/useCheckoutConfig";
 import type { ProductData } from "@/types";
 import type { RootState } from "@/redux/store/store";
 import type { CartSliceItem } from "@/redux/features/cart";
@@ -235,10 +236,15 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
 
   const subtotal = effectiveCart?._data?.totalPrice || 0;
   const discountAmount = 0;
-  // Delivery is free across India (COMMERCE_POLICY.deliveryFeePaise = 0),
-  // matching what checkout charges.
-  const shipping = 0;
-  const estimatedTotal = subtotal + shipping - discountAmount;
+  // The API owns the delivery fee and free-delivery threshold, so the cart
+  // quotes the same numbers checkout will charge.
+  const { data: checkoutConfig } = useCheckoutConfig();
+  const shipping = checkoutConfig
+    ? subtotal >= checkoutConfig.display.freeDeliveryThreshold
+      ? 0
+      : checkoutConfig.display.deliveryFee
+    : null;
+  const estimatedTotal = subtotal + (shipping ?? 0) - discountAmount;
 
   const isGuestHydrating =
     !hasServerData && reduxCartItems.length > 0 && guestProductsLoading;
@@ -307,6 +313,7 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
                 subtotal={subtotal}
                 discountAmount={discountAmount}
                 shipping={shipping}
+                freeDeliveryThreshold={checkoutConfig?.display.freeDeliveryThreshold}
                 estimatedTotal={estimatedTotal}
               />
             </div>

@@ -1,4 +1,5 @@
 "use client";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -12,12 +13,15 @@ import {
   Heart,
   IndianRupee,
   Mail,
+  ChevronDown,
 } from "lucide-react";
 import { useSelector } from "react-redux";
 import type { RootState } from "@/redux/store/store";
 import { InstagramIcon, FacebookIcon, WhatsAppIcon } from "../icons";
 import BrandLogo from "./BrandLogo";
 import { siteConfig, getFullAddress } from "@/lib/utils";
+import { useCheckoutConfig } from "@/lib/useCheckoutConfig";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 /* ── Types ──────────────────────────────────────────────────────────────── */
 
@@ -66,6 +70,45 @@ const POLICY_LINKS = [
 
 /* ── Component ──────────────────────────────────────────────────────────── */
 
+/**
+ * Footer link group. Collapsed as an accordion on mobile; the desktop layout
+ * keeps the original always-visible column.
+ */
+function FooterGroup({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const isMobile = useIsMobile();
+  const collapsed = isMobile && !open;
+  return (
+    <div className="border-b border-border/70 md:border-0">
+      <h4 className="fw-heading text-sm text-foreground uppercase tracking-widest md:mb-4">
+        <span className="hidden md:block">{title}</span>
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          aria-controls={id}
+          className="flex min-h-11 w-full items-center justify-between gap-3 py-3 text-left md:hidden"
+        >
+          <span>{title}</span>
+          <ChevronDown
+            aria-hidden="true"
+            size={16}
+            className={`shrink-0 text-[var(--brand-primary-dark)] motion-safe:transition-transform motion-safe:duration-300 ${open ? "rotate-180" : ""}`}
+          />
+        </button>
+      </h4>
+      <div
+        id={id}
+        inert={collapsed}
+        aria-hidden={collapsed || undefined}
+        className={`grid motion-safe:transition-[grid-template-rows] motion-safe:duration-300 md:block ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+      >
+        <div className="overflow-hidden md:overflow-visible">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 export default function Footer({
   featuredProducts = [],
 }: {
@@ -77,6 +120,18 @@ export default function Footer({
   );
 
   const logo = useSelector((state: RootState) => state.logo.logo);
+  const { data: checkoutConfig } = useCheckoutConfig();
+  const freeDeliveryThreshold = checkoutConfig?.display.freeDeliveryThreshold;
+  const features = FEATURES.map((feature) =>
+    feature.title === "Free Shipping"
+      ? {
+          ...feature,
+          desc: freeDeliveryThreshold
+            ? `On orders over ₹${freeDeliveryThreshold.toLocaleString("en-IN")}`
+            : "Available across India",
+        }
+      : feature,
+  );
 
   return (
     <footer className="bg-section text-muted-foreground border-t border-border pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
@@ -84,7 +139,7 @@ export default function Footer({
       <div className="border-b border-border bg-[color-mix(in_srgb,var(--brand-primary)_6%,transparent)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {FEATURES.map(({ Icon, title, desc }) => (
+            {features.map(({ Icon, title, desc }) => (
               <div
                 key={title}
                 className="flex items-start gap-2 p-2 sm:items-center sm:gap-3 sm:p-3 rounded-lg hover:bg-background/60 transition-colors duration-200"
@@ -208,12 +263,9 @@ export default function Footer({
 
           {/* ── Categories column ──────────────────────────────────────── */}
           <div className="lg:col-span-8">
-            <h3 className="fw-heading text-sm text-foreground uppercase tracking-widest mb-6 border-b-2 border-[var(--brand-primary)] pb-2 inline-block">
-              Shop by Category
-            </h3>
-
+            <FooterGroup id="footer-categories" title="Shop by Category">
             {categories && categories.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-6 gap-y-7">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-6 pb-5 pt-1 sm:grid-cols-3 md:grid-cols-4 md:gap-y-7 md:pb-0 md:pt-0">
                 {categories.map((cat: NavCategory) => (
                   <div key={cat.slug}>
                     {/* Category heading */}
@@ -243,10 +295,11 @@ export default function Footer({
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">
+              <p className="pb-5 text-sm text-muted-foreground md:pb-0">
                 Categories loading...
               </p>
             )}
+            </FooterGroup>
           </div>
         </div>
 
@@ -256,41 +309,39 @@ export default function Footer({
         {/* ── Bottom row: Help + Policies + Contact ────────────────────── */}
         <div className="grid grid-cols-2 lg:grid-cols-12 gap-6 lg:gap-8 pt-8">
           {/* Help */}
-          <div className="sm:col-span-1 lg:col-span-3">
-            <h4 className="fw-heading text-sm text-foreground uppercase tracking-widest mb-4">
-              Help
-            </h4>
-            <ul className="space-y-2.5 text-sm">
-              {HELP_LINKS.map((link) => (
-                <li key={link.label}>
-                  <Link
-                    href={link.href}
-                    className="text-muted-foreground hover:text-[var(--brand-primary-dark)] hover:pl-1 inline-block transition-all duration-200"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <div className="col-span-2 sm:col-span-1 lg:col-span-3">
+            <FooterGroup id="footer-help" title="Help">
+              <ul className="space-y-2.5 pb-5 text-sm md:pb-0">
+                {HELP_LINKS.map((link) => (
+                  <li key={link.label}>
+                    <Link
+                      href={link.href}
+                      className="inline-block text-muted-foreground hover:text-[var(--brand-primary-dark)] hover:pl-1 transition-all duration-200"
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </FooterGroup>
           </div>
 
           {/* Policies */}
-          <div className="sm:col-span-1 lg:col-span-3">
-            <h4 className="fw-heading text-sm text-foreground uppercase tracking-widest mb-4">
-              Policies
-            </h4>
-            <ul className="space-y-2.5 text-sm">
-              {POLICY_LINKS.map((link) => (
-                <li key={link.label}>
-                  <Link
-                    href={link.href}
-                    className="text-muted-foreground hover:text-[var(--brand-primary-dark)] hover:pl-1 inline-block transition-all duration-200"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <div className="col-span-2 sm:col-span-1 lg:col-span-3">
+            <FooterGroup id="footer-policies" title="Policies">
+              <ul className="space-y-2.5 pb-5 text-sm md:pb-0">
+                {POLICY_LINKS.map((link) => (
+                  <li key={link.label}>
+                    <Link
+                      href={link.href}
+                      className="inline-block text-muted-foreground hover:text-[var(--brand-primary-dark)] hover:pl-1 transition-all duration-200"
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </FooterGroup>
           </div>
 
           {/* Contact */}

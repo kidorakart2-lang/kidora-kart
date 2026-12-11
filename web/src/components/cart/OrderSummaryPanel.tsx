@@ -7,22 +7,33 @@ import { motion } from "motion/react";
 interface OrderSummaryPanelProps {
   subtotal: number;
   discountAmount: number;
-  shipping: number;
+  shipping: number | null;
+  freeDeliveryThreshold?: number;
   estimatedTotal: number;
 }
-
-const TRUST = [
-  { icon: Shield, label: "Secure checkout via Razorpay" },
-  { icon: Truck, label: "Free shipping on every order" },
-  { icon: RotateCcw, label: "Easy 15-day returns" },
-];
 
 export default function OrderSummaryPanel({
   subtotal,
   discountAmount,
   shipping,
+  freeDeliveryThreshold,
   estimatedTotal,
 }: OrderSummaryPanelProps) {
+  const amountToFreeShipping =
+    shipping !== null && shipping > 0 && freeDeliveryThreshold
+      ? Math.max(0, freeDeliveryThreshold - subtotal)
+      : 0;
+  const trust = [
+    { icon: Shield, label: "Secure checkout via Razorpay" },
+    {
+      icon: Truck,
+      label: freeDeliveryThreshold
+        ? `Free shipping over ₹${freeDeliveryThreshold.toLocaleString("en-IN")}`
+        : "Free shipping available",
+    },
+    { icon: RotateCcw, label: "Easy 15-day returns" },
+  ];
+
   return (
     <div className="lg:col-span-1">
       <motion.div
@@ -62,13 +73,21 @@ export default function OrderSummaryPanel({
             <div className="flex justify-between text-[13px]">
               <span className="text-[var(--brand-ink)]/70">Shipping</span>
               <span className="text-[var(--brand-ink)]">
-                {shipping === 0 ? (
+                {shipping === null ? (
+                  <span className="text-[var(--brand-ink)]/55">Calculated at checkout</span>
+                ) : shipping === 0 ? (
                   <span className="text-[var(--brand-gold-dark)]">Free</span>
                 ) : (
                   `₹${shipping.toFixed(2)}`
                 )}
               </span>
             </div>
+            {amountToFreeShipping > 0 && (
+              <p className="flex items-center gap-1.5 rounded-md bg-[var(--brand-cream)]/70 px-2.5 py-2 text-[11.5px] text-[var(--brand-gold-dark)]">
+                <Truck size={13} className="shrink-0" />
+                Add ₹{amountToFreeShipping.toLocaleString("en-IN", { maximumFractionDigits: 2 })} more for free shipping
+              </p>
+            )}
           </div>
         </div>
 
@@ -109,7 +128,7 @@ export default function OrderSummaryPanel({
 
         <div className="border-t border-[var(--brand-gold)]/20 bg-[var(--brand-cream)]/60 px-6 py-5">
           <ul className="space-y-2.5">
-            {TRUST.map(({ icon: Icon, label }) => (
+            {trust.map(({ icon: Icon, label }) => (
               <li
                 key={label}
                 className="flex items-center gap-2.5 text-[11.5px] text-[var(--brand-ink)]/70"

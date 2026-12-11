@@ -11,8 +11,10 @@ export const COMMERCE_POLICY = {
   currency: "INR" as const,
   /** Maximum physical units of one product per cart/order, across colours. */
   maxUnitsPerProduct: 10,
-  /** Ratnavya absorbs customer delivery cost; fulfillment cost is tracked separately. */
-  deliveryFeePaise: 0,
+  /** Flat delivery fee charged when the merchandise subtotal is below the threshold. */
+  deliveryFeePaise: 5_000,
+  /** Orders at or above this merchandise subtotal ship free. */
+  freeDeliveryThresholdPaise: 50_000,
   /** COD collects this advance before confirming the order. */
   codAdvancePaise: 5_000,
   minGatewayAmountPaise: 100,
@@ -29,6 +31,14 @@ export const COMMERCE_POLICY = {
   etaFailureCacheSeconds: 20,
   providerTimeoutMs: 8_000,
 } as const;
+
+/** Delivery fee for a merchandise subtotal, in paise. */
+export function deliveryFeeFor(subtotalPaise: number): number {
+  const safeSubtotal = Math.max(0, Math.round(subtotalPaise));
+  return safeSubtotal >= COMMERCE_POLICY.freeDeliveryThresholdPaise
+    ? 0
+    : COMMERCE_POLICY.deliveryFeePaise;
+}
 
 export type PaymentCollectionMethod = "online" | "cod";
 

@@ -3,6 +3,7 @@ import { useState, useCallback } from "react";
 import { Truck, X, Youtube } from "lucide-react";
 import { InstagramIcon, FacebookIcon } from "../icons";
 import { siteConfig } from "@/lib/utils";
+import { useCheckoutConfig } from "@/lib/useCheckoutConfig";
 
 const SOCIALS = [
   { label: "Instagram", href: siteConfig.social.instagram, Icon: InstagramIcon },
@@ -11,6 +12,8 @@ const SOCIALS = [
 ];
 
 export default function AnnouncementBar() {
+  const { data: checkoutConfig } = useCheckoutConfig();
+  const freeDeliveryThreshold = checkoutConfig?.display.freeDeliveryThreshold;
   const [announcementDismissed, setAnnouncementDismissed] = useState(() => {
     if (typeof window === "undefined") return false;
     return localStorage.getItem("announcement-dismissed") === "true";
@@ -45,7 +48,9 @@ export default function AnnouncementBar() {
         <div className="flex items-center gap-2 text-[11.5px] tracking-wide">
           <Truck size={13} className="text-[var(--brand-gold)]" />
           <span className="truncate">
-            Free shipping on every order
+            {freeDeliveryThreshold
+              ? `Free shipping on orders over ₹${freeDeliveryThreshold.toLocaleString("en-IN")}`
+              : "Free shipping available"}
           </span>
         </div>
 

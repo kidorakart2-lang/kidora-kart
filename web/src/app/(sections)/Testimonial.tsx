@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import type { Swiper as SwiperClass } from "swiper";
 import { Autoplay, Navigation } from "swiper/modules";
@@ -17,13 +17,14 @@ interface TestimonialItem {
 }
 
 const Testimonial = ({ data }: { data: TestimonialItem[] | null | undefined }) => {
-  const [isMounted, setIsMounted] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const swiperRef = useRef<SwiperClass | null>(null);
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
+  // Keep Swiper out of the server render without a setState-in-effect pass.
+  const isMounted = useSyncExternalStore(
+    () => () => undefined,
+    () => true,
+    () => false,
+  );
 
   const renderStars = (rating = 5) =>
     Array.from({ length: 5 }, (_, index) => (
@@ -43,8 +44,7 @@ const Testimonial = ({ data }: { data: TestimonialItem[] | null | undefined }) =
   return (
     <section
       className="relative w-full overflow-hidden bg-white py-10 lg:py-14"
-      itemScope
-      itemType="https://schema.org/Review"
+      aria-label="Customer testimonials"
     >
       <div className="section-container relative z-10">
         <div className="mb-7 text-center lg:mb-9">
@@ -84,11 +84,7 @@ const Testimonial = ({ data }: { data: TestimonialItem[] | null | undefined }) =
           >
             {data.map((t, index) => (
               <SwiperSlide key={t.id || index}>
-                <article
-                  className="grid overflow-hidden rounded-2xl bg-[var(--brand-surface)] md:grid-cols-[38%_1fr]"
-                  itemScope
-                  itemType="https://schema.org/Review"
-                >
+                <article className="grid overflow-hidden rounded-2xl bg-[var(--brand-surface)] md:grid-cols-[38%_1fr]">
                   <div className="relative aspect-[4/3] w-full overflow-hidden md:aspect-auto md:h-full md:min-h-[320px]">
                     {t.image ? (
                       <Image
@@ -97,7 +93,6 @@ const Testimonial = ({ data }: { data: TestimonialItem[] | null | undefined }) =
                         fill
                         sizes="(max-width: 768px) 100vw, 40vw"
                         className="object-cover"
-                        itemProp="image"
                       />
                     ) : (
                       <div className="h-full w-full bg-[radial-gradient(120%_120%_at_30%_20%,#7d5a74,#4b3147)]" />

@@ -92,10 +92,11 @@ export interface CheckoutConfig {
   currency: "INR";
   maxUnitsPerProduct: number;
   deliveryFeePaise: number;
+  freeDeliveryThresholdPaise: number;
   codAdvancePaise: number;
   quoteTtlMs: number;
   paymentMethods: CheckoutPaymentMethod[];
-  display: { deliveryFee: number; codAdvance: number; giftWrapFee: number };
+  display: { deliveryFee: number; freeDeliveryThreshold: number; codAdvance: number; giftWrapFee: number };
 }
 
 async function checkoutFetch<T>(path: string, options: RequestInit = {}): Promise<T> {

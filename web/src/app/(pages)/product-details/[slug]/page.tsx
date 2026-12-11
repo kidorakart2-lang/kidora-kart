@@ -126,14 +126,89 @@ export async function generateMetadata({ params }: ProductDetailsPageProps) {
   };
 }
 
+interface ProductSchemaReview {
+  _id: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+  status?: boolean;
+  userId?: { name?: string } | null;
+}
+
+/** Public shipping policy comes from the same config the cart and checkout use. */
+async function getShippingPolicy() {
+  try {
+    const response = await serverFetch("/api/website/checkout/config", { timeout: 3000 });
+    if (!response.ok) return null;
+    const data = await response.json().catch(() => null);
+    const display = data?.config?.display;
+    if (typeof display?.deliveryFee !== "number" || typeof display?.freeDeliveryThreshold !== "number") return null;
+    return { fee: display.deliveryFee, freeAt: display.freeDeliveryThreshold };
+  } catch {
+    return null;
+  }
+}
+
+/** Only genuine, approved customer reviews are eligible for structured data. */
+async function getProductReviews(productId: string): Promise<ProductSchemaReview[]> {
+  try {
+    const response = await serverFetch(`/api/website/review/get/${encodeURIComponent(productId)}`, { timeout: 4000 });
+    if (!response.ok) return [];
+    const data = await response.json().catch(() => null);
+    if (!Array.isArray(data?._data)) return [];
+    return (data._data as ProductSchemaReview[]).filter((review) =>
+      review.status !== false &&
+      typeof review.comment === "string" && review.comment.trim().length > 0 &&
+      typeof review.rating === "number" && review.rating >= 1 && review.rating <= 5 &&
+      typeof review.userId?.name === "string" && review.userId.name.trim().length > 0,
+    );
+  } catch {
+    return [];
+  }
+}
+
 async function generateProductSchema(product: ProductData, productUrl: string) {
   const productImage = product.image || `${siteConfig.url}/images/og-image.jpg`;
-  const price = product.discount_price || product.price;
+  const price = Number(product.discount_price || product.price);
   const currency = "INR";
   const availability =
     (product.stock ?? 0) > 0
       ? "https://schema.org/InStock"
       : "https://schema.org/OutOfStock";
+  const [shippingPolicy, customerReviews] = await Promise.all([
+    getShippingPolicy(),
+    getProductReviews(String(product._id)),
+  ]);
+  const schemaReviews = customerReviews.slice(0, 5).map((review) => ({
+    "@type": "Review",
+    author: { "@type": "Person", name: review.userId!.name!.trim() },
+    datePublished: review.createdAt,
+    reviewBody: review.comment.trim(),
+    reviewRating: {
+      "@type": "Rating",
+      ratingValue: review.rating,
+      bestRating: 5,
+      worstRating: 1,
+    },
+  }));
+  const aggregateRating =
+    customerReviews.length > 0
+      ? {
+          ratingValue: Number((customerReviews.reduce((total, review) => total + review.rating, 0) / customerReviews.length).toFixed(1)),
+          reviewCount: customerReviews.length,
+          bestRating: 5,
+          worstRating: 1,
+        }
+      : Number(product.rating) > 0 && Number(product.reviewCount) > 0
+        ? {
+            ratingValue: Number(product.rating),
+            reviewCount: Number(product.reviewCount),
+            bestRating: 5,
+            worstRating: 1,
+          }
+        : null;
+  const description = product.description?.trim() ||
+    `Shop ${product.name} at ${siteConfig.name} — a ${product.category?.[0]?.name?.toLowerCase() || "jewellery"} piece from our curated collection, with secure payment and delivery across India.`;
 
   // Build breadcrumb items from product's category hierarchy
   const breadcrumbItems = [
@@ -168,11 +243,7 @@ async function generateProductSchema(product: ProductData, productUrl: string) {
       "@type": "Product",
       name: product.name,
       image: productImage,
-      description:
-        product.description ||
-        `Buy ${product.name} from ${siteConfig.name} in Jodhpur, Rajasthan. ${
-          ""
-        }`,
+      description,
       sku: (product.sku || product._id).replace(/^TOY-/i, "RAT-"),
       mpn: (product.sku || product._id).replace(/^TOY-/i, "RAT-"),
       brand: {
@@ -192,16 +263,39 @@ async function generateProductSchema(product: ProductData, productUrl: string) {
           name: siteConfig.name,
           url: siteConfig.url,
         },
+        hasMerchantReturnPolicy: {
+          "@type": "MerchantReturnPolicy",
+          applicableCountry: "IN",
+          returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+          merchantReturnDays: 15,
+          url: `${siteConfig.url}/our-policy`,
+        },
+        ...(shippingPolicy
+          ? {
+              shippingDetails: {
+                "@type": "OfferShippingDetails",
+                shippingRate: {
+                  "@type": "MonetaryAmount",
+                  value: price >= shippingPolicy.freeAt ? 0 : shippingPolicy.fee,
+                  currency,
+                },
+                shippingDestination: {
+                  "@type": "DefinedRegion",
+                  addressCountry: "IN",
+                },
+                deliveryTime: {
+                  "@type": "ShippingDeliveryTime",
+                  handlingTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 2, unitCode: "DAY" },
+                  transitTime: { "@type": "QuantitativeValue", minValue: 3, maxValue: 7, unitCode: "DAY" },
+                },
+              },
+            }
+          : {}),
       },
-      aggregateRating: product.rating && product.reviewCount && product.reviewCount >= 3
-        ? {
-            "@type": "AggregateRating",
-            ratingValue: product.rating,
-            reviewCount: product.reviewCount,
-            bestRating: 5,
-            worstRating: 1,
-          }
-        : undefined,
+      ...(aggregateRating
+        ? { aggregateRating: { "@type": "AggregateRating", ...aggregateRating } }
+        : {}),
+      ...(schemaReviews.length > 0 ? { review: schemaReviews } : {}),
     },
     {
       "@context": "https://schema.org",

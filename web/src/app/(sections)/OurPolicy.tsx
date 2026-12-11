@@ -10,8 +10,12 @@ import {
   Sparkles,
 } from "lucide-react";
 import { siteConfig } from "@/lib/utils";
+import { useCheckoutConfig } from "@/lib/useCheckoutConfig";
 
 const OurPolicy = () => {
+  const { data: checkoutConfig } = useCheckoutConfig();
+  const freeDeliveryThreshold = checkoutConfig?.display.freeDeliveryThreshold;
+  const deliveryFee = checkoutConfig?.display.deliveryFee;
   const policies = [
     {
       title: "Quality Assurance",
@@ -169,10 +173,14 @@ const OurPolicy = () => {
             </p>
             <p>
               <strong className="text-foreground">
-                Delivery is free on every order
+                {freeDeliveryThreshold
+                  ? `Delivery is free on orders of ₹${freeDeliveryThreshold.toLocaleString("en-IN")} or more`
+                  : "Delivery is free on eligible orders"}
               </strong>
-              , with no shipping or delivery charges added at checkout. All
-              deliveries are handled by our own trusted delivery agents. Each
+              {freeDeliveryThreshold && deliveryFee
+                ? `; a flat ₹${deliveryFee.toLocaleString("en-IN")} delivery fee applies to smaller orders. `
+                : ". "}
+              All deliveries are handled by our own trusted delivery agents. Each
               package has a unique Package ID to ensure secure and timely
               delivery. We guarantee your order will reach you safely and
               intact.

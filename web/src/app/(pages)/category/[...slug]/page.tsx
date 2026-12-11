@@ -25,7 +25,7 @@ export async function generateMetadata({ params, searchParams }: {
     : segment.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
   const pageTitle = `${title} | ${siteConfig.name}`;
   const url = siteConfig.url + "/category/" + slug.map(encodeURIComponent).join("/");
-  const description = `Browse ${title.toLowerCase()} at ${siteConfig.name} — everyday silver, pearl and gold-plated jewellery with free shipping across India.`;
+  const description = `Browse ${title.toLowerCase()} at ${siteConfig.name} — everyday silver, pearl and gold-plated jewellery with free shipping on eligible orders across India.`;
   return {
     title: pageTitle,
     description,
@@ -62,11 +62,6 @@ export async function generateStaticParams() {
       for (const sub of cat.subCategories) {
         if (sub.status === false || sub.deletedAt) continue;
         params.push({ slug: [cat.slug, sub.slug] });
-        if (!sub.subSubCategories?.length) continue;
-        for (const subsub of sub.subSubCategories) {
-          if (subsub.status === false || subsub.deletedAt) continue;
-          params.push({ slug: [cat.slug, sub.slug, subsub.slug] });
-        }
       }
     }
     return params.length > 0 ? params.slice(0, 20) : [{ slug: ["placeholder"] }];

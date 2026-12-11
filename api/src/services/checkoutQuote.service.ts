@@ -4,7 +4,7 @@ import Cart from "../models/cart.js";
 import CheckoutQuote from "../models/checkoutQuote.js";
 import { env } from "../config/env.js";
 import {
-  CHECKOUT_VERSION, COMMERCE_POLICY, paiseToRupees, paymentSplit, rupeesToPaise,
+  CHECKOUT_VERSION, COMMERCE_POLICY, deliveryFeeFor, paiseToRupees, paymentSplit, rupeesToPaise,
   type PaymentCollectionMethod,
 } from "../config/commercePolicy.js";
 import { CartValidationError, validateAndPriceCart, type CartItemInput } from "./cartValidation.service.js";
@@ -96,8 +96,10 @@ export async function calculateCheckoutQuote(input: CreateCheckoutQuoteInput, us
     };
   });
   const subtotalPaise = items.reduce((sum, item) => sum + item.lineSubtotalPaise, 0);
-  const deliveryFeePaise = COMMERCE_POLICY.deliveryFeePaise;
   const promoDiscountPaise = applied?.discountPaise ?? 0;
+  // The threshold is judged on what the customer actually pays for the goods,
+  // so a promo that drops the cart below it also attracts the delivery fee.
+  const deliveryFeePaise = deliveryFeeFor(subtotalPaise - promoDiscountPaise);
   const totalPaise = subtotalPaise - promoDiscountPaise + giftWrapPaise + deliveryFeePaise;
   const codAvailable = totalPaise > COMMERCE_POLICY.codAdvancePaise;
   const method = input.paymentMethod === "cod" && codAvailable ? "cod" as const : "online" as const;
@@ -162,10 +164,12 @@ export function checkoutConfig() {
   return {
     checkoutVersion: CHECKOUT_VERSION, policyVersion: COMMERCE_POLICY.version, currency: COMMERCE_POLICY.currency,
     maxUnitsPerProduct: COMMERCE_POLICY.maxUnitsPerProduct, deliveryFeePaise: COMMERCE_POLICY.deliveryFeePaise,
+    freeDeliveryThresholdPaise: COMMERCE_POLICY.freeDeliveryThresholdPaise,
     codAdvancePaise: COMMERCE_POLICY.codAdvancePaise, quoteTtlMs: COMMERCE_POLICY.quoteTtlMs,
     paymentMethods: ["online", "cod"] as const, allowUncheckedDelivery: env.CHECKOUT_ALLOW_UNCHECKED_DELIVERY,
     display: {
       deliveryFee: paiseToRupees(COMMERCE_POLICY.deliveryFeePaise),
+      freeDeliveryThreshold: paiseToRupees(COMMERCE_POLICY.freeDeliveryThresholdPaise),
       codAdvance: paiseToRupees(COMMERCE_POLICY.codAdvancePaise),
       giftWrapFee: env.DEFAULT_GIFT_WRAP_FEE,
     },

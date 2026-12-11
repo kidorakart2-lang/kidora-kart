@@ -72,7 +72,7 @@ export function Hero({ children }: { children: ReactNode }) {
       aria-label="Featured collections"
     >
       <h1 className="sr-only">Ratnavya fashion jewellery</h1>
-      <div className="relative h-[78vh] min-h-[520px] w-full">
+      <div className="relative h-[56svh] min-h-[360px] w-full sm:h-[68vh] sm:min-h-[460px] lg:h-[78vh] lg:min-h-[520px]">
         <div className="absolute inset-0 bg-[radial-gradient(120%_120%_at_70%_10%,#7d5a74_0%,#4b3147_45%,#2a1a27_100%)]">
           <div className="ornament-band absolute inset-x-0 top-0 opacity-30" aria-hidden="true" />
           {children}
