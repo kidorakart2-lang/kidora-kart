@@ -182,16 +182,16 @@ export default function Header({ navigationData, logoData }: HeaderProps) {
 
         {/* ── Mobile / tablet: menu · wordmark · actions ── */}
         <div
-          className={`flex w-full items-center gap-3 px-4 transition-[padding] duration-200 lg:hidden ${
-            isScrolled ? "py-2" : "py-3.5"
+          className={`flex w-full items-center gap-2 px-3 transition-[padding] duration-200 sm:gap-3 sm:px-4 lg:hidden ${
+            isScrolled ? "py-1.5" : "py-2.5"
           }`}
         >
           <button
-            className="grid size-9 shrink-0 place-items-center rounded-lg text-foreground transition-colors hover:bg-muted"
+            className="grid size-10 shrink-0 place-items-center rounded-lg text-foreground transition-colors hover:bg-muted"
             aria-label="Open navigation menu"
             onClick={() => setIsOffcanvasOpen(true)}
           >
-            <Menu size={22} />
+            <Menu size={20} />
           </button>
 
           <Link href="/" className="flex shrink-0 items-center" aria-label={siteConfig.name}>
@@ -205,7 +205,7 @@ export default function Header({ navigationData, logoData }: HeaderProps) {
                 priority
                 sizes="150px"
                 className={`w-auto max-w-[150px] object-contain mix-blend-multiply transition-all duration-200 ${
-                  isScrolled ? "max-h-8" : "max-h-10"
+                  isScrolled ? "max-h-8" : "max-h-9"
                 }`}
               />
             ) : (

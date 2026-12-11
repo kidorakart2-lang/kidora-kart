@@ -2,7 +2,6 @@ import { getNavCategories } from "@/lib/home-data";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import type { CategoryData } from "@/types";
 
 const FALLBACKS = [
   "/images/products/silver-earrings.webp",
@@ -51,14 +50,14 @@ export default async function ShopByCategory() {
           </p>
         </div>
 
-        <div className="mt-6 grid grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-3 lg:mt-7 lg:grid-cols-6 lg:gap-x-6">
+        <div className="mt-6 grid grid-cols-3 gap-x-3 gap-y-5 sm:gap-x-5 sm:gap-y-6 lg:mt-7 lg:grid-cols-6 lg:gap-x-6">
           {categories.map((cat, index) => (
             <Link
               key={cat._id ?? cat.slug}
               href={`/category/${cat.slug}`}
               className="group flex flex-col items-center text-center"
             >
-              <span className="relative block aspect-square w-full max-w-[164px] rounded-full bg-white p-[6px] shadow-[0_18px_40px_-34px_rgba(74,37,66,0.65)] ring-1 ring-[var(--brand-gold)]/35 transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_24px_46px_-30px_rgba(74,37,66,0.55)] group-hover:ring-[var(--brand-gold)]">
+              <span className="relative block aspect-square w-full max-w-[164px] rounded-full bg-white p-[4px] shadow-[0_18px_40px_-34px_rgba(74,37,66,0.65)] ring-1 ring-[var(--brand-gold)]/35 transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_24px_46px_-30px_rgba(74,37,66,0.55)] group-hover:ring-[var(--brand-gold)] sm:p-[6px]">
                 <span
                   className="pointer-events-none absolute inset-[3px] rounded-full border border-dashed border-[var(--brand-rose)]"
                   aria-hidden="true"
@@ -82,7 +81,7 @@ export default async function ShopByCategory() {
                 </span>
               </span>
 
-              <h3 className="display-heading mt-3 text-base sm:text-lg">
+              <h3 className="display-heading mt-2.5 text-[13px] leading-tight sm:mt-3 sm:text-base lg:text-lg">
                 {cat.name}
               </h3>
               <span className="mt-1 inline-flex items-center gap-1 text-[9px] uppercase tracking-[0.2em] text-[var(--brand-gold-dark)] opacity-0 transition-opacity duration-300 group-hover:opacity-100">

@@ -48,10 +48,10 @@ Scope: storefront (`web/`) only. API, admin panel, schema, auth, checkout and pa
 
 ## Phase 3 — Component refinements
 
-- **Mobile header**: compress to 56–64px, align menu / search / account / bag on one optical row, keep logo legible.
+- **Mobile header (implemented)**: reduced vertical padding, 36px wordmark cap, 40px utility targets; the bar now settles around 56px and compresses further on scroll.
 - **Mobile navigation**: verify scroll lock, focus return, hierarchy and touch targets in `MobileNav`.
-- **Trust strip**: move a compact, policy-accurate trust row directly under the hero or category band.
-- **Category browsing**: evaluate a 3-column mobile grid vs. the current coverflow strip using real category counts; preserve circular assets.
+- **Trust strip**: move a compact, policy-accurate trust row directly under the hero or category band. Deferred to avoid duplicating admin-managed `WhyChooseUs` content.
+- **Category browsing (implemented)**: the circular rail is now three columns on mobile with tighter gutters and smaller captions; desktop remains six across and the assets/hover treatment are unchanged.
 - **Editorial/promotional sections**: tighten copy width, align CTAs, reduce competing buttons.
 - **Budget/occasion**: ensure whole cards are clickable, improve price hierarchy.
 - **Testimonials**: compact mobile layout, no invented content.

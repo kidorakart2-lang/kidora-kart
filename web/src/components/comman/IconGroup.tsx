@@ -56,7 +56,7 @@ export default function IconGroup({
 
   const itemClass = labeled
     ? "flex flex-col items-center gap-1 px-3 text-[var(--brand-ink)]/80 transition-colors hover:text-[var(--brand-plum)]"
-    : "relative grid size-9 place-items-center rounded-lg text-foreground/80 transition-colors hover:bg-muted hover:text-foreground";
+    : "relative grid size-10 place-items-center rounded-lg text-foreground/80 transition-colors hover:bg-muted hover:text-foreground";
 
   const labelClass =
     "text-[10px] uppercase leading-none tracking-[0.12em] text-[var(--brand-ink)]/70";
@@ -80,7 +80,7 @@ export default function IconGroup({
           className={
             labeled
               ? itemClass
-              : `grid place-items-center size-9 rounded-lg transition-colors ${
+              : `grid place-items-center size-10 rounded-lg transition-colors ${
                   isSearchOpen
                     ? "bg-muted text-foreground"
                     : "text-foreground/80 hover:bg-muted hover:text-foreground"
@@ -193,7 +193,7 @@ export default function IconGroup({
       </Link>
 
       <button
-        className={`${labeled ? itemClass : "relative hidden md:grid size-9 place-items-center rounded-lg text-foreground/80 transition-colors hover:bg-muted hover:text-foreground"}`}
+        className={`${labeled ? itemClass : "relative hidden md:grid size-10 place-items-center rounded-lg text-foreground/80 transition-colors hover:bg-muted hover:text-foreground"}`}
         aria-label="View bag"
         onClick={() => router.push("/cart")}
       >
