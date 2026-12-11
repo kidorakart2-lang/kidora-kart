@@ -75,7 +75,7 @@ export function Hero({ children }: { children: ReactNode }) {
       {/* The artwork is wider than a phone screen. `contain` keeps it whole,
           and the slider paints a blurred copy behind it so the extra height
           never reads as a black band. */}
-      <div className="relative h-[35vh] min-h-[200px] w-full sm:h-[65vh] sm:min-h-[380px] lg:h-[90vh] lg:min-h-[560px]">
+      <div className="relative h-[32vh] min-h-[200px] w-full sm:h-[63vh] sm:min-h-[380px] lg:h-[88vh] lg:min-h-[560px]">
         <div className="absolute inset-0 bg-[radial-gradient(120%_120%_at_70%_10%,#7d5a74_0%,#4b3147_45%,#2a1a27_100%)]">
           <div className="ornament-band absolute inset-x-0 top-0 opacity-30" aria-hidden="true" />
           {children}
