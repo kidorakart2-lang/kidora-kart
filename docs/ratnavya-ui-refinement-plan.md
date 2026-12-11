@@ -37,7 +37,7 @@ Scope: storefront (`web/`) only. API, admin panel, schema, auth, checkout and pa
 ## Phase 1 — Requested mobile refinements (implemented)
 
 1. **Bottom tab bar**: keep the four destinations and the simple cream bar; add a sliding active indicator (`layoutId`), a subtle icon lift/scale on the active tab, pressed feedback, and reduced-motion support. Preserve `aria-current`, cart count and safe-area padding.
-2. **Hero height**: mobile `56svh` (min 400px), tablet `68vh`, desktop unchanged `78vh`; switch the slider image to `object-cover` so the artwork is cropped rather than stretched. No change to slide data, links, overlay copy or autoplay.
+2. **Hero height**: mobile `35vh`, tablet `65vh`, desktop `90vh`; the slide image uses `object-contain` so the full artwork is always visible, with a blurred, cropped copy of the same image behind it to fill the extra height. Mobile overlay copy is scaled down so it fits the shorter hero. No change to slide data, links or autoplay.
 
 ## Phase 2 — Design foundation (next)
 

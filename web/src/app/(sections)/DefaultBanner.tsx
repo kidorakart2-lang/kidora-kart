@@ -37,22 +37,22 @@ async function FeaturedBannerImages() {
 export function HeroCopy() {
   return (
     <div className="relative z-20 max-w-xl px-5 sm:px-8 lg:px-14">
-      <p className="eyebrow mb-5">
+      <p className="eyebrow mb-3 sm:mb-5">
         <span className="mr-2 text-[var(--brand-gold)]">✦</span>
         Fashion jewellery
       </p>
 
-      <h2 className="display-heading text-4xl leading-[1.08] text-[var(--brand-cream)] sm:text-5xl lg:text-6xl">
+      <h2 className="display-heading text-[1.75rem] leading-[1.08] text-[var(--brand-cream)] sm:text-5xl lg:text-6xl">
         A Touch of Royalty.
         <br />
         <span className="accent-italic">A Lifetime of Beauty.</span>
       </h2>
 
-      <p className="mt-5 max-w-md text-sm leading-relaxed text-[var(--brand-cream)]/75 sm:text-base">
+      <p className="mt-3 max-w-md text-[12px] leading-relaxed text-[var(--brand-cream)]/75 sm:mt-5 sm:text-base">
         Explore earrings, necklaces and bangles for everyday wear, celebrations and gifting.
       </p>
 
-      <div className="mt-8 flex flex-wrap items-center gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-2 sm:mt-8 sm:gap-3">
         <Link href="/category/shop-by-category" className="btn-gold pointer-events-auto">
           Shop Now
           <ArrowRight size={15} />
@@ -72,7 +72,10 @@ export function Hero({ children }: { children: ReactNode }) {
       aria-label="Featured collections"
     >
       <h1 className="sr-only">Ratnavya fashion jewellery</h1>
-      <div className="relative h-[56svh] min-h-[360px] w-full sm:h-[68vh] sm:min-h-[460px] lg:h-[78vh] lg:min-h-[520px]">
+      {/* The artwork is wider than a phone screen. `contain` keeps it whole,
+          and the slider paints a blurred copy behind it so the extra height
+          never reads as a black band. */}
+      <div className="relative h-[35vh] min-h-[200px] w-full sm:h-[65vh] sm:min-h-[380px] lg:h-[90vh] lg:min-h-[560px]">
         <div className="absolute inset-0 bg-[radial-gradient(120%_120%_at_70%_10%,#7d5a74_0%,#4b3147_45%,#2a1a27_100%)]">
           <div className="ornament-band absolute inset-x-0 top-0 opacity-30" aria-hidden="true" />
           {children}

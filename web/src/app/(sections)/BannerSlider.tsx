@@ -34,26 +34,33 @@ export default function BannerSlider({ slides, overlay }: BannerSliderProps) {
     >
       {slides.map((slide, i) => (
         <SwiperSlide key={i}>
-          <div className="relative h-full w-full">
+          <div className="relative h-full w-full overflow-hidden bg-[#4b3147]">
+            {/* Decorative fill: the same artwork cropped and blurred, so the
+                contained image never leaves flat bars around it. */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 scale-110 bg-cover bg-center opacity-50 blur-2xl"
+              style={{ backgroundImage: `url("${slide.src}")` }}
+            />
             <Image
               width={1920}
               height={1080}
               src={slide.src}
               alt=""
-              className="h-full w-full object-cover object-center"
+              className="relative z-[1] h-full w-full object-contain object-center"
               loading={i === 0 ? "eager" : "lazy"}
               fetchPriority={i === 0 ? "high" : undefined}
               sizes="100vw"
             />
             {!slide.hideTextButton && (
               <>
-                <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,#4b3147_0%,rgba(75,49,71,0.88)_34%,rgba(75,49,71,0.35)_62%,rgba(75,49,71,0.05)_100%)]" />
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[2] bg-[linear-gradient(90deg,#4b3147_0%,rgba(75,49,71,0.88)_34%,rgba(75,49,71,0.35)_62%,rgba(75,49,71,0.05)_100%)]" />
                 {overlay && (
                   <div className="pointer-events-none absolute inset-0 z-10 flex items-center">
                     {overlay}
                   </div>
                 )}
-                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-b from-transparent to-[var(--brand-cream)]/10" />
+                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-16 bg-gradient-to-b from-transparent to-[var(--brand-cream)]/10" />
               </>
             )}
             {slide.href && (
