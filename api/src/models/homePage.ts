@@ -24,6 +24,7 @@ const homeSectionSchema = new Schema({
       "promo-banner",
       "video",
       "bento-grid",
+      "reels",
       "custom",
     ],
   },

@@ -599,6 +599,45 @@ function SectionPreviewContent({
         </div>
       )
 
+    case "reels": {
+      const reels = (config.items as { poster?: string; video?: string; title?: string }[] | undefined) ?? []
+      return (
+        <div className="space-y-3">
+          <div>
+            <p className="text-[9px] uppercase tracking-[0.18em] text-amber-800">
+              {config.eyebrow || "Ratnavya reels"}
+            </p>
+            <p className="display-heading text-lg text-foreground">
+              {config.heading || "See it in motion"}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            {(reels.length ? reels.slice(0, 4) : [0, 1, 2, 3]).map((reel, i) => {
+              const item = typeof reel === "object" ? reel : null
+              return (
+                <div
+                  key={i}
+                  className="aspect-[9/16] flex-1 overflow-hidden rounded-md bg-gradient-to-br from-purple-700 to-purple-900 text-center"
+                >
+                  {item?.poster ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={item.poster} alt={item.title || "Reel"} className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-white/60">
+                      <Film className="h-4 w-4" />
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          <p className="text-[9px] text-muted-foreground">
+            {reels.length > 0 ? `${reels.length} reel(s)` : "No reels added yet"}
+          </p>
+        </div>
+      )
+    }
+
     case "custom":
       return (
         <div className="border-2 border-dashed border-border rounded-lg p-4 text-center">

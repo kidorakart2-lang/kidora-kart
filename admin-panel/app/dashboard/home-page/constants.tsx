@@ -29,7 +29,7 @@ export const SECTION_TYPES = [
   {
     value: "round-categories",
     label: "Category Rail — Circles",
-    description: "Auto-sliding subcategory rail with round images",
+    description: "Auto-sliding rail of the categories you pick, round images",
     icon: Circle,
     color: "bg-emerald-100 text-emerald-700",
     defaults: { config: { heading: "Discover Our Collection" }, title: "Category Rail — Circles" },
@@ -37,10 +37,18 @@ export const SECTION_TYPES = [
   {
     value: "square-categories",
     label: "Category Rail — Squares",
-    description: "Auto-sliding subcategory rail with square images",
+    description: "Auto-sliding rail of the categories you pick, square tiles",
     icon: Square,
     color: "bg-emerald-100 text-emerald-700",
     defaults: { config: { heading: "Discover Our Collection" }, title: "Category Rail — Squares" },
+  },
+  {
+    value: "reels",
+    label: "Reels",
+    description: "Vertical video or Instagram reel cards with a caption",
+    icon: Film,
+    color: "bg-orange-100 text-orange-700",
+    defaults: { config: { heading: "See it in motion", items: [] }, title: "Reels" },
   },
   {
     value: "category-grid",

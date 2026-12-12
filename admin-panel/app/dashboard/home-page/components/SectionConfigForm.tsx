@@ -17,6 +17,8 @@ import PromoBannerConfigForm from "./PromoBannerConfigForm"
 import VideoConfigForm from "./VideoConfigForm"
 import BentoGridConfigForm from "./BentoGridConfigForm"
 import ShopByPriceConfigForm from "./ShopByPriceConfigForm"
+import ReelsConfigForm from "./ReelsConfigForm"
+import CategoryRailConfigForm from "./CategoryRailConfigForm"
 
 interface Props {
   type: string
@@ -33,16 +35,11 @@ export default function SectionConfigForm({ type, config, onChange }: Props) {
 
     case "round-categories":
     case "square-categories":
-      return (
-        <div className="space-y-2">
-          <Label>Heading</Label>
-          <Input
-            value={config.heading ?? ""}
-            onChange={(e) => set("heading", e.target.value)}
-            placeholder="e.g. Discover Our Collection"
-          />
-        </div>
-      )
+    case "shop-by-category":
+      return <CategoryRailConfigForm config={config} onChange={onChange} />
+
+    case "reels":
+      return <ReelsConfigForm config={config} onChange={onChange} />
 
     case "shop-by-price":
       return <ShopByPriceConfigForm config={config} onChange={onChange} />
@@ -53,7 +50,6 @@ export default function SectionConfigForm({ type, config, onChange }: Props) {
     case "why-choose-us":
     case "testimonial":
     case "marquee":
-    case "shop-by-category":
     case "about-story":
     case "signature-edit":
     case "closing-cta":
@@ -91,6 +87,17 @@ export default function SectionConfigForm({ type, config, onChange }: Props) {
                 <SelectItem value="featured">Featured Products</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>Category slug (optional)</Label>
+            <Input
+              value={config.categorySlug ?? ""}
+              onChange={(e) => set("categorySlug", e.target.value)}
+              placeholder="e.g. necklaces"
+            />
+            <p className="text-xs text-muted-foreground">
+              When set, the section shows this category instead of the product source above.
+            </p>
           </div>
           <div className="space-y-2">
             <Label>Limit</Label>

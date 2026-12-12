@@ -6,6 +6,7 @@ import WhyChooseUs from "./WhyChooseUs";
 import ProductsTab from "./ProductsTab";
 import ProductGrid from "./ProductGrid";
 import ProductRail from "./ProductRail";
+import ReelsSection, { type ReelItem } from "./ReelsSection";
 import { getProducts } from "@/lib/get-products";
 import type { ProductData } from "@/types";
 import {
@@ -13,6 +14,7 @@ import {
   getWebsiteBanners,
   fetchProducts,
   fetchProductsBySearch,
+  fetchCategoryProducts,
   fetchTestimonials,
   type HomeSection,
 } from "@/lib/home-data";
@@ -21,7 +23,7 @@ const Testimonial = dynamic(() => import("./Testimonial"), {
   loading: () => <div className="h-80 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
 });
 // One component covers both the round and square category layouts.
-const SubCategoryRail = dynamic(() => import("./SubCategoryRail"), {
+const CategoryRail = dynamic(() => import("./CategoryRail"), {
   loading: () => <div className="h-64 bg-muted animate-pulse rounded-lg mx-4 my-6" />,
 });
 const CategoryCardsSection = dynamic(() => import("./CategoryCardsSection"), {
@@ -46,6 +48,14 @@ const SignatureEdit = dynamic(() => import("./SignatureEdit"));
 const ClosingCta = dynamic(() => import("./ClosingCta"));
 
 
+
+/** Categories picked in the admin panel for a category rail. */
+function categoryRailItems(cfg: Record<string, unknown>) {
+  const items = (cfg.categoryItems as { name?: string; slug?: string; image?: string }[]) ?? [];
+  return items.flatMap((item) =>
+    item?.name && item?.slug ? [{ name: item.name, slug: item.slug, image: item.image }] : [],
+  );
+}
 
 export default async function DynamicSections({
   sections: providedSections,
@@ -98,10 +108,22 @@ async function DynamicSection({ section, leadHero }: { section: HomeSection; lea
       );
 
     case "round-categories":
-      return <SubCategoryRail heading={cfg.heading as string | undefined} shape="circle" />;
+      return (
+        <CategoryRail
+          heading={cfg.heading as string | undefined}
+          shape="circle"
+          selected={categoryRailItems(cfg)}
+        />
+      );
 
     case "square-categories":
-      return <SubCategoryRail heading={cfg.heading as string | undefined} shape="square" />;
+      return (
+        <CategoryRail
+          heading={cfg.heading as string | undefined}
+          shape="square"
+          selected={categoryRailItems(cfg)}
+        />
+      );
 
     case "category-grid":
       return (
@@ -116,11 +138,14 @@ async function DynamicSection({ section, leadHero }: { section: HomeSection; lea
     case "product-grid": {
       const source = (cfg.productSource as string) ?? "new-arrivals";
       const searchTerm = (cfg.searchTerm as string | undefined)?.trim();
+      const categorySlug = (cfg.categorySlug as string | undefined)?.trim();
       const limit = Math.min(16, Math.max(1, Number(cfg.limit) || 8));
       const heading = (cfg.heading as string) ?? "";
-      const products = searchTerm
-        ? await fetchProductsBySearch(searchTerm)
-        : await fetchProducts(source, limit);
+      const products = categorySlug
+        ? await fetchCategoryProducts(categorySlug, limit)
+        : searchTerm
+          ? await fetchProductsBySearch(searchTerm)
+          : await fetchProducts(source, limit);
       if (!products || products.length === 0) return null;
       return cfg.type === "product-slider" ? (
         <ProductRail data={products} heading={heading} limit={limit} />
@@ -146,8 +171,20 @@ async function DynamicSection({ section, leadHero }: { section: HomeSection; lea
     case "marquee":
       return <MarqueeStrip />;
 
+    case "reels": {
+      const reels = (cfg.items as ReelItem[] | undefined) ?? [];
+      if (!reels.length) return null;
+      return (
+        <ReelsSection
+          heading={cfg.heading as string | undefined}
+          eyebrow={cfg.eyebrow as string | undefined}
+          items={reels}
+        />
+      );
+    }
+
     case "shop-by-category":
-      return <ShopByCategorySection />;
+      return <ShopByCategorySection heading={cfg.heading as string | undefined} />;
 
     case "about-story":
       return <AboutStory />;

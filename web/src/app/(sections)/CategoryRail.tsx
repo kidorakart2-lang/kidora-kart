@@ -7,32 +7,54 @@ import Link from "next/link";
 import { useSelector } from "react-redux";
 import { ArrowRight } from "lucide-react";
 import type { RootState } from "@/redux/store/store";
-import type { CategoryData, SubCategoryData } from "@/types";
+import type { CategoryData } from "@/types";
 
 import "swiper/css";
 
-export type SubCategoryShape = "circle" | "square";
+export type CategoryShape = "circle" | "square";
 
-interface SubCategoryRailProps {
+const FALLBACKS = [
+  "/images/products/silver-earrings.webp",
+  "/images/products/pearl-necklace.webp",
+  "/images/products/cuban-chain.webp",
+  "/images/products/silver-bangle.webp",
+  "/images/products/payal-anklet.webp",
+  "/images/products/dori-waist-chain.webp",
+];
+
+export interface CategoryRailItem {
+  name: string;
+  slug: string;
+  image?: string;
+}
+
+interface CategoryRailProps {
   heading?: string;
   /** Circle shows round medallions, square shows framed tiles. */
-  shape?: SubCategoryShape;
+  shape?: CategoryShape;
+  /** Categories picked in the admin panel. Falls back to every category. */
+  selected?: CategoryRailItem[];
 }
 
 /**
- * "Shop by category" rail. This one component replaces the old round and
- * square sliders — the card shape is the only difference, so both layouts
- * share the same data, autoplay and header.
+ * "Shop by category" rail. Shows the top-level categories, not the
+ * subcategories — one medallion or tile per collection. The card shape is the
+ * only difference between the two layouts, so both share one component.
  */
-export default function SubCategoryRail({ heading, shape = "square" }: SubCategoryRailProps) {
+export default function CategoryRail({
+  heading,
+  shape = "square",
+  selected,
+}: CategoryRailProps) {
   const navigation = useSelector((state: RootState) => state.ui.navigation);
   const categories = (navigation as { _data?: CategoryData[] })?._data ?? [];
 
-  const items: (SubCategoryData & { parentSlug: string })[] = categories
-    .flatMap((cat) =>
-      (cat.subCategories ?? []).map((subCat) => ({ ...subCat, parentSlug: cat.slug })),
-    )
-    .filter((item) => item?.name && item?.slug);
+  const items: CategoryRailItem[] = selected?.length
+    ? selected.filter((item) => item?.name && item?.slug)
+    : categories
+        .filter((cat) => cat?.name && cat?.slug)
+        .slice(0, 8)
+        .map((cat) => ({ name: cat.name as string, slug: cat.slug as string, image: cat.image }));
 
   if (items.length === 0) return null;
 
@@ -70,10 +92,10 @@ export default function SubCategoryRail({ heading, shape = "square" }: SubCatego
           }}
           className="!pb-2"
         >
-          {items.map((item) => (
-            <SwiperSlide key={item._id} className="!h-auto">
+          {items.map((item, index) => (
+            <SwiperSlide key={item.slug} className="!h-auto">
               <Link
-                href={`/category/${item.parentSlug}/${item.slug}`}
+                href={`/category/${item.slug}`}
                 className="group flex h-full flex-col items-center text-center"
               >
                 <span
@@ -89,8 +111,8 @@ export default function SubCategoryRail({ heading, shape = "square" }: SubCatego
                     }`}
                   >
                     <Image
-                      src={item.image ?? ""}
-                      alt={item.name}
+                      src={item.image || FALLBACKS[index % FALLBACKS.length]}
+                      alt={item.name ?? "Category"}
                       fill
                       sizes="(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 16vw"
                       className="object-cover transition-transform duration-700 ease-out group-hover:scale-110"

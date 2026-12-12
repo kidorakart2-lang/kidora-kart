@@ -16,7 +16,7 @@ const FALLBACKS = [
  * Light, editorial category rail — circular medallions with a double gold
  * ring, serif captions and a soft pink halo behind the section.
  */
-export default async function ShopByCategorySection() {
+export default async function ShopByCategorySection({ heading }: { heading?: string } = {}) {
   const categories = (await getNavCategories())
     .filter((cat) => cat?.name && cat?.slug)
     .slice(0, 6);
@@ -42,7 +42,11 @@ export default async function ShopByCategorySection() {
             Shop by category
           </p>
           <h2 className="display-heading mt-4 text-3xl sm:text-4xl lg:text-[2.75rem]">
-            Find Your <span className="accent-italic">Everyday Forever</span>
+            {heading || (
+              <>
+                Find Your <span className="accent-italic">Everyday Forever</span>
+              </>
+            )}
           </h2>
           <p className="mt-4 max-w-xl text-[13px] leading-relaxed text-[var(--brand-ink)]/70 sm:text-sm">
             From quiet everyday studs to pieces made for the biggest moments —

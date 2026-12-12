@@ -10,7 +10,7 @@ import { serverFetch } from "@/lib/server-fetch";
 import { getHomeSections, getNavCategories } from "@/lib/home-data";
 import { TAG_HOMEPAGE, TAG_TESTIMONIALS } from "@/lib/revalidation-tags";
 
-const SubCategoryRail = dynamic(() => import("./(sections)/SubCategoryRail"), {
+const CategoryRail = dynamic(() => import("./(sections)/CategoryRail"), {
   loading: () => <div className="h-64 bg-muted animate-pulse rounded-lg mx-4 my-6" />,
 });
 const Testimonial = dynamic(() => import("./(sections)/Testimonial"), {
@@ -201,7 +201,7 @@ function DefaultLayoutSections() {
     <>
       {/* Product-first flow: categories → hero banner → category product rails
           with the price bands in the middle, then trust, voices and CTA. */}
-      <SubCategoryRail shape="circle" />
+      <CategoryRail shape="circle" />
 
       <DefaultBanner />
 

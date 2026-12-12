@@ -10,9 +10,18 @@ export interface BentoCell {
   sourceType?: string
 }
 
+export interface ReelItem {
+  video?: string
+  poster?: string
+  title?: string
+  href?: string
+}
+
 export interface SectionConfig {
   heading?: string
   productSource?: string
+  /** Optional category slug: the section shows that category's products. */
+  categorySlug?: string
   limit?: string
   searchTerms?: string
   subtitle?: string
@@ -37,6 +46,9 @@ export interface SectionConfig {
   categorySelectedIds?: string[]
   categorySearch?: string
   categoryItems?: { _id: string; name: string; image?: string; slug?: string }[]
+  // Reels config
+  eyebrow?: string
+  items?: ReelItem[]
   [key: string]: unknown
 }
 
