@@ -2,14 +2,13 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 /**
- * Closing call-to-action band — near-black panel with the ornamental lace
- * across the top and a serif headline split over two lines.
+ * Closing call-to-action band — near-black panel with a serif headline
+ * split over two lines.
  */
 export default function ClosingCta() {
   return (
     <section className="bg-white px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
       <div className="relative mx-auto max-w-7xl overflow-hidden rounded-2xl bg-[#14100f] px-6 pb-14 pt-16 text-center sm:px-10 lg:pb-16">
-        <div className="ornament-band absolute inset-x-0 top-0" aria-hidden="true" />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(80%_70%_at_50%_0%,rgba(62,39,57,0.6),transparent_72%)]" />
 
         <div className="relative z-10">

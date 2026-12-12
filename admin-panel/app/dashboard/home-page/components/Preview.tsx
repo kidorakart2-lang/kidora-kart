@@ -323,8 +323,8 @@ function SectionPreviewContent({
       const selectedIds = (config.categorySelectedIds as string[] | undefined) ?? []
       if (items.length > 0) {
         return (
-          <div className="grid grid-cols-2 gap-3 h-32">
-            {items.slice(0, 4).map((item, i) => (
+          <div className="flex gap-3 h-32 overflow-hidden">
+            {items.slice(0, 3).map((item, i) => (
               <div
                 key={i}
                 className="bg-gradient-to-br from-purple-400 to-pink-500 rounded-lg flex items-center justify-center text-white text-xs font-medium p-2 text-center"
@@ -339,7 +339,7 @@ function SectionPreviewContent({
         <div className="rounded-lg h-32 flex items-center justify-center bg-gradient-to-br from-purple-400 to-pink-500">
           <div className="text-center text-white text-xs">
             <LayoutGrid className="h-5 w-5 mx-auto mb-1" />
-            <p className="font-medium">Category Grid</p>
+            <p className="font-medium">Category Cards</p>
             <p className="text-white/70 mt-0.5">
               {selectedIds.length > 0 ? `${selectedIds.length} item(s) selected` : "No items selected"}
             </p>

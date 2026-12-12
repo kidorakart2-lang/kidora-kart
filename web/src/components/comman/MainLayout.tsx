@@ -19,6 +19,7 @@ export default function MainLayout({
   const isAuthPage = HIDE_LAYOUT_PATHS.includes(pathname);
   const isCheckoutPage = pathname.startsWith("/checkout");
   const isOrderSuccessPage = pathname.startsWith("/order-success");
+  const isProductPage = pathname.startsWith("/product-details");
 
   if (isAuthPage || isCheckoutPage || isOrderSuccessPage) {
     return <>{children}</>;
@@ -30,7 +31,8 @@ export default function MainLayout({
       {header}
       <main id="main-content" tabIndex={-1} className="flex-1">{children}</main>
       {footer}
-      <BottomTabNavigation />
+      {/* The product page shows its own purchase bar in this space. */}
+      {!isProductPage && <BottomTabNavigation />}
       <ToolBar />
     </>
   );

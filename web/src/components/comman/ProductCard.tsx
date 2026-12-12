@@ -211,7 +211,7 @@ export default function ProductCard({
 
   return (
     <article
-      className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border p-1.5 transition-[transform,border-color,box-shadow] duration-300 ease-out will-change-transform hover:-translate-y-1 ${
+      className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border transition-[transform,border-color,box-shadow] duration-300 ease-out will-change-transform hover:-translate-y-1 ${
         isDark
           ? "border-[var(--brand-gold)]/20 bg-[#2e1b29] shadow-[0_18px_40px_-30px_rgba(0,0,0,0.9)] hover:border-[var(--brand-gold)]/50"
           : "border-[var(--brand-gold)]/20 bg-white shadow-[0_10px_30px_-28px_rgba(62,39,57,0.55)] hover:border-[var(--brand-gold)]/55"
@@ -249,7 +249,7 @@ export default function ProductCard({
         title={data.name}
         prefetch={false}
       >
-        <div className="framed-tile relative aspect-square rounded-xl">
+        <div className="framed-tile relative aspect-square">
           {discountPercentage > 0 && (
             <span
               className="absolute left-3 top-3 z-20 rounded-full bg-[var(--brand-gold)] px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--brand-plum)] shadow-sm"
@@ -314,7 +314,7 @@ export default function ProductCard({
           )}
 
           {outOfStock && (
-            <div className="absolute inset-0 z-20 grid place-items-center rounded-xl bg-[var(--brand-cream)]/70 backdrop-blur-[1px]">
+            <div className="absolute inset-0 z-20 grid place-items-center bg-[var(--brand-cream)]/70 backdrop-blur-[1px]">
               <span className="rounded-full border border-[var(--brand-gold)]/50 bg-white/95 px-4 py-1.5 text-[10px] uppercase tracking-[0.18em] text-[var(--brand-plum)]">
                 Out of Stock
               </span>
@@ -354,7 +354,7 @@ export default function ProductCard({
         />
       </button>
 
-      <div className="flex flex-1 flex-col px-1 pb-1 pt-2.5">
+      <div className="flex flex-1 flex-col px-3 pb-2.5 pt-2">
         <Link href={`/product-details/${data.slug}`} prefetch={false}>
           <h3
             className={`display-heading line-clamp-2 text-[15px] leading-snug transition-colors sm:text-[16.5px] ${
@@ -368,7 +368,7 @@ export default function ProductCard({
           </h3>
         </Link>
 
-        <div className="mt-auto flex items-end justify-between gap-1.5 pt-3 sm:gap-2">
+        <div className="mt-2 flex items-end justify-between gap-1.5 sm:gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-baseline gap-x-1.5">
               <span

@@ -1,20 +1,18 @@
 import { getNavCategories } from "@/lib/home-data";
 import type { CategoryData, SubCategoryData } from "@/types";
-import Image from "next/image";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import CategoryCardsRail from "./CategoryCardsRail";
 
-interface GenderCategorySectionProps {
+interface CategoryCardsSectionProps {
   heading?: string;
   sourceType?: string;
   selectedItemIds?: string[];
 }
 
-export default async function GenderCategorySection({
+export default async function CategoryCardsSection({
   heading,
   sourceType,
   selectedItemIds,
-}: GenderCategorySectionProps) {
+}: CategoryCardsSectionProps) {
   const categories = await getNavCategories();
 
   if (sourceType && selectedItemIds && selectedItemIds.length > 0) {
@@ -84,49 +82,15 @@ export default async function GenderCategorySection({
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {displayItems.map((item, index) => (
-            <Link
-              key={item._id}
-              className="group relative h-48 sm:h-56 lg:h-64"
-              href={`/category/${item.slug}`}
-            >
-              <div className="relative overflow-hidden h-full rounded-lg shadow-lg">
-                <div className="absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-110">
-                  {item.image ? (
-                    <Image
-                      src={item.image}
-                      alt={item.name}
-                      fill
-                      className="object-cover"
-                      sizes="(max-width: 768px) 100vw, 50vw"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-muted" />
-                  )}
-                </div>
-
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent transition-opacity duration-500 group-hover:from-black/50" />
-
-                <div className="absolute inset-0 flex flex-col items-center justify-center p-3 md:p-8">
-                  <h3 className="display-heading mb-3 text-2xl tracking-wide text-[var(--brand-cream)] sm:text-3xl lg:text-4xl">
-                    {item.name}
-                  </h3>
-
-                  <div className="relative overflow-hidden">
-                    <Button
-                      variant="gradient"
-                      size="lg"
-                      className="rounded-full text-sm tracking-widest shadow-lg"
-                    >
-                      SHOP NOW
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+        <CategoryCardsRail
+          variant="tile"
+          items={displayItems.map((item) => ({
+            id: item._id,
+            name: item.name,
+            href: `/category/${item.slug}`,
+            image: item.image || "",
+          }))}
+        />
       </div>
     );
   }
@@ -171,48 +135,16 @@ export default async function GenderCategorySection({
       </div>
 
       {result.map((category) => (
-        <div
+        <CategoryCardsRail
           key={category._id}
-          className="grid grid-cols-2 gap-2 h-[420px] md:h-[75vh] max-h-[600px]"
-        >
-          {category.subCategories?.map((subCategory, index) => (
-            <Link
-              key={subCategory._id}
-              className="h-full group relative"
-              href={`/category/${category.slug}/${subCategory.slug}`}
-            >
-              <div className="relative overflow-hidden h-full rounded-lg shadow-lg">
-                <div className="absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-110">
-                  <Image
-                    src={subCategory.image ?? ""}
-                    alt={subCategory.name}
-                    fill
-                    className="object-cover"
-                    sizes="(max-width: 768px) 100vw, 50vw"
-                  />
-                </div>
-
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent transition-opacity duration-500 group-hover:from-black/50" />
-
-                <div className="absolute inset-0 flex flex-col items-center justify-center p-3 md:p-8">
-                  <h3 className="display-heading mb-4 text-4xl tracking-wide text-[var(--brand-cream)] md:text-5xl lg:text-6xl">
-                    {subCategory.name}
-                  </h3>
-
-                  <div className="relative overflow-hidden">
-                    <Button
-                      variant="gradient"
-                      size="lg"
-                      className="rounded-full text-sm tracking-widest shadow-lg"
-                    >
-                      SHOP NOW
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+          variant="tile"
+          items={(category.subCategories ?? []).map((subCategory) => ({
+            id: subCategory._id ?? subCategory.slug ?? "",
+            name: subCategory.name ?? "",
+            href: `/category/${category.slug}/${subCategory.slug}`,
+            image: subCategory.image ?? "",
+          }))}
+        />
       ))}
     </div>
   );

@@ -15,6 +15,7 @@ import GoogleLoginBtn from "@/components/comman/GoogleLoginBtn";
 import { useUserProfile } from "@/lib/useProfile";
 import { usePincodeLookup } from "@/lib/usePincodeLookup";
 import { detectLocation, isGeolocationSupported } from "@/lib/geolocation";
+import { loadSavedLocation, saveLocation } from "@/lib/deliveryLocation";
 import {
   createCheckoutQuote, readCheckoutIntent, saveCheckoutIntent, submitCheckoutIntent,
   type CheckoutPayment, type CheckoutPaymentMethod, type CheckoutQuote, type CheckoutQuoteLine,
@@ -145,14 +146,40 @@ export default function Checkout() {
   const showSignIn = Boolean(ready && !checkingSession && intentId && !isSignedIn);
   useEffect(() => { if (showSignIn) statusHeading.current?.focus(); }, [showSignIn]);
 
-  const profileId = profile?._id;
+  // Keep the saved location in step with what checkout has confirmed.
   useEffect(() => {
-    if (!ready || !profileId || intentId) return;
-    const defaultAddress = addressFromProfile(profile);
+    const address = draft.shippingAddress;
+    if (!/^[1-9]\d{5}$/.test(address.pincode) || !address.city || !address.state) return;
+    const stored = loadSavedLocation();
+    if (stored && stored.pincode === address.pincode && stored.area && !address.area) return;
+    saveLocation({
+      pincode: address.pincode,
+      city: address.city,
+      state: address.state,
+      area: address.area,
+    });
+  }, [draft.shippingAddress]);
+
+  const profileId = profile?._id;
+  // Empty fields are filled from the profile first, then from the delivery
+  // location saved on the product page. Typed values are never overwritten.
+  useEffect(() => {
+    if (!ready || intentId) return;
+    const defaultAddress = profile ? addressFromProfile(profile) : blankDraft.shippingAddress;
+    const saved = loadSavedLocation();
+    const fallback = saved
+      ? {
+          ...defaultAddress,
+          pincode: defaultAddress.pincode || saved.pincode,
+          area: defaultAddress.area || saved.area,
+          city: defaultAddress.city || saved.city,
+          state: defaultAddress.state || saved.state,
+        }
+      : defaultAddress;
     setDraft((previous) => ({
       ...previous,
-      shippingAddress: Object.fromEntries(Object.entries(defaultAddress).map(([key, value]) =>
-        [key, previous.shippingAddress[key as keyof typeof defaultAddress] || value],
+      shippingAddress: Object.fromEntries(Object.entries(fallback).map(([key, value]) =>
+        [key, previous.shippingAddress[key as keyof typeof fallback] || value],
       )) as CheckoutFormData["shippingAddress"],
     }));
   }, [profile, profileId, intentId, ready]);
@@ -370,7 +397,9 @@ export default function Checkout() {
                   </>
                 ) : (
                   <>
-                    <h2 className="display-heading text-xl">{payment ? "Order " + payment.orderId : "Preparing your order"}</h2>
+                    <h2 className="display-heading text-xl">
+                      {payment ? <>Order <span className="font-numeric">{payment.orderId}</span></> : "Preparing your order"}
+                    </h2>
                     <p className="text-sm text-muted-foreground">
                       {busy ? "Please wait…" : payment ? "Your order is saved. Continue to payment to confirm it." : "Your checkout is saved. Continue when you’re ready."}
                     </p>
@@ -485,7 +514,7 @@ function QuoteSummary({ quote }: { quote: CheckoutQuote }) {
               <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--brand-ink)]/60">
                 Estimated delivery
               </p>
-              <p className="display-heading break-words text-base leading-snug text-[var(--brand-plum)] sm:text-lg">
+              <p className="display-heading font-numeric break-words text-base leading-snug text-[var(--brand-plum)] sm:text-lg">
                 {deliveryDate.format(new Date(estimated + "T00:00:00+05:30"))}
               </p>
             </div>

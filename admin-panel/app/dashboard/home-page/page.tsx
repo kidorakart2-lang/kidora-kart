@@ -265,7 +265,7 @@ export default function HomePagePage() {
 
     const issues: { type: string; count: number; label: string }[] = []
     if (emptyBanners.length) issues.push({ type: "banner", count: emptyBanners.length, label: "banner" })
-    if (emptyCategoryGrids.length) issues.push({ type: "category-grid", count: emptyCategoryGrids.length, label: "category grid" })
+    if (emptyCategoryGrids.length) issues.push({ type: "category-grid", count: emptyCategoryGrids.length, label: "category cards" })
     if (emptyPromoBanners.length) issues.push({ type: "promo-banner", count: emptyPromoBanners.length, label: "promo banner" })
     if (emptyVideos.length) issues.push({ type: "video", count: emptyVideos.length, label: "video" })
     if (emptyBentoGrids.length) issues.push({ type: "bento-grid", count: emptyBentoGrids.length, label: "bento grid" })

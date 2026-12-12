@@ -98,6 +98,28 @@ export async function fetchProducts(
   }
 }
 
+/** All products of one top-level category, newest first. */
+export async function fetchCategoryProducts(
+  categorySlug: string,
+  limit = 12,
+): Promise<ProductData[]> {
+  "use cache";
+  cacheLife("products");
+  cacheTag(TAG_PRODUCTS);
+
+  try {
+    const res = await serverFetch(
+      `/api/website/product/get-by-category/${encodeURIComponent(categorySlug)}/all?limit=${limit}`,
+      { method: "POST", body: "{}", headers: { "Content-Type": "application/json" }, timeout: 5000 },
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data._data ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchProductsBySearch(
   term: string,
 ): Promise<ProductData[]> {

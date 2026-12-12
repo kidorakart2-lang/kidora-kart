@@ -5,12 +5,14 @@ import { Hero } from "./DefaultBanner";
 import WhyChooseUs from "./WhyChooseUs";
 import ProductsTab from "./ProductsTab";
 import ProductGrid from "./ProductGrid";
+import ProductRail from "./ProductRail";
 import { getProducts } from "@/lib/get-products";
 import type { ProductData } from "@/types";
 import {
   getHomeSections,
   getWebsiteBanners,
   fetchProducts,
+  fetchProductsBySearch,
   fetchTestimonials,
   type HomeSection,
 } from "@/lib/home-data";
@@ -18,16 +20,14 @@ import {
 const Testimonial = dynamic(() => import("./Testimonial"), {
   loading: () => <div className="h-80 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
 });
-const RoundCategorySlider = dynamic(() => import("./RoundCategorySlider"), {
+// One component covers both the round and square category layouts.
+const SubCategoryRail = dynamic(() => import("./SubCategoryRail"), {
   loading: () => <div className="h-64 bg-muted animate-pulse rounded-lg mx-4 my-6" />,
 });
-const SquareCategorySlider = dynamic(() => import("./SquareCategorySlider"), {
+const CategoryCardsSection = dynamic(() => import("./CategoryCardsSection"), {
   loading: () => <div className="h-64 bg-muted animate-pulse rounded-lg mx-4 my-6" />,
 });
-const GenderCategorySection = dynamic(() => import("./GenderCategorySection"), {
-  loading: () => <div className="h-64 bg-muted animate-pulse rounded-lg mx-4 my-6" />,
-});
-const ShopByPrice = dynamic(() => import("./ShopbyPrice"), {
+const ShopByPrice = dynamic(() => import("./ShopByPrice"), {
   loading: () => <div className="h-80 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
 });
 const PromoBannerSection = dynamic(() => import("./PromoBannerSection").then((m) => ({ default: m.PromoBannerSection })), {
@@ -40,7 +40,7 @@ const BentoGrid = dynamic(() => import("@/components/bento"), {
   loading: () => <div className="h-64 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
 });
 const MarqueeStrip = dynamic(() => import("./MarqueeStrip"));
-const ShopByCategory = dynamic(() => import("./ShopByCategory"));
+const ShopByCategorySection = dynamic(() => import("./ShopByCategorySection"));
 const AboutStory = dynamic(() => import("./AboutStory"));
 const SignatureEdit = dynamic(() => import("./SignatureEdit"));
 const ClosingCta = dynamic(() => import("./ClosingCta"));
@@ -98,14 +98,14 @@ async function DynamicSection({ section, leadHero }: { section: HomeSection; lea
       );
 
     case "round-categories":
-      return <RoundCategorySlider heading={cfg.heading as string | undefined} />;
+      return <SubCategoryRail heading={cfg.heading as string | undefined} shape="circle" />;
 
     case "square-categories":
-      return <SquareCategorySlider heading={cfg.heading as string | undefined} />;
+      return <SubCategoryRail heading={cfg.heading as string | undefined} shape="square" />;
 
     case "category-grid":
       return (
-        <GenderCategorySection
+        <CategoryCardsSection
           heading={cfg.heading as string | undefined}
           sourceType={cfg.categorySourceType as string | undefined}
           selectedItemIds={cfg.categorySelectedIds as string[] | undefined}
@@ -115,11 +115,18 @@ async function DynamicSection({ section, leadHero }: { section: HomeSection; lea
     case "product-slider":
     case "product-grid": {
       const source = (cfg.productSource as string) ?? "new-arrivals";
+      const searchTerm = (cfg.searchTerm as string | undefined)?.trim();
       const limit = Math.min(16, Math.max(1, Number(cfg.limit) || 8));
       const heading = (cfg.heading as string) ?? "";
-      const products = await fetchProducts(source, limit);
+      const products = searchTerm
+        ? await fetchProductsBySearch(searchTerm)
+        : await fetchProducts(source, limit);
       if (!products || products.length === 0) return null;
-      return <ProductGrid data={products} heading={heading} limit={limit} />;
+      return cfg.type === "product-slider" ? (
+        <ProductRail data={products} heading={heading} limit={limit} />
+      ) : (
+        <ProductGrid data={products} heading={heading} limit={limit} />
+      );
     }
 
     case "products-tab": {
@@ -140,7 +147,7 @@ async function DynamicSection({ section, leadHero }: { section: HomeSection; lea
       return <MarqueeStrip />;
 
     case "shop-by-category":
-      return <ShopByCategory />;
+      return <ShopByCategorySection />;
 
     case "about-story":
       return <AboutStory />;

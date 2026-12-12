@@ -20,7 +20,6 @@ export function Hero({ children }: { children: ReactNode }) {
     <section className="jb-hero relative w-full overflow-hidden bg-[#4b3147]" aria-label="Featured collections">
       <h1 className="sr-only">Ratnavya fashion jewellery</h1>
       <div style={dimensions} className="ratnavya-banner-frame mx-auto w-full aspect-(--hero-mobile) sm:aspect-(--hero-tablet) lg:aspect-(--hero-desktop) sm:max-h-[82svh]">
-        <div className="ornament-band pointer-events-none absolute inset-x-0 top-0 z-10 opacity-30" aria-hidden="true" />
         <div className="absolute inset-0">{children}</div>
       </div>
     </section>

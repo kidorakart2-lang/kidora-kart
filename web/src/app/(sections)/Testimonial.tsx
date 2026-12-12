@@ -100,10 +100,6 @@ const Testimonial = ({ data }: { data: TestimonialItem[] | null | undefined }) =
                   </div>
 
                   <div className="relative flex flex-col justify-center bg-[#4b3147] px-6 pb-8 pt-12 sm:px-10 md:px-12">
-                    <div
-                      className="ornament-band absolute inset-x-0 top-0 !h-8 opacity-40"
-                      aria-hidden="true"
-                    />
                     <div className="mb-4 flex gap-1">{renderStars(t.rating)}</div>
 
                     <blockquote className="display-heading text-lg italic leading-snug text-[var(--brand-cream)] sm:text-xl md:text-2xl">

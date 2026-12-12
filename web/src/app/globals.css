@@ -377,6 +377,15 @@
     font-weight: var(--font-cta);
   }
 
+  /* Plain numerals for prices, dates, PIN codes and order IDs. The brand
+     serif is hard to read in numbers, so these use the Lato body face with
+     lining and tabular figures so digits line up. */
+  .font-numeric {
+    font-family: var(--font-lato), system-ui, sans-serif;
+    font-variant-numeric: lining-nums tabular-nums;
+    letter-spacing: 0;
+  }
+
   .bg-section {
     background-color: var(--brand-section-bg, #f8f8f8);
   }
@@ -598,16 +607,6 @@
     background-image:
       radial-gradient(120% 90% at 50% 0%, #4b3147 0%, #2a1a27 45%, #1a1318 100%);
     color: var(--brand-cream);
-  }
-
-  /* Repeating ornamental band, sits at the top edge of dark sections */
-  .ornament-band {
-    height: 46px;
-    background-image: url("/images/paisley-band.svg");
-    background-repeat: repeat-x;
-    background-position: center;
-    background-size: auto 100%;
-    opacity: 0.55;
   }
 
   /* Gold pill CTA */
@@ -995,5 +994,10 @@
 @media (width < 48rem) {
   body:has(#mobile-shortcuts) [data-cookie-notice] {
     bottom: calc(4rem + 1px + env(safe-area-inset-bottom));
+  }
+
+  /* The product page purchase bar is taller than the tab bar. */
+  body:has(#product-purchase-bar) [data-cookie-notice] {
+    bottom: calc(6.25rem + env(safe-area-inset-bottom));
   }
 }

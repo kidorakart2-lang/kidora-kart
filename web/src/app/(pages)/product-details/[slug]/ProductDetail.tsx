@@ -1,15 +1,8 @@
 "use client";
 import { useState, useEffect, useMemo } from "react";
-import { Star, Package, Truck, Shield, RotateCcw, Share2, MessageCircle } from "lucide-react";
+import { Star, Package, Share2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { motion } from "motion/react";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 
 import ProductReviews from "@/components/product/product-reviews";
 import ImageSlider from "@/components/product/image-slider";
@@ -21,8 +14,9 @@ import { toast } from "sonner";
 import { useSelector } from "react-redux";
 import { useIsMobile } from "@/hooks/use-mobile";
 import RelatedProducts from "@/components/product/RelatedProducts";
-import Breadcrumb from "./Breadcrumb";
 import Personalized from "@/components/product/Personalized";
+import DeliveryCheck from "@/components/product/DeliveryCheck";
+import ProductPurchaseBar from "@/components/product/ProductPurchaseBar";
 import { addToWishlist, removeFromWishlist } from "@/redux/features/wishlist";
 import type { RootState } from "@/redux/store/store";
 import type { ColorItem } from "@/types";
@@ -35,13 +29,6 @@ import ActionButtons from "@/components/product/ActionButtons";
 import ProductNotFound from "@/components/product/ProductNotFound";
 
 import type { ProductData, ProductVariant } from "@/types";
-
-const TRUST_BADGES = [
-  { icon: Shield, label: "Secure Payment", desc: "100% protected" },
-  { icon: Truck, label: "Free Shipping", desc: "On every order" },
-  { icon: RotateCcw, label: "Easy Returns", desc: "15 day returns" },
-  { icon: Package, label: "Gift Wrapping", desc: "Complimentary" },
-];
 
 interface ProductDetailsPageProps {
   details: ProductData;
@@ -62,7 +49,6 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
   const isMobile = useIsMobile();
   const { data: checkoutConfig } = useCheckoutConfig();
   const freeDeliveryThreshold = checkoutConfig?.display.freeDeliveryThreshold;
-  const deliveryFee = checkoutConfig?.display.deliveryFee;
   const shippingSummary = freeDeliveryThreshold
     ? `Free shipping over ₹${freeDeliveryThreshold.toLocaleString("en-IN")}`
     : "Free shipping available";
@@ -220,8 +206,8 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
     cartObj.colorId = selectedColor;
   }
 
-  const handleAddToCart = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAddToCart = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     const isLoggedIn = !!getAuthToken();
     setLoading(true);
 
@@ -273,68 +259,18 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
       ? Math.round((selectedVariant.price / selectedVariant.quantity) * 100) / 100
       : null;
 
+  const displayPrice = selectedVariant ? selectedVariant.price : product.discount_price || product.price || 0;
+  const displayMrp = selectedVariant
+    ? selectedVariant.mrp ?? product.price * selectedVariant.quantity
+    : product.discount_price
+      ? product.price
+      : null;
+
   return (
-    <div className="bg-[var(--brand-cream)]/40">
-      {/* ── Breadcrumb area ── */}
-      <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
-        <Breadcrumb
-          items={[
-            {
-              label: product.category?.[0]?.name || "Jewellery",
-              href: `/category/${product.category?.[0]?.slug || ""}`,
-            },
-            ...(product.subCategory?.[0]?.name
-              ? [
-                  {
-                    label: product.subCategory[0].name,
-                    href: `/category/${product.category?.[0]?.slug || ""}/${product.subCategory[0].slug}`,
-                  },
-                ]
-              : []),
-            { label: product.name },
-          ]}
-        />
-      </div>
-
+    <div className="bg-[var(--brand-cream)]/40 pb-32 md:pb-0">
       {/* ── Product hero section ── */}
-      <section className="mx-auto max-w-7xl px-4 pb-10 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 pt-4 pb-8 sm:px-6 lg:px-8 lg:pt-8">
         <div className="grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:gap-12">
-          {/* Mobile: gallery first, then the single product heading. Desktop
-              keeps the editorial heading above both columns. */}
-          <header className="hidden">
-            {product.category?.[0]?.name && (
-              <p className="eyebrow">{product.category[0].name}</p>
-            )}
-
-            <h1 className="display-heading mx-auto mt-3 max-w-4xl text-[2.25rem] leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.35rem]">
-              {product.name}
-            </h1>
-
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[12.5px] text-[var(--brand-ink)]/70">
-              <span className="inline-flex items-center gap-2">
-                <span className="flex items-center gap-0.5">
-                  {renderStars(product.rating ?? 0)}
-                </span>
-                <span>
-                  {product.rating ? Number(product.rating).toFixed(1) : "0.0"} ·{" "}
-                  {product.reviewCount || 0}{" "}
-                  {product.reviewCount === 1 ? "review" : "reviews"}
-                </span>
-              </span>
-              <span className="hidden size-1 rounded-full bg-[var(--brand-gold)]/60 sm:block" />
-              <span className="text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
-                SKU {(product.sku || product._id.slice(-6)).replace(/^TOY-/i, "RAT-")}
-              </span>
-              <button
-                type="button"
-                onClick={handleShare}
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--brand-plum)]"
-              >
-                <Share2 size={13} /> Share
-              </button>
-            </div>
-          </header>
-
           {/* ── Left: Images ── */}
           <motion.div
             initial={{ opacity: 0, x: -20 }}
@@ -402,7 +338,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
                 {selectedVariant ? (
                   <>
                     <span
-                      className="font-semibold text-3xl tracking-tight text-[var(--brand-plum)] sm:text-4xl"
+                      className="font-numeric font-semibold text-3xl tracking-tight text-[var(--brand-plum)] sm:text-4xl"
                     >
                       ₹{selectedVariant.price.toLocaleString()}
                     </span>
@@ -420,7 +356,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
                 ) : product.discount_price ? (
                   <>
                     <span
-                      className="font-semibold text-3xl tracking-tight text-[var(--brand-plum)] sm:text-4xl"
+                      className="font-numeric font-semibold text-3xl tracking-tight text-[var(--brand-plum)] sm:text-4xl"
                     >
                       ₹{product.discount_price.toLocaleString()}
                     </span>
@@ -520,182 +456,37 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
               }
             />
 
-            {product.estimated_delivery_time && (
-              <div className="mt-5 flex items-center gap-2.5 rounded-[3px] border border-[var(--brand-gold)]/20 bg-[var(--brand-section-bg)]/70 px-4 py-3 text-[12.5px] text-[var(--brand-ink)]/75">
-                <Truck size={15} className="shrink-0 text-[var(--brand-gold-dark)]" strokeWidth={1.5} />
-                <span>
-                  Expected delivery in{" "}
-                  <strong className="fw-heading text-[var(--brand-ink)]">
-                    {product.estimated_delivery_time}
-                  </strong>
-                </span>
-              </div>
-            )}
+            <DeliveryCheck
+              productId={product._id}
+              quantity={selectedVariant ? selectedVariant.quantity : quantity}
+              estimatedDelivery={product.estimated_delivery_time}
+            />
+
             </div>
           </motion.div>
         </div>
-      </section>
 
-      {/* ── Assurance strip ── */}
-      <section className="border-y border-[var(--brand-gold)]/20 bg-white">
-        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-7 px-4 py-7 sm:px-6 md:grid-cols-4 lg:px-8">
-          {TRUST_BADGES.map((badge) => (
-            // The free-shipping badge reads the server-owned threshold so copy
-            // and checkout never disagree.
-            <div key={badge.label} className="flex items-start gap-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-full border border-[var(--brand-gold)]/30 bg-[var(--brand-cream)] text-[var(--brand-gold-dark)]">
-                <badge.icon size={16} strokeWidth={1.4} />
-              </span>
-              <span>
-                <span className="block text-[12px] leading-tight text-[var(--brand-ink)]">
-                  {badge.label}
-                </span>
-                <span className="mt-1 block text-[10.5px] leading-snug text-[var(--brand-ink)]/65">
-                  {badge.label === "Free Shipping" && freeDeliveryThreshold
-                    ? `On orders over ₹${freeDeliveryThreshold.toLocaleString("en-IN")}`
-                    : badge.desc}
-                </span>
-              </span>
-            </div>
-          ))}
-        </div>
+        {/* ── Compact description, just below the purchase area ── */}
+        {product.description && (
+          <div className="mt-8 border-t border-[var(--brand-gold)]/20 pt-6 lg:mt-10">
+            <p className="eyebrow">Description</p>
+            <p className="mt-2 max-w-3xl whitespace-pre-line text-[13.5px] leading-relaxed text-[var(--brand-ink)]/75">
+              {product.description}
+            </p>
+          </div>
+        )}
       </section>
 
       {/* ── Personalized section ── */}
       {product?.isPersonalized && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
           <Personalized />
         </div>
       )}
 
-      {/* ── The details ── */}
-      <section className="bg-white py-12 lg:py-16">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.36fr)_minmax(0,0.64fr)] lg:gap-16 lg:px-8">
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.5 }}
-            className="lg:sticky lg:top-28 lg:self-start"
-          >
-            <p className="eyebrow">
-              <span className="mr-2">✦</span>
-              The details
-            </p>
-            <h2 className="display-heading mt-3 text-3xl leading-tight sm:text-4xl">
-              Considered in every detail.
-            </h2>
-
-            <div className="mt-5 border-t border-[var(--brand-gold)]/20 pt-4 text-[11.5px]">
-              <p className="mb-1 text-[10px] uppercase tracking-[0.2em] text-[var(--brand-ink)]/65">
-                Categories
-              </p>
-              <p className="text-[var(--brand-ink)]/80">
-                {[
-                  ...(product.category ?? []).map((c) => c.name),
-                  ...(product.subCategory ?? []).map((c) => c.name),
-                ].join(", ") || "Jewellery"}
-              </p>
-            </div>
-
-            <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-[10.5px] uppercase tracking-[0.16em] text-[var(--brand-ink)]/65">
-              <Link
-                href="/contact-us"
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--brand-plum)]"
-              >
-                <MessageCircle size={12} /> Contact Us
-              </Link>
-              <Link
-                href="/our-policy?query=shipping"
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--brand-plum)]"
-              >
-                <Truck size={12} /> Shipping Info
-              </Link>
-              <button
-                type="button"
-                onClick={handleShare}
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--brand-plum)]"
-              >
-                <Share2 size={12} /> Share
-              </button>
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-          >
-            <div className="flex items-end justify-between gap-4 border-b border-[var(--brand-gold)]/25 pb-4">
-              <div>
-                <p className="eyebrow">Good to know</p>
-                <h3 className="display-heading mt-2 text-2xl sm:text-3xl">
-                  Care, delivery &amp; returns
-                </h3>
-              </div>
-              <span className="mb-1 text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
-                {(product.sku || "Ratnavya").replace(/^TOY-/i, "RAT-")}
-              </span>
-            </div>
-
-            <Accordion
-              type="single"
-              collapsible
-              defaultValue="description"
-              className="w-full"
-            >
-              <AccordionItem value="description" className="border-b border-[var(--brand-gold)]/20">
-                <AccordionTrigger className="py-5 text-[11.5px] uppercase tracking-[0.18em] text-[var(--brand-ink)] hover:no-underline">
-                  Description
-                </AccordionTrigger>
-                <AccordionContent className="whitespace-pre-line pb-6 pr-4 text-[13.5px] leading-relaxed text-[var(--brand-ink)]/70">
-                  {product.description}
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="shipping" className="border-b border-[var(--brand-gold)]/20">
-                <AccordionTrigger className="py-5 text-[11.5px] uppercase tracking-[0.18em] text-[var(--brand-ink)] hover:no-underline">
-                  Shipping
-                </AccordionTrigger>
-                <AccordionContent className="pb-6 pr-4 text-[13.5px] leading-relaxed text-[var(--brand-ink)]/70">
-                  {freeDeliveryThreshold
-                    ? `Free shipping on orders over ₹${freeDeliveryThreshold.toLocaleString("en-IN")} across India`
-                    : "Free shipping across India"}
-                  {freeDeliveryThreshold && deliveryFee
-                    ? `; a flat ₹${deliveryFee.toLocaleString("en-IN")} delivery fee applies below that`
-                    : ""}
-                  . Dispatched within 1–2 business days; delivery usually takes 3–7
-                  working days. You will receive tracking details as soon as the
-                  parcel leaves our studio.
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="packaging" className="border-b border-[var(--brand-gold)]/20">
-                <AccordionTrigger className="py-5 text-[11.5px] uppercase tracking-[0.18em] text-[var(--brand-ink)] hover:no-underline">
-                  Packaging
-                </AccordionTrigger>
-                <AccordionContent className="pb-6 pr-4 text-[13.5px] leading-relaxed text-[var(--brand-ink)]/70">
-                  Each piece arrives in a signature keepsake box with a soft pouch,
-                  ready to gift. Complimentary gift wrapping is available on request.
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="returns" className="border-b-0">
-                <AccordionTrigger className="py-5 text-[11.5px] uppercase tracking-[0.18em] text-[var(--brand-ink)] hover:no-underline">
-                  Returns &amp; Cancellations
-                </AccordionTrigger>
-                <AccordionContent className="pb-6 pr-4 text-[13.5px] leading-relaxed text-[var(--brand-ink)]/70">
-                  Easy 15-day returns on unworn pieces in original packaging.
-                  Cancellations are accepted before the order is dispatched — just
-                  reach out to our care team.
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-          </motion.div>
-        </div>
-      </section>
-
       {/* ── Gift Images Gallery ── */}
       {product.giftImages && product.giftImages.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -742,7 +533,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
       )}
 
       {/* ── Product FAQs ── */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
         <ProductFaqSection productId={product._id} />
       </div>
 
@@ -755,9 +546,22 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
       </div>
 
       {/* ── Reviews ── */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-10">
         <ProductReviews productId={product._id} />
       </div>
+
+      {/* ── Mobile purchase bar, in place of the tab bar ── */}
+      <ProductPurchaseBar
+        price={displayPrice}
+        mrp={displayMrp}
+        colors={(product.colors ?? []) as ColorItem[]}
+        selectedColor={selectedColor}
+        onSelectColor={setSelectedColor}
+        onAddToCart={() => void handleAddToCart()}
+        onBuyNow={() => void handleBuyNow()}
+        loading={loading}
+        outOfStock={(product.stock ?? 0) <= 0}
+      />
     </div>
   );
 }

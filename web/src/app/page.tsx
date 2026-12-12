@@ -2,42 +2,26 @@ import dynamic from "next/dynamic";
 import { Suspense } from "react";
 import DefaultBanner from "./(sections)/DefaultBanner";
 import DynamicSections from "./(sections)/DynamicSections";
+import CategoryProductRail from "./(sections)/CategoryProductRail";
 import { siteConfig } from "@/lib/utils";
-import type { ProductData } from "@/types";
 import { cacheLife, cacheTag } from "next/cache";
 import { Skeleton } from "@/components/ui/skeleton";
 import { serverFetch } from "@/lib/server-fetch";
-import { getProducts } from "@/lib/get-products";
-import { getHomeSections } from "@/lib/home-data";
-import {
-  TAG_PRODUCTS,
-  TAG_HOMEPAGE,
-  TAG_BEST_SELLERS,
-  TAG_TESTIMONIALS,
-} from "@/lib/revalidation-tags";
+import { getHomeSections, getNavCategories } from "@/lib/home-data";
+import { TAG_HOMEPAGE, TAG_TESTIMONIALS } from "@/lib/revalidation-tags";
 
-const ShopByCategory = dynamic(() => import("./(sections)/ShopByCategory"), {
+const SubCategoryRail = dynamic(() => import("./(sections)/SubCategoryRail"), {
   loading: () => <div className="h-64 bg-muted animate-pulse rounded-lg mx-4 my-6" />,
 });
-const ProductGrid = dynamic(() => import("./(sections)/ProductGrid"));
 const Testimonial = dynamic(() => import("./(sections)/Testimonial"), {
   loading: () => <div className="h-80 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
 });
-const GenderCategorySection = dynamic(() => import("./(sections)/GenderCategorySection"), {
-  loading: () => <div className="h-64 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
-});
-const ShopByPrice = dynamic(() => import("./(sections)/ShopbyPrice"), {
+const ShopByPrice = dynamic(() => import("./(sections)/ShopByPrice"), {
   loading: () => <div className="h-48 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
 });
 const WhyChooseUs = dynamic(() => import("./(sections)/WhyChooseUs"), {
   loading: () => <div className="h-48 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
 });
-const ProductsTab = dynamic(() => import("./(sections)/ProductsTab"), {
-  loading: () => <div className="h-64 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
-});
-const MarqueeStrip = dynamic(() => import("./(sections)/MarqueeStrip"));
-const AboutStory = dynamic(() => import("./(sections)/AboutStory"));
-const SignatureEdit = dynamic(() => import("./(sections)/SignatureEdit"));
 const ClosingCta = dynamic(() => import("./(sections)/ClosingCta"));
 
 export const metadata = {
@@ -151,101 +135,46 @@ async function GetTestimonials() {
   }
 }
 
-async function getNewArrivals() {
-  "use cache";
-  cacheLife("products");
-  cacheTag(TAG_PRODUCTS, TAG_HOMEPAGE);
-
-  try {
-    const response = await serverFetch("/api/website/product/new-arrivals", { timeout: 5000 });
-    const data = await response.json();
-    return data._data;
-  } catch {
-    return [];
-  }
-}
-
-async function getBestSellers() {
-  "use cache";
-  cacheLife("best-sellers");
-  cacheTag(TAG_BEST_SELLERS, TAG_PRODUCTS);
-
-  try {
-    const response = await serverFetch("/api/website/product/best-sellers", { timeout: 5000 });
-    const data = await response.json();
-    return data._data;
-  } catch {
-    return [];
-  }
-}
-
 // ── PPR-compatible wrapper components ───────────────────────────────
 // Each component fetches its own data inside a Suspense boundary so the
 // static page shell can render immediately while dynamic sections stream in.
-
-async function NewArrivalsSection() {
-  const data = await getNewArrivals();
-  if (!data?.length) return null;
-  return (
-    <ProductGrid
-      data={data}
-      heading="New Arrivals"
-      href="/category/new-arrivals"
-    />
-  );
-}
-
-async function BestSellersSection() {
-  const data = await getBestSellers();
-  if (!data?.length) return null;
-  return (
-    <ProductGrid
-      data={data}
-      heading="Bestselling Pieces"
-      href="/category/shop-by-category"
-    />
-  );
-}
 
 async function TestimonialSection() {
   const data = await GetTestimonials();
   return <Testimonial data={data} />;
 }
 
-async function SignatureEditSection() {
-  const products = ((await getProducts("necklace")) as ProductData[]) ?? [];
-  const unique = Array.from(
-    new Map(products.filter(Boolean).map((product) => [product._id, product])).values(),
+function CategoryRailSkeleton() {
+  return (
+    <section className="bg-white py-9 sm:py-11 lg:py-14">
+      <div className="section-container">
+        <Skeleton className="mb-6 h-7 w-48" />
+        <div className="h-64 animate-pulse rounded-lg bg-muted" />
+      </div>
+    </section>
   );
+}
 
-  return <SignatureEdit products={unique.slice(0, 8)} />;
+/** Rails built from the real categories, so every rail has products. */
+async function CategoryRails({ from, to }: { from: number; to: number }) {
+  const categories = await getNavCategories();
+  const picks = categories.slice(from, to).flatMap((cat) => (cat?.slug ? [cat] : []));
+  if (!picks.length) return null;
+
+  return (
+    <>
+      {picks.map((cat) => (
+        <CategoryProductRail
+          key={cat._id ?? cat.slug}
+          name={cat.name ?? cat.slug}
+          slug={cat.slug}
+        />
+      ))}
+    </>
+  );
 }
 
 // ── Skeleton fallbacks for dynamic sections ──────────────────────────
-
-function SliderSkeleton({ heading }: { heading: string }) {
-  return (
-    <section className="relative py-10 overflow-hidden bg-section">
-      <div className="section-container">
-        <div className="text-center mb-14">
-          <Skeleton className="h-8 w-64 mx-auto mb-4" />
-        </div>
-        <div className="h-96 bg-muted animate-pulse rounded-lg mx-4" />
-      </div>
-    </section>
-  );
-}
-
-function TabProductsSkeleton() {
-  return (
-    <section className="py-5 lg:py-12 bg-section relative overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <Skeleton className="h-8 w-48 mx-auto mb-8" />
-        <div className="h-64 bg-muted animate-pulse rounded-lg" />
-      </div>
-    </section>
-  );
-}
 
 function TestimonialSkeleton() {
   return (
@@ -270,34 +199,23 @@ function TestimonialSkeleton() {
 function DefaultLayoutSections() {
   return (
     <>
-      {/* Editorial flow: hero → marquee → categories → story → product rails
-          → promise → collections → price bands → voices → closing CTA. */}
+      {/* Product-first flow: categories → hero banner → category product rails
+          with the price bands in the middle, then trust, voices and CTA. */}
+      <SubCategoryRail shape="circle" />
+
       <DefaultBanner />
-      <MarqueeStrip />
-      <ShopByCategory />
-      <AboutStory />
 
-      <Suspense fallback={<SliderSkeleton heading="Best Sellers Products" />}>
-        <BestSellersSection />
-      </Suspense>
-
-      <Suspense fallback={<TabProductsSkeleton />}>
-        <SignatureEditSection />
-      </Suspense>
-
-      <WhyChooseUs />
-
-      <GenderCategorySection />
-
-      <Suspense fallback={<SliderSkeleton heading="New Arrivals" />}>
-        <NewArrivalsSection />
-      </Suspense>
-
-      <Suspense fallback={<TabProductsSkeleton />}>
-        <ProductsTab />
+      <Suspense fallback={<CategoryRailSkeleton />}>
+        <CategoryRails from={0} to={2} />
       </Suspense>
 
       <ShopByPrice />
+
+      <Suspense fallback={<CategoryRailSkeleton />}>
+        <CategoryRails from={2} to={4} />
+      </Suspense>
+
+      <WhyChooseUs />
 
       <Suspense fallback={<TestimonialSkeleton />}>
         <TestimonialSection />

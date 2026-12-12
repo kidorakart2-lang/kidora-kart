@@ -14,6 +14,7 @@ import NewMultiSelect from "../NewMultiSelect";
 import TagsInput from "../TagsInput";
 import AiAssistButton from "@/components/ai-assist-button";
 import { Cloud, ChevronDown, X, Sparkles, Loader2, Plus } from "lucide-react";
+import ColorPhotoGallery from "./ColorPhotoGallery";
 import type { ProductFormData, BooleanKeys, ProductVariant } from "@/lib/types";
 import { useState } from "react";
 
@@ -101,37 +102,69 @@ export default function ProductForm({
     setFormData({ ...formData, [val]: e.target.value });
 
   const colorImageLimit = 4;
-  const changeColorPhoto = (colorId: string, position: number, file: File | null) => {
+
+  /** Append one photo to a colour gallery in a free upload slot. */
+  const addColorPhoto = (colorId: string, file: File) => {
     setGalleryUploadError("");
-    if (file && (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 5 * 1024 * 1024)) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 5 * 1024 * 1024) {
       setGalleryUploadError("Choose a JPG, PNG or WebP image up to 5 MB.");
       return;
     }
     setFormData((previous) => {
+      const current = previous.colorGalleries.find((entry) => entry.colorId === colorId)?.images ?? [];
+      if (current.length >= colorImageLimit) return previous;
       const additionalImages = [...previous.additionalImages];
       const additionalImagePreviews = [...previous.additionalImagePreviews];
-      const images = [...(previous.colorGalleries.find((entry) => entry.colorId === colorId)?.images ?? [])];
-      const oldRef = images[position];
-      if (oldRef?.startsWith("@additional:")) {
-        const oldSlot = Number(oldRef.split(":")[1]);
-        if (additionalImagePreviews[oldSlot]?.startsWith("blob:")) URL.revokeObjectURL(additionalImagePreviews[oldSlot]);
-        additionalImages[oldSlot] = null;
-        additionalImagePreviews[oldSlot] = "";
-      }
-      if (file) {
-        let slot = additionalImagePreviews.findIndex((preview, index) => !preview && !additionalImages[index]);
-        if (slot < 0) slot = additionalImages.length;
-        additionalImages[slot] = file;
-        additionalImagePreviews[slot] = URL.createObjectURL(file);
-        images[position] = `@additional:${slot}`;
-      } else {
-        images.splice(position, 1);
-      }
-      return { ...previous, additionalImages, additionalImagePreviews,
+      let slot = additionalImagePreviews.findIndex((preview, index) => !preview && !additionalImages[index]);
+      if (slot < 0) slot = additionalImages.length;
+      additionalImages[slot] = file;
+      additionalImagePreviews[slot] = URL.createObjectURL(file);
+      return {
+        ...previous,
+        additionalImages,
+        additionalImagePreviews,
         colorGalleries: [
           ...previous.colorGalleries.filter((entry) => entry.colorId !== colorId),
-          { colorId, images: images.filter(Boolean).slice(0, colorImageLimit) },
+          { colorId, images: [...current, `@additional:${slot}`].slice(0, colorImageLimit) },
         ],
+      };
+    });
+  };
+
+  /** Remove one photo and free its upload slot. */
+  const removeColorPhoto = (colorId: string, ref: string) => {
+    setGalleryUploadError("");
+    setFormData((previous) => {
+      const additionalImages = [...previous.additionalImages];
+      const additionalImagePreviews = [...previous.additionalImagePreviews];
+      if (ref.startsWith("@additional:")) {
+        const slot = Number(ref.split(":")[1]);
+        if (additionalImagePreviews[slot]?.startsWith("blob:")) URL.revokeObjectURL(additionalImagePreviews[slot]);
+        additionalImages[slot] = null;
+        additionalImagePreviews[slot] = "";
+      }
+      return {
+        ...previous,
+        additionalImages,
+        additionalImagePreviews,
+        colorGalleries: previous.colorGalleries.map((entry) =>
+          entry.colorId === colorId ? { ...entry, images: entry.images.filter((item) => item !== ref) } : entry,
+        ),
+      };
+    });
+  };
+
+  /** Replace the photo order of one colour. The first photo is the cover. */
+  const reorderColorPhotos = (colorId: string, images: string[]) => {
+    setFormData((previous) => {
+      const exists = previous.colorGalleries.some((entry) => entry.colorId === colorId);
+      return {
+        ...previous,
+        colorGalleries: exists
+          ? previous.colorGalleries.map((entry) =>
+              entry.colorId === colorId ? { ...entry, images: images.slice(0, colorImageLimit) } : entry,
+            )
+          : [...previous.colorGalleries, { colorId, images: images.slice(0, colorImageLimit) }],
       };
     });
   };
@@ -402,31 +435,23 @@ export default function ProductForm({
       {selectedColors.length > 0 && (
         <FormSection title="Photos by colour" defaultOpen>
           <div className="space-y-5 pb-4">
-            <p className="text-sm text-muted-foreground">Add up to four photos per colour. The first photo is its cover; the first selected colour supplies the product cover.</p>
+            <p className="text-sm text-muted-foreground">Add up to four photos per colour. Drag a photo to reorder it. The first photo is the cover; the first selected colour supplies the product cover.</p>
             {galleryUploadError && <p role="alert" className="text-sm text-destructive">{galleryUploadError}</p>}
             {selectedColors.map((colorId) => {
               const color = colors.find((item) => item._id === colorId);
               const selected = formData.colorGalleries.find((entry) => entry.colorId === colorId)?.images ?? [];
               return <section key={colorId} className="space-y-3 rounded-lg border p-4" aria-label={`${color?.name ?? "Colour"} photos`}>
                 <h4 className="flex items-center gap-2 font-medium"><span className="size-4 rounded-full border" style={{ backgroundColor: color?.code }} />{color?.name ?? "Colour"}</h4>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {Array.from({ length: colorImageLimit }, (_, position) => {
-                    const preview = previewFor(selected[position]);
-                    return <div key={position} className="space-y-2">
-                      <label className="relative flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-md border-2 border-dashed bg-muted transition-colors hover:border-primary focus-within:ring-2 focus-within:ring-primary">
-                        {preview ? <img src={preview} alt={`${color?.name ?? "Colour"} photo ${position + 1}`} className="absolute inset-0 h-full w-full object-cover" />
-                          : <span className="flex flex-col items-center gap-2 text-xs text-muted-foreground"><Cloud className="size-5" />{position === 0 ? "Cover photo" : `Photo ${position + 1}`}</span>}
-                        <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={isSaving}
-                          aria-label={`${preview ? "Replace" : "Upload"} ${color?.name ?? "colour"} photo ${position + 1}`}
-                          onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) changeColorPhoto(colorId, position, file); event.currentTarget.value = ""; }} />
-                      </label>
-                      {preview && <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs text-muted-foreground">{position === 0 ? "Cover" : `Photo ${position + 1}`}</span>
-                        <button type="button" disabled={isSaving} onClick={() => changeColorPhoto(colorId, position, null)} aria-label={`Remove ${color?.name ?? "colour"} photo ${position + 1}`} className="rounded p-1 text-destructive"><X className="size-4" /></button>
-                      </div>}
-                    </div>;
-                  })}
-                </div>
+                <ColorPhotoGallery
+                  colorName={color?.name ?? "Colour"}
+                  images={selected}
+                  limit={colorImageLimit}
+                  disabled={isSaving}
+                  previewFor={previewFor}
+                  onAdd={(file) => addColorPhoto(colorId, file)}
+                  onRemove={(ref) => removeColorPhoto(colorId, ref)}
+                  onReorder={(images) => reorderColorPhotos(colorId, images)}
+                />
               </section>;
             })}
           </div>
