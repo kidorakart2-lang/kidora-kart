@@ -1,6 +1,8 @@
 # Ratnavya homepage seed and SKU cleanup
 
-The storefront now reads `GET /api/website/home-page` and renders configured sections from the admin homepage editor. An empty or unavailable configuration falls back to the existing designed page. The editor and API support `product-grid` sections for showing more products without a carousel.
+The storefront reads `GET /api/website/home-page` and renders configured sections from the admin homepage editor. An empty or unavailable configuration falls back to the existing designed page.
+
+The homepage now uses five section families: `category-section`, `product-section`, `banner-section`, `reels-section` and `image-section`. See `docs/homepage-sections-restructure-plan.md` for the options and the migration of old types. Old saved types still render until `node api/scripts/migrate-home-sections.mjs --apply` converts them. `node api/scripts/seed-home-layout.mjs --confirm` writes the default layout in the new types.
 
 ## Seeded production layout
 

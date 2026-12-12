@@ -14,16 +14,20 @@ import "swiper/css/navigation";
 
 /**
  * Products in a horizontal slider with arrows. Same header as the grid, so a
- * section can switch between a grid and a rail without looking different.
+ * section can switch between a grid and a slider without looking different.
+ * On small screens the cards are wide (about 1.4 visible) so the slider stays
+ * readable.
  */
-export default function ProductRail({
+export default function ProductSlider({
   data,
   heading,
+  eyebrow = "Ratnavya edit",
   href = "/category/shop-by-category",
   limit = 12,
 }: {
   data: ProductData[];
   heading: string;
+  eyebrow?: string;
   href?: string;
   limit?: number;
 }) {
@@ -40,7 +44,7 @@ export default function ProductRail({
       <div className="section-container">
         <div className="mb-5 flex items-end justify-between gap-3 sm:mb-7">
           <div>
-            <p className="eyebrow mb-1.5">Ratnavya edit</p>
+            <p className="eyebrow mb-1.5">{eyebrow}</p>
             <h2 className="display-heading text-2xl sm:text-3xl lg:text-4xl">{heading}</h2>
           </div>
           <div className="flex shrink-0 items-center gap-2">

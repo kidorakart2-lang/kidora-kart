@@ -1,20 +1,15 @@
 import dynamic from "next/dynamic";
 
-import BannerSlider from "./BannerSlider";
-import { Hero } from "./DefaultBanner";
-import WhyChooseUs from "./WhyChooseUs";
-import ProductsTab from "./ProductsTab";
-import ProductGrid from "./ProductGrid";
-import ProductRail from "./ProductRail";
+import BannerSection from "./BannerSection";
+import CategorySection from "./CategorySection";
+import ProductSection from "./ProductSection";
+import ImageSection from "./ImageSection";
 import ReelsSection, { type ReelItem } from "./ReelsSection";
+import WhyChooseUs from "./WhyChooseUs";
 import { getProducts } from "@/lib/get-products";
 import type { ProductData } from "@/types";
 import {
   getHomeSections,
-  getWebsiteBanners,
-  fetchProducts,
-  fetchProductsBySearch,
-  fetchCategoryProducts,
   fetchTestimonials,
   type HomeSection,
 } from "@/lib/home-data";
@@ -22,18 +17,8 @@ import {
 const Testimonial = dynamic(() => import("./Testimonial"), {
   loading: () => <div className="h-80 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
 });
-// One component covers both the round and square category layouts.
-const CategoryRail = dynamic(() => import("./CategoryRail"), {
-  loading: () => <div className="h-64 bg-muted animate-pulse rounded-lg mx-4 my-6" />,
-});
-const CategoryCardsSection = dynamic(() => import("./CategoryCardsSection"), {
-  loading: () => <div className="h-64 bg-muted animate-pulse rounded-lg mx-4 my-6" />,
-});
 const ShopByPrice = dynamic(() => import("./ShopByPrice"), {
   loading: () => <div className="h-80 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
-});
-const PromoBannerSection = dynamic(() => import("./PromoBannerSection").then((m) => ({ default: m.PromoBannerSection })), {
-  loading: () => <div className="h-[65vh] bg-muted animate-pulse mx-auto" />,
 });
 const VideoSection = dynamic(() => import("./VideoSection").then((m) => ({ default: m.VideoSection })), {
   loading: () => <div className="h-[65vh] bg-muted animate-pulse mx-auto" />,
@@ -42,19 +27,74 @@ const BentoGrid = dynamic(() => import("@/components/bento"), {
   loading: () => <div className="h-64 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
 });
 const MarqueeStrip = dynamic(() => import("./MarqueeStrip"));
-const ShopByCategorySection = dynamic(() => import("./ShopByCategorySection"));
 const AboutStory = dynamic(() => import("./AboutStory"));
 const SignatureEdit = dynamic(() => import("./SignatureEdit"));
 const ClosingCta = dynamic(() => import("./ClosingCta"));
 
+type Config = Record<string, unknown>;
 
+/**
+ * Old section types map to one of the five families. A page saved before the
+ * restructure still renders, and the admin migration writes the new types.
+ */
+function normalize(type: string, config: Config): { type: string; config: Config } {
+  const productSource = (config.productSource as string) || "new-arrivals";
 
-/** Categories picked in the admin panel for a category rail. */
-function categoryRailItems(cfg: Record<string, unknown>) {
-  const items = (cfg.categoryItems as { name?: string; slug?: string; image?: string }[]) ?? [];
-  return items.flatMap((item) =>
-    item?.name && item?.slug ? [{ name: item.name, slug: item.slug, image: item.image }] : [],
-  );
+  switch (type) {
+    case "banner":
+      return {
+        type: "banner-section",
+        config: {
+          ...config,
+          mode: (config.bannerMode as string) || "slider",
+        },
+      };
+    case "promo-banner":
+      return {
+        type: "banner-section",
+        config: {
+          ...config,
+          mode: "single",
+          selectedBannerIds: config.selectedBannerId ? [config.selectedBannerId] : [],
+          image: config.bannerImage,
+        },
+      };
+    case "round-categories":
+    case "shop-by-category":
+      return {
+        type: "category-section",
+        config: { ...config, layout: "slider", style: "medallion", source: "catalog" },
+      };
+    case "square-categories":
+      return {
+        type: "category-section",
+        config: { ...config, layout: "slider", style: "tile", source: "catalog" },
+      };
+    case "category-grid":
+      return {
+        type: "category-section",
+        config: {
+          ...config,
+          layout: "slider",
+          style: "card",
+          source: "custom",
+          picked: config.categoryItems ?? [],
+        },
+      };
+    case "product-slider":
+      return { type: "product-section", config: { ...config, layout: "slider", source: productSource } };
+    case "product-grid":
+      return { type: "product-section", config: { ...config, layout: "grid", source: productSource } };
+    case "products-tab":
+      return {
+        type: "product-section",
+        config: { ...config, layout: "grid", source: "search" },
+      };
+    case "reels":
+      return { type: "reels-section", config };
+    default:
+      return { type, config };
+  }
 }
 
 export default async function DynamicSections({
@@ -62,15 +102,18 @@ export default async function DynamicSections({
 }: {
   sections?: HomeSection[];
 } = {}) {
-  const sections = providedSections ?? await getHomeSections();
+  const sections = providedSections ?? (await getHomeSections());
 
   if (sections.length === 0) return null;
 
-  // Filter out hidden sections, sort by order
   const visible = sections
     .filter((s) => !s.config?.hidden)
     .sort((a, b) => a.order - b.order);
-  const firstHero = visible.find((section) => section.type === "banner");
+
+  const firstHero = visible.find((section) => {
+    const { type } = normalize(section.type, section.config ?? {});
+    return type === "banner-section";
+  });
 
   return (
     <>
@@ -81,86 +124,78 @@ export default async function DynamicSections({
   );
 }
 
-// ──────────────────────────────────────
-// Section renderers
-// ──────────────────────────────────────
-
-function SectionHeader({ title }: { title?: string }) {
-  if (!title) return null;
-  return (
-    <div className="text-center py-8">
-      <h2 className="text-3xl md:text-4xl fw-heading text-foreground">{title}</h2>
-    </div>
-  );
-}
-
 async function DynamicSection({ section, leadHero }: { section: HomeSection; leadHero: boolean }) {
-  const cfg = section.config ?? {};
+  const normalized = normalize(section.type, section.config ?? {});
+  const type = normalized.type;
+  const cfg = normalized.config;
 
-  switch (section.type) {
-    case "banner":
+  switch (type) {
+    case "banner-section":
       return (
-        <BannerFromConfig
+        <BannerSection
+          mode={(cfg.mode as "slider" | "single") ?? "slider"}
           selectedBannerIds={cfg.selectedBannerIds as string[] | undefined}
-          bannerMode={cfg.bannerMode as "single" | "slider" | undefined}
+          image={cfg.image as string | undefined}
+          heading={cfg.heading as string | undefined}
+          buttonText={cfg.buttonText as string | undefined}
+          buttonUrl={cfg.buttonUrl as string | undefined}
           priority={leadHero}
         />
       );
 
-    case "round-categories":
+    case "category-section":
       return (
-        <CategoryRail
+        <CategorySection
           heading={cfg.heading as string | undefined}
-          shape="circle"
-          selected={categoryRailItems(cfg)}
+          eyebrow={cfg.eyebrow as string | undefined}
+          layout={(cfg.layout as "slider" | "grid") ?? "slider"}
+          style={(cfg.style as "medallion" | "tile" | "card") ?? "medallion"}
+          source={(cfg.source as "catalog" | "custom") ?? "catalog"}
+          catalogLevel={(cfg.catalogLevel as "category" | "subcategory") ?? "category"}
+          limit={Number(cfg.limit) || undefined}
+          picked={cfg.picked as { name?: string; slug?: string; image?: string }[] | undefined}
+          viewAllHref={cfg.viewAllHref as string | undefined}
         />
       );
 
-    case "square-categories":
+    case "product-section":
       return (
-        <CategoryRail
+        <ProductSection
           heading={cfg.heading as string | undefined}
-          shape="square"
-          selected={categoryRailItems(cfg)}
+          eyebrow={cfg.eyebrow as string | undefined}
+          layout={(cfg.layout as "slider" | "grid") ?? "slider"}
+          source={(cfg.source as never) ?? "new-arrivals"}
+          categorySlug={cfg.categorySlug as string | undefined}
+          searchTerms={cfg.searchTerms as string | undefined}
+          limit={Number(cfg.limit) || 12}
+          viewAllHref={cfg.viewAllHref as string | undefined}
         />
       );
 
-    case "category-grid":
+    case "reels-section": {
+      const items = (cfg.items as ReelItem[] | undefined) ?? [];
+      if (!items.length) return null;
       return (
-        <CategoryCardsSection
+        <ReelsSection
           heading={cfg.heading as string | undefined}
-          sourceType={cfg.categorySourceType as string | undefined}
-          selectedItemIds={cfg.categorySelectedIds as string[] | undefined}
+          eyebrow={cfg.eyebrow as string | undefined}
+          items={items}
         />
-      );
-
-    case "product-slider":
-    case "product-grid": {
-      const source = (cfg.productSource as string) ?? "new-arrivals";
-      const searchTerm = (cfg.searchTerm as string | undefined)?.trim();
-      const categorySlug = (cfg.categorySlug as string | undefined)?.trim();
-      const limit = Math.min(16, Math.max(1, Number(cfg.limit) || 8));
-      const heading = (cfg.heading as string) ?? "";
-      const products = categorySlug
-        ? await fetchCategoryProducts(categorySlug, limit)
-        : searchTerm
-          ? await fetchProductsBySearch(searchTerm)
-          : await fetchProducts(source, limit);
-      if (!products || products.length === 0) return null;
-      return cfg.type === "product-slider" ? (
-        <ProductRail data={products} heading={heading} limit={limit} />
-      ) : (
-        <ProductGrid data={products} heading={heading} limit={limit} />
       );
     }
 
-    case "products-tab": {
-      const searchTerms = ((cfg.searchTerms as string) ?? "earrings,necklaces,bangles")
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      return <ProductsTab heading={cfg.heading as string | undefined} searchTerms={searchTerms} />;
-    }
+    case "image-section":
+      return (
+        <ImageSection
+          image={cfg.image as string | undefined}
+          alt={cfg.alt as string | undefined}
+          eyebrow={cfg.eyebrow as string | undefined}
+          heading={cfg.heading as string | undefined}
+          caption={cfg.caption as string | undefined}
+          href={cfg.href as string | undefined}
+          linkLabel={cfg.linkLabel as string | undefined}
+        />
+      );
 
     case "shop-by-price":
       return <ShopByPrice heading={cfg.heading as string | undefined} />;
@@ -170,21 +205,6 @@ async function DynamicSection({ section, leadHero }: { section: HomeSection; lea
 
     case "marquee":
       return <MarqueeStrip />;
-
-    case "reels": {
-      const reels = (cfg.items as ReelItem[] | undefined) ?? [];
-      if (!reels.length) return null;
-      return (
-        <ReelsSection
-          heading={cfg.heading as string | undefined}
-          eyebrow={cfg.eyebrow as string | undefined}
-          items={reels}
-        />
-      );
-    }
-
-    case "shop-by-category":
-      return <ShopByCategorySection heading={cfg.heading as string | undefined} />;
 
     case "about-story":
       return <AboutStory />;
@@ -205,41 +225,23 @@ async function DynamicSection({ section, leadHero }: { section: HomeSection; lea
       return <Testimonial data={testimonials} />;
     }
 
-    case "promo-banner": {
-      const selected = cfg.selectedBannerId
-        ? (await getWebsiteBanners()).find((banner) => banner._id === cfg.selectedBannerId)
-        : undefined;
-      if (cfg.selectedBannerId && !selected) return null;
-      return (
-        <PromoBannerSection
-          heading={cfg.heading as string | undefined}
-          buttonText={cfg.buttonText as string | undefined}
-          artwork={selected ?? { image: cfg.bannerImage as string | undefined }}
-          buttonUrl={selected?.link?.url || (cfg.buttonUrl as string | undefined)}
-          hideTextButton={selected?.hideTextButton}
-        />
-      )
-    }
-
-    case "video": {
-      const selected = cfg.selectedBannerId
-        ? (await getWebsiteBanners()).find((banner) => banner._id === cfg.selectedBannerId)
-        : undefined;
+    case "video":
       return (
         <VideoSection
           heading={cfg.heading as string | undefined}
           subtitle={cfg.subtitle as string | undefined}
           buttonText={cfg.buttonText as string | undefined}
-          buttonUrl={selected?.link?.url || (cfg.buttonUrl as string | undefined)}
+          buttonUrl={cfg.buttonUrl as string | undefined}
           videoUrl={cfg.videoUrl as string | undefined}
         />
-      )
-    }
+      );
 
     case "bento-grid": {
       const heading = cfg.heading as string | undefined;
       const layout = cfg.layout as string | undefined;
-      const cells = cfg.cells as { image?: string; title?: string; subtitle?: string; linkType?: string; linkTarget?: string; linkExternalUrl?: string }[] | undefined;
+      const cells = cfg.cells as
+        | { image?: string; title?: string; subtitle?: string; linkType?: string; linkTarget?: string; linkExternalUrl?: string }[]
+        | undefined;
       if (!cells || cells.length === 0) return null;
       return <BentoGrid heading={heading} layout={layout} cells={cells} />;
     }
@@ -247,40 +249,10 @@ async function DynamicSection({ section, leadHero }: { section: HomeSection; lea
     case "custom": {
       const html = cfg.html as string;
       if (!html) return null;
-      return (
-        <section
-          className="w-full py-8"
-          dangerouslySetInnerHTML={{ __html: html }}
-        />
-      );
+      return <section className="w-full py-8" dangerouslySetInnerHTML={{ __html: html }} />;
     }
 
     default:
       return null;
   }
-}
-
-// ── Banner helper ──
-
-async function BannerFromConfig({
-  selectedBannerIds,
-  bannerMode,
-  priority,
-}: {
-  selectedBannerIds?: string[]
-  bannerMode?: "single" | "slider"
-  priority: boolean
-}) {
-  const allBanners = await getWebsiteBanners()
-
-  const banners = selectedBannerIds && selectedBannerIds.length > 0
-    ? allBanners.filter((b) => b._id && selectedBannerIds.includes(b._id))
-    : allBanners.filter((banner) => !banner.placement || banner.placement === "homepage")
-
-  // Every homepage layout uses the editorial hero, including single banners.
-  return (
-    <Hero>
-      <BannerSlider slides={bannerMode === "single" ? banners.slice(0, 1) : banners} priority={priority} />
-    </Hero>
-  );
 }

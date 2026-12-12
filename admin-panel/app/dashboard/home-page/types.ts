@@ -11,7 +11,6 @@ export interface BentoCell {
 }
 
 export interface ReelItem {
-  video?: string
   poster?: string
   title?: string
   href?: string
@@ -46,9 +45,19 @@ export interface SectionConfig {
   categorySelectedIds?: string[]
   categorySearch?: string
   categoryItems?: { _id: string; name: string; image?: string; slug?: string }[]
-  // Reels config
+  // Reels and image config
   eyebrow?: string
   items?: ReelItem[]
+  image?: string
+  alt?: string
+  caption?: string
+  href?: string
+  linkLabel?: string
+  mode?: "single" | "slider" | string
+  source?: "catalog" | "custom" | string
+  catalogLevel?: "category" | "subcategory" | string
+  picked?: { _id?: string; name?: string; image?: string; slug?: string }[]
+  viewAllHref?: string
   [key: string]: unknown
 }
 

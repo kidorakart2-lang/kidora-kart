@@ -1,3 +1,7 @@
+// Writes legacy section types (product-grid, shop-by-category, ...). The
+// storefront still renders them. After running this script, run
+// `node api/scripts/migrate-home-sections.mjs --apply` to convert the page to
+// the five new section families. See docs/homepage-sections-restructure-plan.md.
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { resolve, basename } from "node:path";

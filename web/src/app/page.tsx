@@ -2,7 +2,8 @@ import dynamic from "next/dynamic";
 import { Suspense } from "react";
 import DefaultBanner from "./(sections)/DefaultBanner";
 import DynamicSections from "./(sections)/DynamicSections";
-import CategoryProductRail from "./(sections)/CategoryProductRail";
+import CategorySection from "./(sections)/CategorySection";
+import ProductSection from "./(sections)/ProductSection";
 import { siteConfig } from "@/lib/utils";
 import { cacheLife, cacheTag } from "next/cache";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,9 +11,6 @@ import { serverFetch } from "@/lib/server-fetch";
 import { getHomeSections, getNavCategories } from "@/lib/home-data";
 import { TAG_HOMEPAGE, TAG_TESTIMONIALS } from "@/lib/revalidation-tags";
 
-const CategoryRail = dynamic(() => import("./(sections)/CategoryRail"), {
-  loading: () => <div className="h-64 bg-muted animate-pulse rounded-lg mx-4 my-6" />,
-});
 const Testimonial = dynamic(() => import("./(sections)/Testimonial"), {
   loading: () => <div className="h-80 bg-muted animate-pulse rounded-lg mx-4 my-8" />,
 });
@@ -164,10 +162,13 @@ async function CategoryRails({ from, to }: { from: number; to: number }) {
   return (
     <>
       {picks.map((cat) => (
-        <CategoryProductRail
+        <ProductSection
           key={cat._id ?? cat.slug}
-          name={cat.name ?? cat.slug}
-          slug={cat.slug}
+          heading={cat.name ?? cat.slug}
+          source="category"
+          categorySlug={cat.slug}
+          layout="slider"
+          limit={12}
         />
       ))}
     </>
@@ -201,7 +202,7 @@ function DefaultLayoutSections() {
     <>
       {/* Product-first flow: categories → hero banner → category product rails
           with the price bands in the middle, then trust, voices and CTA. */}
-      <CategoryRail shape="circle" />
+      <CategorySection layout="slider" style="medallion" source="catalog" catalogLevel="category" />
 
       <DefaultBanner />
 

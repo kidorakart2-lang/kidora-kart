@@ -6,6 +6,11 @@ const homeSectionSchema = new Schema({
     type: String,
     required: [true, "Section type is required"],
     enum: [
+      "category-section",
+      "product-section",
+      "banner-section",
+      "reels-section",
+      "image-section",
       "banner",
       "round-categories",
       "square-categories",

@@ -6,7 +6,7 @@ import type { Banner } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import { X, Monitor, Tablet, Smartphone, ImageIcon, LayoutGrid, ShoppingBag, Film, Code2 } from "lucide-react"
 import type { SectionConfig, HomeSection } from "../types"
-import { getTypeMeta, getSectionTitle, BENTO_LAYOUTS } from "../constants"
+import { getTypeMeta, getSectionTitle, BENTO_LAYOUTS, LEGACY_TYPE_FAMILY } from "../constants"
 
 // ── Home Page Preview ──
 
@@ -248,9 +248,11 @@ function SectionPreviewContent({
   type: string
   config: SectionConfig
 }) {
-  switch (type) {
-    case "banner": {
-      const bannerMode = config.bannerMode || "slider"
+  const family = LEGACY_TYPE_FAMILY[type] ?? type
+
+  switch (family) {
+    case "banner-section": {
+      const bannerMode = (config.mode as string) || config.bannerMode || "slider"
       const selectedIds = config.selectedBannerIds || []
       return (
         <div className="rounded-lg h-36 flex items-center justify-center relative overflow-hidden bg-gradient-to-r from-blue-500 to-blue-600">
@@ -280,76 +282,59 @@ function SectionPreviewContent({
       )
     }
 
-    case "round-categories":
+    case "category-section": {
+      const style = (config.style as string) || (type === "square-categories" ? "tile" : type === "category-grid" ? "card" : "medallion")
+      const picked = (config.categoryItems as { name?: string }[] | undefined) ?? []
+      const layout = (config.layout as string) || "slider"
+      const source = (config.source as string) || (type === "category-grid" ? "custom" : "catalog")
+      const count = picked.length || 4
       return (
         <div className="space-y-3">
-          {config.heading && (
-            <p className="text-sm font-medium text-center text-foreground">{config.heading}</p>
-          )}
-          <div className="flex justify-center gap-4">
-            {["Ring", "Earring", "Necklace", "Bracelet"].map((cat) => (
-              <div key={cat} className="flex flex-col items-center gap-1.5">
-                <div className="w-14 h-14 rounded-full bg-gradient-to-br from-emerald-100 to-emerald-200 ring-2 ring-emerald-100 flex items-center justify-center">
-                  <span className="text-lg">{["💍", "✨", "📿", "💎"][cat === "Ring" ? 0 : cat === "Earring" ? 1 : cat === "Necklace" ? 2 : 3]}</span>
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <p className="text-[9px] uppercase tracking-[0.18em] text-emerald-700">
+                {config.eyebrow || "Shop by category"}
+              </p>
+              <p className="display-heading text-lg text-foreground">
+                {config.heading || "Find your everyday forever"}
+              </p>
+            </div>
+            <span className="text-[9px] uppercase tracking-wider text-muted-foreground">View all</span>
+          </div>
+          {style === "card" ? (
+            <div className="grid grid-cols-3 gap-2">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex h-24 items-center justify-center rounded-md bg-gradient-to-br from-purple-400 to-pink-500 p-1 text-center text-[10px] text-white">
+                  {picked[i]?.name || "Category"}
                 </div>
-                <span className="text-[10px] text-muted-foreground">{cat}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )
-
-    case "square-categories":
-      return (
-        <div className="space-y-3">
-          {config.heading && (
-            <p className="text-sm font-medium text-center text-foreground">{config.heading}</p>
-          )}
-          <div className="flex justify-center gap-4">
-            {["Ring", "Earring", "Necklace", "Bracelet"].map((cat) => (
-              <div key={cat} className="flex flex-col items-center gap-1.5">
-                <div className="w-14 h-14 rounded-lg bg-gradient-to-br from-emerald-100 to-emerald-200 ring-2 ring-emerald-100 flex items-center justify-center">
-                  <span className="text-lg">{["💍", "✨", "📿", "💎"][cat === "Ring" ? 0 : cat === "Earring" ? 1 : cat === "Necklace" ? 2 : 3]}</span>
+              ))}
+            </div>
+          ) : (
+            <div className="flex justify-center gap-4">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="flex flex-col items-center gap-1.5">
+                  <div
+                    className={`h-12 w-12 bg-gradient-to-br from-emerald-100 to-emerald-200 ring-2 ring-emerald-100 ${
+                      style === "medallion" ? "rounded-full" : "rounded-lg"
+                    }`}
+                  />
+                  <span className="text-[10px] text-muted-foreground">
+                    {picked[i]?.name || "Category"}
+                  </span>
                 </div>
-                <span className="text-[10px] text-muted-foreground">{cat}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )
-
-    case "category-grid": {
-      const items = (config.categoryItems as { name?: string; image?: string }[] | undefined) ?? []
-      const selectedIds = (config.categorySelectedIds as string[] | undefined) ?? []
-      if (items.length > 0) {
-        return (
-          <div className="flex gap-3 h-32 overflow-hidden">
-            {items.slice(0, 3).map((item, i) => (
-              <div
-                key={i}
-                className="bg-gradient-to-br from-purple-400 to-pink-500 rounded-lg flex items-center justify-center text-white text-xs font-medium p-2 text-center"
-              >
-                {item.name || "Item"}
-              </div>
-            ))}
-          </div>
-        )
-      }
-      return (
-        <div className="rounded-lg h-32 flex items-center justify-center bg-gradient-to-br from-purple-400 to-pink-500">
-          <div className="text-center text-white text-xs">
-            <LayoutGrid className="h-5 w-5 mx-auto mb-1" />
-            <p className="font-medium">Category Cards</p>
-            <p className="text-white/70 mt-0.5">
-              {selectedIds.length > 0 ? `${selectedIds.length} item(s) selected` : "No items selected"}
-            </p>
-          </div>
+              ))}
+            </div>
+          )}
+          <p className="text-[10px] text-muted-foreground">
+            {layout === "grid" ? "Grid" : "Slider"} · {source === "custom" ? `${count} picked` : "From the catalog"}
+          </p>
         </div>
       )
     }
 
-    case "product-slider":
-    case "product-grid":
+    case "product-section": {
+      const layout = (config.layout as string) || (type === "product-grid" || type === "products-tab" ? "grid" : "slider")
+      const source = (config.source as string) || config.productSource || "new-arrivals"
       return (
         <div className="space-y-3">
           <div className="flex items-end justify-between gap-2">
@@ -373,37 +358,36 @@ function SectionPreviewContent({
             ))}
           </div>
           <p className="text-[10px] text-muted-foreground">
-            Grid · Source: {(config.productSource || "new-arrivals").replace(/-/g, " ")} · Limit: {config.limit || "8"}
+            {layout === "grid" ? "Grid" : "Slider"} · Source: {source.replace(/-/g, " ")}
+            {config.categorySlug ? ` (${config.categorySlug})` : ""} · Limit: {config.limit || "12"}
           </p>
         </div>
       )
+    }
 
-    case "products-tab":
+    case "image-section":
       return (
-        <div className="space-y-3">
-          {config.heading && (
-            <div>
-              <p className="text-[9px] uppercase tracking-[0.18em] text-amber-800">The full collection</p>
-              <p className="display-heading text-lg text-foreground">{config.heading}</p>
-            </div>
-          )}
-          <div className="flex flex-wrap gap-1.5">
-            {(config.searchTerms || "earrings,necklaces,bangles,chains,pendants,rings")
-              .split(",")
-              .slice(0, 6)
-              .map((term) => (
-                <span key={term} className="rounded-full border border-[#4b3147]/15 bg-white px-2.5 py-1 text-[9px] text-[#4b3147]">
-                  {term.trim()}
-                </span>
-              ))}
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="overflow-hidden rounded-md border bg-white">
-                <div className="aspect-[4/5] bg-[#f4eee8]" />
-                <div className="space-y-1.5 p-2"><div className="h-2 w-4/5 rounded bg-muted" /><div className="h-2 w-2/5 rounded bg-muted" /></div>
+        <div className="space-y-2">
+          <div className="mx-auto aspect-[3/4] w-full max-w-[180px] overflow-hidden rounded-lg bg-[#f4eee8]">
+            {config.image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={config.image as string} alt={config.alt || "Section image"} className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full items-center justify-center text-muted-foreground">
+                <ImageIcon className="h-6 w-6" />
               </div>
-            ))}
+            )}
+          </div>
+          <div className="text-center">
+            <p className="display-heading text-base text-foreground">
+              {config.heading || "Image section"}
+            </p>
+            {config.caption && <p className="text-[10px] text-muted-foreground">{config.caption}</p>}
+            {config.href && (
+              <p className="mt-1 text-[9px] uppercase tracking-wider text-muted-foreground">
+                {config.linkLabel || "Discover"}
+              </p>
+            )}
           </div>
         </div>
       )
@@ -599,8 +583,8 @@ function SectionPreviewContent({
         </div>
       )
 
-    case "reels": {
-      const reels = (config.items as { poster?: string; video?: string; title?: string }[] | undefined) ?? []
+    case "reels-section": {
+      const reels = (config.items as { poster?: string; href?: string; title?: string }[] | undefined) ?? []
       return (
         <div className="space-y-3">
           <div>

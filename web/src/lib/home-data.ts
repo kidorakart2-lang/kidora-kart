@@ -98,7 +98,10 @@ export async function fetchProducts(
   }
 }
 
-/** All products of one top-level category, newest first. */
+/**
+ * Products of a category, newest first. Takes a top-level slug (`necklace`) or a
+ * subcategory path (`necklace/daily-wear-necklace`).
+ */
 export async function fetchCategoryProducts(
   categorySlug: string,
   limit = 12,
@@ -108,8 +111,10 @@ export async function fetchCategoryProducts(
   cacheTag(TAG_PRODUCTS);
 
   try {
+    const [category, sub] = categorySlug.split("/").filter(Boolean);
+    const path = [category, sub ?? "all"].map((part) => encodeURIComponent(part)).join("/");
     const res = await serverFetch(
-      `/api/website/product/get-by-category/${encodeURIComponent(categorySlug)}/all?limit=${limit}`,
+      `/api/website/product/get-by-category/${path}?limit=${limit}`,
       { method: "POST", body: "{}", headers: { "Content-Type": "application/json" }, timeout: 5000 },
     );
     if (!res.ok) return [];

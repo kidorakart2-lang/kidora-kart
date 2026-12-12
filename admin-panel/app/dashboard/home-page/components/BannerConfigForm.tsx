@@ -1,6 +1,7 @@
 "use client"
 
 import { Label } from "@/components/ui/label"
+import { Input } from "@/components/ui/input"
 import { LayoutGrid, ImageIcon } from "lucide-react"
 import ItemPicker, { type PickerItem } from "./ItemPicker"
 import type { SectionConfig } from "../types"
@@ -12,8 +13,9 @@ interface Props {
 }
 
 export default function BannerConfigForm({ config, onChange }: Props) {
-  const mode = config.bannerMode || "slider"
+  const mode = (config.mode as "single" | "slider") || config.bannerMode || "slider"
   const selectedIds = config.selectedBannerIds || []
+  const set = (key: string, value: unknown) => onChange({ ...config, [key]: value })
 
   const renderBannerLabel = (item: PickerItem) =>
     (item as unknown as Banner).description || "Untitled Banner"
@@ -34,6 +36,7 @@ export default function BannerConfigForm({ config, onChange }: Props) {
               onChange({
                 ...config,
                 bannerMode: "slider",
+                mode: "slider",
                 ...(selectedIds.length > 1
                   ? { selectedBannerIds: [selectedIds[0]] }
                   : {}),
@@ -54,6 +57,7 @@ export default function BannerConfigForm({ config, onChange }: Props) {
               onChange({
                 ...config,
                 bannerMode: "single",
+                mode: "single",
                 ...(selectedIds.length > 1
                   ? { selectedBannerIds: [selectedIds[0]] }
                   : {}),
@@ -82,6 +86,34 @@ export default function BannerConfigForm({ config, onChange }: Props) {
         renderLabel={renderBannerLabel}
         renderSubLabel={renderBannerSubLabel}
       />
+
+      {mode === "single" && (
+        <div className="space-y-3 rounded-lg border p-3">
+          <p className="text-xs font-medium">Or use a plain image</p>
+          <Input
+            value={(config.image as string) ?? ""}
+            onChange={(e) => set("image", e.target.value)}
+            placeholder="Image URL (used when no banner is picked)"
+          />
+          <Input
+            value={config.heading ?? ""}
+            onChange={(e) => set("heading", e.target.value)}
+            placeholder="Heading over the image — optional"
+          />
+          <div className="flex gap-2">
+            <Input
+              value={config.buttonText ?? ""}
+              onChange={(e) => set("buttonText", e.target.value)}
+              placeholder="Button text"
+            />
+            <Input
+              value={config.buttonUrl ?? ""}
+              onChange={(e) => set("buttonUrl", e.target.value)}
+              placeholder="Button link"
+            />
+          </div>
+        </div>
+      )}
 
       <p className="text-[10px] text-muted-foreground">
         {mode === "slider"

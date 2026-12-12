@@ -2,12 +2,12 @@
 import {
   Grid3X3,
   ImageIcon,
-  LayoutGrid,
   ShoppingBag,
   Sparkles,
   MessageSquareQuote,
   Film,
   Code2,
+  PictureInPicture2,
   CircleDollarSign,
   Tag,
   Circle,
@@ -19,68 +19,63 @@ import type { HomeSection } from "./types"
 
 export const SECTION_TYPES = [
   {
-    value: "banner",
-    label: "Banner",
-    description: "Full-width image slider with navigation links",
-    icon: ImageIcon,
-    color: "bg-blue-100 text-blue-700",
-    defaults: { config: {}, title: "Banner Slider" },
-  },
-  {
-    value: "round-categories",
-    label: "Category Rail — Circles",
-    description: "Auto-sliding rail of the categories you pick, round images",
+    value: "category-section",
+    label: "Category section",
+    description: "Categories or subcategories, in a slider or a grid; all of them or your own picks",
     icon: Circle,
     color: "bg-emerald-100 text-emerald-700",
-    defaults: { config: { heading: "Discover Our Collection" }, title: "Category Rail — Circles" },
+    defaults: {
+      config: {
+        heading: "Find your everyday forever",
+        eyebrow: "Shop by category",
+        layout: "slider",
+        style: "medallion",
+        source: "catalog",
+        catalogLevel: "category",
+      },
+      title: "Category section",
+    },
   },
   {
-    value: "square-categories",
-    label: "Category Rail — Squares",
-    description: "Auto-sliding rail of the categories you pick, square tiles",
-    icon: Square,
-    color: "bg-emerald-100 text-emerald-700",
-    defaults: { config: { heading: "Discover Our Collection" }, title: "Category Rail — Squares" },
-  },
-  {
-    value: "reels",
-    label: "Reels",
-    description: "Vertical video or Instagram reel cards with a caption",
-    icon: Film,
-    color: "bg-orange-100 text-orange-700",
-    defaults: { config: { heading: "See it in motion", items: [] }, title: "Reels" },
-  },
-  {
-    value: "category-grid",
-    label: "Category Cards",
-    description: "Auto-sliding cards for the categories or subcategories you pick",
-    icon: LayoutGrid,
-    color: "bg-purple-100 text-purple-700",
-    defaults: { config: { heading: "Shop by Category" }, title: "Category Cards" },
-  },
-  {
-    value: "product-slider",
-    label: "Product Grid (saved slider section)",
-    description: "Legacy slider sections now display as product grids",
+    value: "product-section",
+    label: "Product section",
+    description: "Products in a slider or a grid, from a category, subcategory, new arrivals or search",
     icon: ShoppingBag,
     color: "bg-amber-100 text-amber-700",
-    defaults: { config: { heading: "New Arrivals", productSource: "new-arrivals", limit: "10" }, title: "Product Slider" },
+    defaults: {
+      config: {
+        heading: "New arrivals",
+        eyebrow: "Ratnavya edit",
+        layout: "slider",
+        source: "new-arrivals",
+        limit: "12",
+      },
+      title: "Product section",
+    },
   },
   {
-    value: "product-grid",
-    label: "Product Grid",
-    description: "Shoppable product grid with more products visible at once",
-    icon: LayoutGrid,
-    color: "bg-amber-100 text-amber-700",
-    defaults: { config: { heading: "New Arrivals", productSource: "new-arrivals", limit: "8" }, title: "Product Grid" },
+    value: "banner-section",
+    label: "Banner section",
+    description: "A slider of banners, or one full-width promo image",
+    icon: ImageIcon,
+    color: "bg-blue-100 text-blue-700",
+    defaults: { config: { mode: "slider" }, title: "Banner section" },
   },
   {
-    value: "products-tab",
-    label: "Products Tab",
-    description: "Tabbed product grid by search terms",
-    icon: Tag,
+    value: "reels-section",
+    label: "Reels section",
+    description: "Three reel links with posters; a slider on phones",
+    icon: Film,
+    color: "bg-orange-100 text-orange-700",
+    defaults: { config: { heading: "See it in motion", eyebrow: "Ratnavya reels", items: [] }, title: "Reels section" },
+  },
+  {
+    value: "image-section",
+    label: "Image section",
+    description: "One large 3:4 image, full width on phones, with an optional heading and link",
+    icon: PictureInPicture2,
     color: "bg-rose-100 text-rose-700",
-    defaults: { config: { heading: "Shop by Style", searchTerms: "earrings,necklaces,bangles,chains,pendants,rings" }, title: "Products Tab" },
+    defaults: { config: { image: "", heading: "", caption: "", href: "" }, title: "Image section" },
   },
   {
     value: "shop-by-price",
@@ -113,14 +108,6 @@ export const SECTION_TYPES = [
     icon: Sparkles,
     color: "bg-rose-100 text-rose-700",
     defaults: { config: {}, title: "Brand Message Strip" },
-  },
-  {
-    value: "shop-by-category",
-    label: "Shop by Category",
-    description: "Editorial circular category slider with a view-all link",
-    icon: Circle,
-    color: "bg-emerald-100 text-emerald-700",
-    defaults: { config: {}, title: "Shop by Category" },
   },
   {
     value: "about-story",
@@ -158,14 +145,6 @@ export const SECTION_TYPES = [
     },
   },
   {
-    value: "promo-banner",
-    label: "Promo Banner",
-    description: "Full-width promotional banner with CTA and background image selection",
-    icon: ImageIcon,
-    color: "bg-cyan-100 text-cyan-700",
-    defaults: { config: { heading: "New Trending Collection", buttonText: "View" }, title: "Promo Banner" },
-  },
-  {
     value: "video",
     label: "Video",
     description: "Full-width video banner with CTA",
@@ -183,8 +162,27 @@ export const SECTION_TYPES = [
   },
 ]
 
+// Section types saved before the restructure. They still render and edit; the
+// family they belong to supplies the label, icon and config form.
+export const LEGACY_TYPE_FAMILY: Record<string, string> = {
+  banner: "banner-section",
+  "promo-banner": "banner-section",
+  "round-categories": "category-section",
+  "square-categories": "category-section",
+  "category-grid": "category-section",
+  "shop-by-category": "category-section",
+  "product-slider": "product-section",
+  "product-grid": "product-section",
+  "products-tab": "product-section",
+  reels: "reels-section",
+}
+
 export function getTypeMeta(type: string) {
-  return SECTION_TYPES.find((t) => t.value === type) ?? SECTION_TYPES[0]
+  const exact = SECTION_TYPES.find((t) => t.value === type)
+  if (exact) return exact
+  const family = LEGACY_TYPE_FAMILY[type]
+  const meta = family ? SECTION_TYPES.find((t) => t.value === family) : undefined
+  return meta ? { ...meta, label: meta.label + " (old format)" } : SECTION_TYPES[0]
 }
 
 export function getSectionTitle(section: HomeSection): string {
