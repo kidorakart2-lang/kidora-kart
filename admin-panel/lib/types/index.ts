@@ -1,3 +1,5 @@
+import type { BannerArtwork, bannerPlacements } from "@banner";
+
 export interface OrderAddress {
   fullName?: string;
   street?: string;
@@ -211,13 +213,22 @@ export interface Logo {
   createdAt?: string;
 }
 
-export interface Banner {
+export interface Banner extends BannerArtwork {
   _id: string;
   description: string;
   image: string;
   hideTextButton?: boolean;
   status: boolean;
   order?: number;
+  __v?: number;
+  deletedAt?: string | null;
+  title?: string;
+  subtitle?: string;
+  ctaLabel?: string;
+  placement?: typeof bannerPlacements[number];
+  startsAt?: string | null;
+  endsAt?: string | null;
+  refreshRequired?: boolean;
   link?: {
     type: string;
     target?: string;

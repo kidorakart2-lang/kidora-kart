@@ -23,6 +23,7 @@
       }
     ],
     "paths": {
+      "@banner": ["../api/src/contracts/responsiveBanner.ts"],
       "@/*": [
         "./*"
       ]

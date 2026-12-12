@@ -1,4 +1,6 @@
-import { invalidateStorefront } from "../../lib/storefrontCache.js";
+import { Types } from "mongoose";
+import { bannerFailure, cleanupBannerKeys, refreshBanners, saveBanner } from "../../services/banner.service.js";
+import { bannerAssetKeys } from "../../lib/bannerAssets.js";
 import type { Request, Response } from "express";
 import type { FilterQuery } from "mongoose";
 import bannerModal from "../../models/banner.js";
@@ -6,56 +8,25 @@ import Product from "../../models/product.js";
 import Category from "../../models/category.js";
 import SubCategory from "../../models/subCategory.js";
 import SubSubCategory from "../../models/subSubCategory.js";
-import { uploadToR2 } from "../../lib/cloudflare.js";
-import { resolveBannerLink } from "../../lib/bannerUrl.js";
-import cache from "../../lib/cache.js";
 
-export const createBanner = async (
-  req: Request,
-  res: Response,
-): Promise<void> => {
+const save = (create: boolean) => async (req: Request, res: Response) => {
   try {
-    const data = req.body as Record<string, unknown>;
-
-    // Parse link field from body (sent as JSON string in FormData)
-    if (req.body.link) {
-      try {
-        const linkInput = typeof req.body.link === "string" ? JSON.parse(req.body.link) : req.body.link;
-        const { url, label } = await resolveBannerLink(linkInput);
-        data.link = { ...linkInput, url, label };
-      } catch {
-        // Invalid link — create banner without link
-        delete data.link;
-      }
-    }
-
-    const bannerName = (data.title as string) || (data.description as string) || undefined;
-
-    if (req.file) {
-      const uploadResult = await uploadToR2(req.file, "banners", 85, bannerName);
-      if (uploadResult.success) {
-        data.image = uploadResult.url;
-      } else {
-        throw new Error("Failed to upload image");
-      }
-    }
-
-    const banner = await bannerModal.create(data);
-    cache.del("bannerData");
-    await invalidateStorefront(["homepage"]);
-    res.status(201).json({
+    const { saved, revalidation } = await saveBanner(req.body,
+      (req.files ?? {}) as Record<string, Express.Multer.File[]>,
+      create ? undefined : String(req.params.id));
+    res.status(create ? 201 : 200).json({
       _status: true,
-      _message: "Banner Created Successfully",
-      _data: banner,
+      _message: revalidation.success ? "Banner saved." : revalidation.error,
+      _data: { ...saved.toObject(), refreshRequired: !revalidation.success },
     });
   } catch (error) {
-    res.status(500).json({
-      _status: false,
-      _message: "Failed to create banner",
-      _data: null,
-    });
+    const failure = bannerFailure(error);
+    res.status(failure.status).json({ _status: false, _message: failure.message, _data: null });
   }
 };
+
+export const createBanner = save(true);
+export const updateBanner = save(false);
 
 export const getAllBanner = async (
   req: Request,
@@ -85,12 +56,12 @@ export const getAllBanner = async (
     }
 
     if (req.body != undefined) {
-      pageValue = req.body.page ?? 1;
-      limitValue = Math.min(req.body.limit ?? 10, 100);
+      pageValue = Math.max(1, Math.min(1000, Math.floor(Number(req.body.page) || 1)));
+      limitValue = Math.max(1, Math.min(100, Math.floor(Number(req.body.limit) || 10)));
       skipValue = (pageValue - 1) * limitValue;
 
-      if (req.body.description != undefined) {
-        const description = new RegExp(req.body.description, "i");
+      if (typeof req.body.description === "string") {
+        const description = new RegExp(req.body.description.slice(0, 300).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
         orCondition.push({ description } as Record<string, unknown>);
       }
       if (req.body.status != undefined) {
@@ -128,102 +99,41 @@ export const getAllBanner = async (
   }
 };
 
-export const updateBanner = async (
-  req: Request,
-  res: Response,
-): Promise<void> => {
+export const deleteBanner = async (req: Request, res: Response): Promise<void> => {
   try {
-    const data = req.body as Record<string, unknown>;
-
-    // Handle link field update
-    if (req.body.link !== undefined) {
-      if (req.body.link === "null" || req.body.link === null) {
-        data.link = null;
-      } else {
-        try {
-          const linkInput = typeof req.body.link === "string" ? JSON.parse(req.body.link) : req.body.link;
-          const { url, label } = await resolveBannerLink(linkInput);
-          data.link = { ...linkInput, url, label };
-        } catch {
-          // Invalid link — keep existing link
-          delete data.link;
-        }
-      }
+    const id = String(req.params.id);
+    if (!Types.ObjectId.isValid(id)) {
+      res.status(404).json({ _status: false, _message: "Banner not found." });
+      return;
     }
-
-    const bannerName = (data.title as string) || (data.description as string) || undefined;
-
-    if (req.file) {
-      const uploadResult = await uploadToR2(req.file, "banners", 85, bannerName);
-      if (uploadResult.success) {
-        data.image = uploadResult.url;
-      } else {
-        throw new Error("Failed to upload image");
-      }
-    }
-
-    const banner = await bannerModal.findByIdAndUpdate(
-      req.params.id,
-      { $set: data },
-      { new: true },
-    );
-
-    cache.del("bannerData");
-    await invalidateStorefront(["homepage"]);
-    res.status(200).json({
-      _status: !!banner,
-      _message: banner ? "Banner Updated Successfully" : "Banner Not Found",
-      _data: banner,
-    });
-  } catch (error) {
-    res.status(500).json({
-      _status: false,
-      _message: "Failed to update banner",
-      _data: null,
-    });
-  }
-};
-
-export const deleteBanner = async (
-  req: Request,
-  res: Response,
-): Promise<void> => {
-  try {
-    const existing = await bannerModal.findById(req.params.id);
+    const existing = await bannerModal.findById(id).lean();
     if (!existing) {
-      res.status(404).json({ _status: false, _message: "Banner Not Found", _data: null });
+      res.status(404).json({ _status: false, _message: "Banner not found." });
       return;
     }
+    const filter = { _id: existing._id, deletedAt: existing.deletedAt ?? null, updatedAt: existing.updatedAt ?? { $exists: false } };
     if (existing.deletedAt) {
-      // Already soft-deleted → permanently delete
-      await bannerModal.findByIdAndDelete(req.params.id);
-      cache.del("bannerData");
-    await invalidateStorefront(["homepage"]);
-      res.status(200).json({ _status: true, _message: "Banner Permanently Deleted", _data: null });
-      return;
+      const deleted = await bannerModal.findOneAndDelete(filter).lean();
+      if (!deleted) {
+        res.status(409).json({ _status: false, _message: "The banner changed. Refresh before deleting." });
+        return;
+      }
+      const revalidation = await refreshBanners();
+      await cleanupBannerKeys(bannerAssetKeys(deleted), !revalidation.success);
+    } else {
+      const result = await bannerModal.updateOne(filter, { $set: { deletedAt: new Date() }, $inc: { __v: 1 } });
+      if (!result.matchedCount) {
+        res.status(409).json({ _status: false, _message: "The banner changed. Refresh before deleting." });
+        return;
+      }
+      await refreshBanners();
     }
-    await bannerModal.findByIdAndUpdate(
-      req.params.id,
-      { deletedAt: new Date() },
-      { new: true },
-    );
-    cache.del("bannerData");
-    await invalidateStorefront(["homepage"]);
-    res.status(200).json({
-      _status: true,
-      _message: "Banner Deleted Successfully",
-      _data: null,
-    });
+    res.json({ _status: true, _message: existing.deletedAt ? "Banner permanently deleted." : "Banner moved to trash.", _data: null });
   } catch (error) {
-    res.status(500).json({
-      _status: false,
-      _message: "Failed to delete banner",
-      _data: null,
-    });
+    const failure = bannerFailure(error);
+    res.status(failure.status).json({ _status: false, _message: failure.message, _data: null });
   }
 };
-
-// ── Link options endpoints ────────────────────────────────────────
 
 export const linkOptionsProducts = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -319,16 +229,19 @@ export const restore = async (
 ): Promise<void> => {
   try {
     const { id } = req.params;
-    if (!id) {
-      res.status(400).json({ _status: false, _message: "Banner ID is required", _data: null });
+    if (typeof id !== "string" || !Types.ObjectId.isValid(id)) {
+      res.status(400).json({ _status: false, _message: "Choose a valid banner.", _data: null });
       return;
     }
-    await bannerModal.updateOne(
-      { _id: id },
-      { $set: { deletedAt: null } },
+    const result = await bannerModal.updateOne(
+      { _id: id, deletedAt: { $ne: null } },
+      { $set: { deletedAt: null }, $inc: { __v: 1 } },
     );
-    cache.del("bannerData");
-    await invalidateStorefront(["homepage"]);
+    if (!result.matchedCount) {
+      res.status(404).json({ _status: false, _message: "Deleted banner not found.", _data: null });
+      return;
+    }
+    await refreshBanners();
     res.status(200).json({
       _status: true,
       _message: "Banner restored successfully",
@@ -348,12 +261,20 @@ export const changeStatus = async (
   res: Response,
 ): Promise<void> => {
   try {
-    const banner = await bannerModal.updateMany(
-      { _id: req.body.id },
-      [{ $set: { status: { $not: "$status" } } }],
+    const id = req.body?.id;
+    if (typeof id !== "string" || !Types.ObjectId.isValid(id)) {
+      res.status(400).json({ _status: false, _message: "Choose a valid banner.", _data: null });
+      return;
+    }
+    const banner = await bannerModal.updateOne(
+      { _id: id, deletedAt: null },
+      [{ $set: { status: { $not: ["$status"] }, __v: { $add: [{ $ifNull: ["$__v", 0] }, 1] } } }],
     );
-    cache.del("bannerData");
-    await invalidateStorefront(["homepage"]);
+    if (!banner.matchedCount) {
+      res.status(404).json({ _status: false, _message: "Banner not found.", _data: null });
+      return;
+    }
+    await refreshBanners();
     res.status(200).json({
       _status: true,
       _message: "Status Changed Successfully",

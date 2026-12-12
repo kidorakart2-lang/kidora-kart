@@ -1,7 +1,7 @@
 import dynamic from "next/dynamic";
 
 import BannerSlider from "./BannerSlider";
-import { Hero, HeroCopy } from "./DefaultBanner";
+import { Hero } from "./DefaultBanner";
 import WhyChooseUs from "./WhyChooseUs";
 import ProductsTab from "./ProductsTab";
 import ProductGrid from "./ProductGrid";
@@ -60,11 +60,12 @@ export default async function DynamicSections({
   const visible = sections
     .filter((s) => !s.config?.hidden)
     .sort((a, b) => a.order - b.order);
+  const firstHero = visible.find((section) => section.type === "banner");
 
   return (
     <>
       {visible.map((section) => (
-        <DynamicSection key={section._id} section={section} />
+        <DynamicSection key={section._id} section={section} leadHero={section === firstHero} />
       ))}
     </>
   );
@@ -83,7 +84,7 @@ function SectionHeader({ title }: { title?: string }) {
   );
 }
 
-async function DynamicSection({ section }: { section: HomeSection }) {
+async function DynamicSection({ section, leadHero }: { section: HomeSection; leadHero: boolean }) {
   const cfg = section.config ?? {};
 
   switch (section.type) {
@@ -92,6 +93,7 @@ async function DynamicSection({ section }: { section: HomeSection }) {
         <BannerFromConfig
           selectedBannerIds={cfg.selectedBannerIds as string[] | undefined}
           bannerMode={cfg.bannerMode as "single" | "slider" | undefined}
+          priority={leadHero}
         />
       );
 
@@ -159,29 +161,36 @@ async function DynamicSection({ section }: { section: HomeSection }) {
       return <Testimonial data={testimonials} />;
     }
 
-    case "promo-banner":
+    case "promo-banner": {
+      const selected = cfg.selectedBannerId
+        ? (await getWebsiteBanners()).find((banner) => banner._id === cfg.selectedBannerId)
+        : undefined;
+      if (cfg.selectedBannerId && !selected) return null;
       return (
         <PromoBannerSection
           heading={cfg.heading as string | undefined}
           buttonText={cfg.buttonText as string | undefined}
-          selectedBannerId={cfg.selectedBannerId as string | undefined}
-          bannerImage={cfg.bannerImage as string | undefined}
-          bannerLinkData={cfg.bannerLinkData as { type?: string; target?: string; externalUrl?: string; label?: string } | undefined}
+          artwork={selected ?? { image: cfg.bannerImage as string | undefined }}
+          buttonUrl={selected?.link?.url || (cfg.buttonUrl as string | undefined)}
+          hideTextButton={selected?.hideTextButton}
         />
       )
+    }
 
-    case "video":
+    case "video": {
+      const selected = cfg.selectedBannerId
+        ? (await getWebsiteBanners()).find((banner) => banner._id === cfg.selectedBannerId)
+        : undefined;
       return (
         <VideoSection
           heading={cfg.heading as string | undefined}
           subtitle={cfg.subtitle as string | undefined}
           buttonText={cfg.buttonText as string | undefined}
-          buttonUrl={cfg.buttonUrl as string | undefined}
+          buttonUrl={selected?.link?.url || (cfg.buttonUrl as string | undefined)}
           videoUrl={cfg.videoUrl as string | undefined}
-          selectedBannerId={cfg.selectedBannerId as string | undefined}
-          bannerLinkData={cfg.bannerLinkData as { type?: string; target?: string; externalUrl?: string; label?: string } | undefined}
         />
       )
+    }
 
     case "bento-grid": {
       const heading = cfg.heading as string | undefined;
@@ -212,29 +221,22 @@ async function DynamicSection({ section }: { section: HomeSection }) {
 async function BannerFromConfig({
   selectedBannerIds,
   bannerMode,
+  priority,
 }: {
   selectedBannerIds?: string[]
   bannerMode?: "single" | "slider"
+  priority: boolean
 }) {
   const allBanners = await getWebsiteBanners()
 
   const banners = selectedBannerIds && selectedBannerIds.length > 0
     ? allBanners.filter((b) => b._id && selectedBannerIds.includes(b._id))
-    : allBanners
-
-  if (!banners || banners.length === 0) return null
-
-  const slides = banners.map((item) => ({
-    src: item.image,
-    href: item.link?.url || undefined,
-    external: item.link?.type === "external",
-    hideTextButton: item.hideTextButton,
-  }))
+    : allBanners.filter((banner) => !banner.placement || banner.placement === "homepage")
 
   // Every homepage layout uses the editorial hero, including single banners.
   return (
     <Hero>
-      <BannerSlider slides={bannerMode === "single" ? slides.slice(0, 1) : slides} overlay={<HeroCopy />} />
+      <BannerSlider slides={bannerMode === "single" ? banners.slice(0, 1) : banners} priority={priority} />
     </Hero>
   );
 }

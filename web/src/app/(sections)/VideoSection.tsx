@@ -1,11 +1,10 @@
 "use client"
 
-import { useEffect, useState, useRef } from "react"
+import { useState } from "react"
 
 import { Sparkles, ArrowRight, Play, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
-import type { BannerLinkData } from "@/types"
 
 interface VideoSectionProps {
   heading?: string
@@ -13,8 +12,6 @@ interface VideoSectionProps {
   buttonText?: string
   buttonUrl?: string
   videoUrl?: string
-  selectedBannerId?: string
-  bannerLinkData?: BannerLinkData | null
   hidden?: boolean
 }
 
@@ -24,52 +21,9 @@ export function VideoSection({
   buttonText = "Shop Now",
   buttonUrl = "/category/new-arrivals",
   videoUrl,
-  selectedBannerId,
-  bannerLinkData,
 }: VideoSectionProps) {
   const [isPlaying, setIsPlaying] = useState(false)
   const [videoLoading, setVideoLoading] = useState(true)
-  const [resolvedUrl, setResolvedUrl] = useState<string | null>(null)
-  const fetchedRef = useRef(false)
-
-  useEffect(() => {
-    if (bannerLinkData?.type === "external" && bannerLinkData.externalUrl) {
-      setResolvedUrl(bannerLinkData.externalUrl)
-      return
-    }
-
-    if (buttonUrl) {
-      setResolvedUrl(buttonUrl)
-    }
-
-    if (fetchedRef.current) return
-    if (!selectedBannerId) return
-
-    const fetchBannerData = async () => {
-      fetchedRef.current = true
-      try {
-        const res = await fetch("/api/website/banner")
-        const data = await res.json()
-        const allBanners = data._data ?? []
-        const found = allBanners.find(
-          (b: {
-            _id?: string;
-            link?: { url?: string; type?: string; externalUrl?: string };
-          }) => b._id === selectedBannerId,
-        )
-
-        if (found?.link?.url) {
-          setResolvedUrl(found.link.url)
-        } else if (found?.link?.type === "external" && found?.link?.externalUrl) {
-          setResolvedUrl(found.link.externalUrl)
-        }
-      } catch {
-        // silently fail
-      }
-    }
-    fetchBannerData()
-  }, [selectedBannerId, bannerLinkData, buttonUrl])
-
   const isYouTube = videoUrl?.includes("youtube") || videoUrl?.includes("youtu.be")
   const isDirectVideo = videoUrl && !isYouTube
 
@@ -153,9 +107,9 @@ export function VideoSection({
               </p>
             )}
 
-            {buttonText && (resolvedUrl || buttonUrl) && (
+            {buttonText && (buttonUrl || buttonUrl) && (
               <div className="animate-video-fade-in" style={{ animationDelay: '0.8s' }}>
-                <Link href={resolvedUrl || buttonUrl || "#"}>
+                <Link href={buttonUrl || buttonUrl || "#"}>
                   <Button
                     variant="gradient"
                     size="lg"

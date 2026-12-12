@@ -1,0 +1,83 @@
+.ratnavya-banner-frame {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  container-type: inline-size;
+  background: radial-gradient(120% 120% at 70% 10%, #7d5a74 0%, #4b3147 45%, #2a1a27 100%);
+}
+
+.ratnavya-banner-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ratnavya-banner-tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #4b3147 0%, rgba(75,49,71,.88) 34%, rgba(75,49,71,.35) 62%, rgba(75,49,71,.05) 100%);
+}
+
+.ratnavya-banner-fade {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4rem;
+  pointer-events: none;
+  background: linear-gradient(transparent, rgba(255,247,238,.1));
+}
+
+.ratnavya-banner-copy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 4% clamp(2.75rem, 5cqw, 5rem);
+  color: #fff7ee;
+  pointer-events: none;
+}
+
+.ratnavya-banner-copy :is(h2, .banner-preview-title) {
+  line-height: 1.04;
+  font-size: clamp(1.125rem, 5cqw, 3.75rem);
+  max-width: 16ch;
+  overflow-wrap: anywhere;
+}
+
+.ratnavya-banner-copy :is(.eyebrow, .accent-italic, em) {
+  color: #e0c386;
+}
+
+.ratnavya-banner-copy .banner-description {
+  max-width: 43ch;
+  margin-top: clamp(.25rem, 1.4cqw, 1.25rem);
+  font-size: clamp(.6875rem, 2.7cqw, 1rem);
+  line-height: 1.4;
+  color: #f8eee6;
+}
+
+.ratnavya-banner-copy .banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem .625rem;
+  margin-top: clamp(.375rem, 2cqw, 1.5rem);
+}
+
+.ratnavya-banner-copy .banner-actions > * {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: .35rem .8rem;
+  font-size: clamp(.6875rem, 2.4cqw, .875rem);
+}
+
+@container (max-width: 430px) {
+  .ratnavya-banner-copy .banner-description { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-carousel .swiper-wrapper { transition-duration: 0ms !important; }
+}

@@ -29,6 +29,7 @@ export type FileUploadOptions = {
   maxSize?: number // in bytes
   accept?: string
   multiple?: boolean // Defaults to false
+  createObjectPreview?: boolean
   initialFiles?: FileMetadata[]
   onFilesChange?: (files: FileWithPreview[]) => void // Callback when files change
   onFilesAdded?: (addedFiles: FileWithPreview[]) => void // Callback when new files are added
@@ -66,6 +67,7 @@ export const useFileUpload = (
     maxSize = Infinity,
     accept = "*",
     multiple = false,
+    createObjectPreview = true,
     initialFiles = [],
     onFilesChange,
     onFilesAdded,
@@ -124,11 +126,11 @@ export const useFileUpload = (
   const createPreview = useCallback(
     (file: File | FileMetadata): string | undefined => {
       if (file instanceof File) {
-        return URL.createObjectURL(file)
+        return createObjectPreview ? URL.createObjectURL(file) : undefined
       }
       return file.url
     },
-    []
+    [createObjectPreview]
   )
 
   const generateUniqueId = useCallback((file: File | FileMetadata): string => {

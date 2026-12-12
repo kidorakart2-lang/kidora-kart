@@ -410,6 +410,21 @@ const options: swaggerJsdoc.Options = {
           properties: {
             _id: { type: "string" },
             image: { type: "string" },
+            images: {
+              type: "object",
+              additionalProperties: false,
+              properties: Object.fromEntries(["desktop", "tablet", "mobile"].map((device) => [device, {
+                type: "object", properties: { url: { type: "string" }, width: { type: "integer" }, height: { type: "integer" } },
+              }])),
+            },
+            objectPosition: { type: "object", additionalProperties: { type: "string", example: "50% 50%" } },
+            altText: { type: "string" },
+            title: { type: "string" },
+            subtitle: { type: "string" },
+            ctaLabel: { type: "string" },
+            description: { type: "string" },
+            hideTextButton: { type: "boolean" },
+            placement: { type: "string", enum: ["homepage", "promotional", "category", "video"] },
             link: {
               type: "object",
               properties: {
@@ -691,16 +706,25 @@ const options: swaggerJsdoc.Options = {
         AdminBannerInput: {
           type: "object",
           properties: {
-            image: { type: "string", description: "Image URL (upload via multipart/form-data)" },
-            link: {
-              type: "object",
-              properties: {
-                type: { type: "string", enum: ["external", "product", "category", "subCategory", "subSubCategory"] },
-                target: { type: "string" },
-                externalUrl: { type: "string" },
-              },
-            },
-            status: { type: "string", enum: ["active", "inactive"] },
+            desktop: { type: "string", format: "binary", description: "Required for new homepage banners (1920 × 1000 recommended)" },
+            tablet: { type: "string", format: "binary", description: "Optional (1200 × 1000 recommended)" },
+            mobile: { type: "string", format: "binary", description: "Recommended (1080 × 750)" },
+            image: { type: "string", format: "binary", description: "Legacy alias for desktop. Send at most one." },
+            description: { type: "string", maxLength: 300 },
+            title: { type: "string", maxLength: 80 },
+            subtitle: { type: "string", maxLength: 100 },
+            ctaLabel: { type: "string", maxLength: 32 },
+            altText: { type: "string", maxLength: 250 },
+            order: { type: "integer", minimum: 0, maximum: 1000 },
+            placement: { type: "string", enum: ["homepage", "promotional", "category", "video"] },
+            startsAt: { type: "string", format: "date-time", description: "Empty string clears the start time" },
+            endsAt: { type: "string", format: "date-time", description: "Empty string clears the end time" },
+            objectPosition: { type: "string", example: '{"mobile":"30% 70%"}', description: "JSON object with normalized device coordinates" },
+            removeImages: { type: "string", example: '["tablet"]', description: "JSON array of optional variants to remove" },
+            link: { type: "string", example: '{"type":"external","externalUrl":"https://ratnavya.in"}', description: "JSON link or null" },
+            status: { type: "boolean" },
+            hideTextButton: { type: "boolean" },
+            version: { type: "integer", description: "Current admin response __v for conflict detection" },
           },
         },
         AdminCategoryInput: {

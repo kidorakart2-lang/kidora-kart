@@ -16,18 +16,26 @@ type BannerLinkInput =
  */
 export function normalizeExternalBannerUrl(value: string): string {
   const trimmed = value.trim();
+  if (!/^(?:https?:\/\/|[a-z\d-]+(?:\.[a-z\d-]+)+(?=[:/?#]|$))/i.test(trimmed) || /[\s\\]/.test(trimmed)) {
+    throw new Error("Invalid external URL");
+  }
   const candidate = /^[a-z][a-z\d+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
   const url = new URL(candidate);
-  if (!/^https?:$/.test(url.protocol)) throw new Error("Invalid protocol");
+  if (!/^https?:$/.test(url.protocol) || url.username || url.password) throw new Error("Invalid protocol");
   return url.toString();
 }
 
 /** R2/CDN values created before the CDN migration may be missing `https://`. */
 export function normalizeBannerAssetUrl(value: string): string {
   const trimmed = value.trim();
-  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("/")) return trimmed;
+  if (!trimmed || /[\s,\\]/.test(trimmed)) return "";
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
   if (/^(?:cdn\.)?ratnavya\.in\//i.test(trimmed)) return `https://${trimmed}`;
-  return trimmed;
+  try {
+    const url = new URL(trimmed);
+    if (/^https?:$/.test(url.protocol) && !url.username && !url.password) return url.href;
+  } catch { /* Historical malformed URLs fall back to the gradient. */ }
+  return "";
 }
 
 export async function resolveBannerLink(input: BannerLinkInput): Promise<{ url: string; label: string }> {

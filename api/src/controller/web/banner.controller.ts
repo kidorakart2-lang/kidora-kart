@@ -3,18 +3,38 @@ import Product from "../../models/product.js";
 import Category from "../../models/category.js";
 import SubCategory from "../../models/subCategory.js";
 import SubSubCategory from "../../models/subSubCategory.js";
-import { buildCacheListController } from "./_helpers.js";
-import { normalizeBannerAssetUrl, normalizeExternalBannerUrl } from "../../lib/bannerUrl.js";
-import type { Request } from "express";
+import cache from "../../lib/cache.js";
+import { bannerCacheSeconds, bannerDevices } from "../../contracts/responsiveBanner.js";
+import type { IBanner } from "../../models/banner.js";
+import { normalizeBannerAssetUrl, normalizeExternalBannerUrl, resolveBannerLink } from "../../lib/bannerUrl.js";
+import type { Request, Response } from "express";
+import { Types } from "mongoose";
+
+const publicFields = "image images objectPosition altText title subtitle ctaLabel description hideTextButton placement startsAt endsAt link";
+
+function publicBanner(banner: IBanner & { _id: unknown }, url: string | null) {
+  const images = Object.fromEntries(bannerDevices.flatMap((device) => {
+    const image = banner.images?.[device];
+    const src = image?.url && normalizeBannerAssetUrl(image.url);
+    return src ? [[device, { url: src, width: image.width, height: image.height }]] : [];
+  }));
+  return {
+    _id: banner._id, image: normalizeBannerAssetUrl(banner.image || ""), images,
+    objectPosition: banner.objectPosition, altText: banner.altText, title: banner.title,
+    subtitle: banner.subtitle, ctaLabel: banner.ctaLabel, description: banner.description,
+    hideTextButton: banner.hideTextButton, placement: banner.placement,
+    link: banner.link ? { type: banner.link.type, url } : null,
+  };
+}
 
 interface ModelWithSlug {
   _id: string;
   slug: string;
 }
 
-const fetchBanners = async (_req: Request) => {
+const fetchBanners = async () => {
   const banners = await Banner.find({ deletedAt: null, status: true })
-    .select("-createdAt -updatedAt -deletedAt")
+    .select(publicFields)
     .sort({ order: 1, _id: -1 })
     .lean();
 
@@ -61,103 +81,85 @@ const fetchBanners = async (_req: Request) => {
   );
 
   return banners.map((b) => {
-    b.image = normalizeBannerAssetUrl(b.image);
     const link = b.link as (typeof b.link) & { url?: string | null } | null;
-    if (!link || !link.type) return b;
 
     let url: string | null = null;
-    if (link.type === "external") {
+    if (link?.type === "external") {
       try {
         url = link.externalUrl ? normalizeExternalBannerUrl(link.externalUrl) : null;
       } catch {
         url = null;
       }
-    } else if (link.type === "product") {
+    } else if (link?.type === "product") {
       const slug = productSlugMap.get(String(link.target));
       if (slug) url = `/product-details/${slug}`;
-    } else if (link.type === "category") {
+    } else if (link?.type === "category") {
       const slug = categorySlugMap.get(String(link.target));
       if (slug) url = `/category/${slug}`;
-    } else if (link.type === "subCategory") {
+    } else if (link?.type === "subCategory") {
       const slug = subCategorySlugMap.get(String(link.target));
       if (slug) url = `/category/${slug}`;
-    } else if (link.type === "subSubCategory") {
+    } else if (link?.type === "subSubCategory") {
       const slug = subSubCategorySlugMap.get(String(link.target));
       if (slug) url = `/category/${slug}`;
     }
 
-    (link as (typeof b.link) & { url?: string | null }).url = url;
-    return b;
+    return { startsAt: b.startsAt, endsAt: b.endsAt, banner: publicBanner(b, url) };
   });
 };
 
-export const bannerController = buildCacheListController(Banner, {
-  cacheKey: "bannerData",
-  fetcher: fetchBanners,
-  ttl: 3600, // 1 hour — banners rarely change, cache invalidated on admin CRUD
-});
+export async function bannerController(_req: Request, res: Response) {
+  try {
+    let rows = cache.get<Awaited<ReturnType<typeof fetchBanners>>>("bannerData");
+    if (!rows) {
+      rows = await fetchBanners();
+      cache.set("bannerData", rows, bannerCacheSeconds);
+    }
+    const now = new Date();
+    const data = rows.filter(({ startsAt, endsAt }) => (!startsAt || startsAt <= now) && (!endsAt || endsAt > now));
+    res.json({ _status: true, _data: data.map(({ banner }) => banner) });
+  } catch {
+    res.status(500).json({ _status: false, _message: "Failed to fetch banners", _data: [] });
+  }
+}
 
 /**
  * GET /api/website/banner/:id
  * Returns a single active banner by its ID with resolved links.
  * Used by category pages to display a category-specific banner.
  */
-export const getBannerById = async (
-  req: import("express").Request,
-  res: import("express").Response,
-): Promise<void> => {
+export async function getBannerById(req: Request, res: Response) {
   try {
+    const id = req.params.id;
+    if (typeof id !== "string" || !Types.ObjectId.isValid(id)) {
+      res.status(404).json({ _status: false, _message: "Banner not found", _data: null });
+      return;
+    }
+    const now = new Date();
     const banner = await Banner.findOne({
-      _id: req.params.id,
-      deletedAt: null,
-      status: true,
-    })
-      .select("-createdAt -updatedAt -deletedAt")
-      .lean();
-
+      _id: id, deletedAt: null, status: true,
+      $and: [
+        { $or: [{ startsAt: null }, { startsAt: { $lte: now } }] },
+        { $or: [{ endsAt: null }, { endsAt: { $gt: now } }] },
+      ],
+    }).select(publicFields).lean();
     if (!banner) {
       res.status(404).json({ _status: false, _message: "Banner not found", _data: null });
       return;
     }
-
-    // Resolve the link target to a URL (same logic as fetchBanners)
-    const link = banner.link as Record<string, unknown> | null;
-    banner.image = normalizeBannerAssetUrl(banner.image);
-    if (link && link.type && link.target) {
-      let slug: string | null = null;
-
-      if (link.type === "product") {
-        const product = await Product.findById(String(link.target)).select("slug").lean();
-        if (product) slug = (product as { slug: string }).slug;
-      } else if (link.type === "category") {
-        const cat = await Category.findById(String(link.target)).select("slug").lean();
-        if (cat) slug = (cat as { slug: string }).slug;
-      } else if (link.type === "subCategory") {
-        const sub = await SubCategory.findById(String(link.target)).select("slug").lean();
-        if (sub) slug = (sub as { slug: string }).slug;
-      } else if (link.type === "subSubCategory") {
-        const subsub = await SubSubCategory.findById(String(link.target)).select("slug").lean();
-        if (subsub) slug = (subsub as { slug: string }).slug;
-      }
-
-      let url: string | null = null;
-      if (link.type === "external") {
-        try {
-          const externalUrl = (link as Record<string, unknown>).externalUrl as string | null;
-          url = externalUrl ? normalizeExternalBannerUrl(externalUrl) : null;
-        } catch {
-          url = null;
+    const link = banner.link;
+    let url: string | null = null;
+    if (link) {
+      try {
+        if (link.type === "external" && link.externalUrl) {
+          url = normalizeExternalBannerUrl(link.externalUrl);
+        } else if (link.target && link.type !== "external") {
+          url = (await resolveBannerLink({ type: link.type, target: String(link.target) })).url;
         }
-      } else if (slug) {
-        if (link.type === "product") url = `/product-details/${slug}`;
-        else url = `/category/${slug}`;
-      }
-
-      (link as Record<string, unknown>).url = url;
+      } catch { /* Obsolete destinations are omitted. */ }
     }
-
-    res.json({ _status: true, _data: banner });
-  } catch (err) {
+    res.json({ _status: true, _data: publicBanner(banner, url) });
+  } catch {
     res.status(500).json({ _status: false, _message: "Failed to fetch banner", _data: null });
   }
-};
+}

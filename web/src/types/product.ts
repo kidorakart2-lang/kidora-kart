@@ -1,3 +1,5 @@
+import type { BannerArtwork } from "@banner";
+
 export interface ColorItem {
   _id: string;
   name: string;
@@ -127,10 +129,14 @@ export type LogoData = {
   logo: string;
 };
 
-export interface BannerItem {
+export interface BannerItem extends BannerArtwork {
   _id?: string;
   image: string;
   hideTextButton?: boolean;
+  title?: string;
+  subtitle?: string;
+  ctaLabel?: string;
+  placement?: typeof import("@banner").bannerPlacements[number];
   link?: { url?: string | null; type?: string };
 }
 

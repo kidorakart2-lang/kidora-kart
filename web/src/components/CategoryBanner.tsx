@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import Image from "next/image";
 import Link from "next/link";
+import { bannerCacheSeconds, type BannerArtwork } from "@banner";
+import BannerPicture from "@/app/(sections)/BannerPicture";
 
-interface BannerData {
+interface BannerData extends BannerArtwork {
   _id: string;
   image: string;
   description: string;
+  altText?: string;
   link?: {
     type?: string;
     url?: string | null;
@@ -98,12 +99,10 @@ export default function CategoryBanner({
   subCategorySlug,
   subSubCategorySlug,
 }: CategoryBannerProps) {
-  const [imageLoaded, setImageLoaded] = useState(false);
-
   const { data: banner, isLoading } = useQuery({
     queryKey: bannerKeys.categoryBanner(categorySlug, subCategorySlug, subSubCategorySlug),
     queryFn: () => fetchCategoryBanner(categorySlug, subCategorySlug, subSubCategorySlug),
-    staleTime: 5 * 60 * 1000,  // 5 min — CacheInvalidationProvider handles admin CRUD invalidation
+    staleTime: bannerCacheSeconds * 1000,
     gcTime: 10 * 60 * 1000,
     retry: 1,
     enabled: !!categorySlug,  // skip query entirely when no slug (avoids skeleton flash)
@@ -125,25 +124,13 @@ export default function CategoryBanner({
   }
 
   // ── No banner assigned — nothing to show ──────────────────────────────
-  if (!banner) return null;
+  if (!banner?.image) return null;
 
   const bannerLink = banner.link?.url || banner.link?.externalUrl || null;
 
   const BannerContent = (
-    <div
-      className={`relative w-full h-48 md:h-64 lg:h-80 overflow-hidden shadow-md mb-6 transition-opacity duration-500 ${
-        imageLoaded ? "opacity-100" : "opacity-0"
-      }`}
-    >
-      <Image
-        src={banner.image}
-        alt={banner.description || "Category banner"}
-        fill
-        className="object-cover"
-        priority
-        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 100vw, 1200px"
-        onLoad={() => setImageLoaded(true)}
-      />
+    <div className="relative mb-6 h-48 w-full overflow-hidden bg-muted shadow-md md:h-64 lg:h-80">
+      <BannerPicture key={banner.image} banner={{ ...banner, altText: banner.altText ?? banner.description }} priority={false} />
       <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
     </div>
   );

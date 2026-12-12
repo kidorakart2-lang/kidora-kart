@@ -5,7 +5,7 @@ const jobSchema = new Schema(
     type: {
       type: String,
       required: [true, "Job type is required"],
-      enum: ["send-email", "update-profile", "update-rating"],
+      enum: ["send-email", "update-profile", "update-rating", "delete-banner-asset"],
     },
     payload: { type: Schema.Types.Mixed, required: true },
     status: {

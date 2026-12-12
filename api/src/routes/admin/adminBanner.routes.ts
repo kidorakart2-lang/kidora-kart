@@ -307,22 +307,22 @@ import {
   linkOptionsSubSubCategories,
   restore,
 } from "../../controller/admin/adminBanner.controller.js";
-import protect, { adminOnly } from "../../middleware/authMiddleware.js";
-import { uploadSingle, uploadNone } from "../../middleware/uploadMiddleware.js";
+import protect, { adminOnly, csrfProtection } from "../../middleware/authMiddleware.js";
+import { uploadBanner, uploadNone } from "../../middleware/uploadMiddleware.js";
 
 const router = Router();
 
 // create banner — needs multer for image upload
-router.post("/create", protect, adminOnly, uploadSingle, createBanner);
+router.post("/create", protect, adminOnly, csrfProtection, uploadBanner, createBanner);
 // update banner — needs multer for optional image upload
-router.put("/update/:id", protect, adminOnly, uploadSingle, updateBanner);
+router.put("/update/:id", protect, adminOnly, csrfProtection, uploadBanner, updateBanner);
 // delete banner — no file needed
-router.put("/delete/:id", protect, adminOnly, uploadNone, deleteBanner);
+router.put("/delete/:id", protect, adminOnly, csrfProtection, uploadNone, deleteBanner);
 // get all banner — no file needed
 router.post("/view", protect, adminOnly, uploadNone, getAllBanner);
 // change status — no file needed
-router.post("/change-status", protect, adminOnly, uploadNone, changeStatus);
-router.put("/restore/:id", protect, adminOnly, uploadNone, restore);
+router.post("/change-status", protect, adminOnly, csrfProtection, uploadNone, changeStatus);
+router.put("/restore/:id", protect, adminOnly, csrfProtection, uploadNone, restore);
 
 // link-options endpoints (for cascading dropdowns in the admin form)
 router.get("/link-options/products", protect, adminOnly, linkOptionsProducts);

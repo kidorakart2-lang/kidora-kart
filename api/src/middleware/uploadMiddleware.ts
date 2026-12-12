@@ -1,6 +1,8 @@
 import multer from "multer";
 import path from "path";
 import type { Request } from "express";
+import type { RequestHandler } from "express";
+import { bannerDevices, bannerMaxFileBytes } from "../contracts/responsiveBanner.js";
 
 // Configure multer for memory storage
 const storage = multer.memoryStorage();
@@ -50,3 +52,30 @@ export const uploadProduct = upload.fields([
 export const uploadSingle = upload.single("image");
 export const uploadLogo = upload.single("logo");
 export const uploadNone = upload.none();
+
+const bannerMultipart = multer({
+  storage,
+  fileFilter,
+  limits: { fileSize: bannerMaxFileBytes, files: 3, fields: 18, fieldSize: 8192, parts: 22 },
+}).fields([
+  { name: "image", maxCount: 1 },
+  ...bannerDevices.map((name) => ({ name, maxCount: 1 })),
+]);
+
+let bannerUploads = 0;
+export const uploadBanner: RequestHandler = (req, res, next) => {
+  if (bannerUploads >= 2) {
+    res.status(503).json({ _status: false, _message: "Banner uploads are busy. Try again shortly." });
+    return;
+  }
+  bannerUploads++;
+  res.once("close", () => { bannerUploads--; });
+  bannerMultipart(req, res, (error: unknown) => {
+    if (!error) return next();
+    const tooLarge = error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE";
+    res.status(tooLarge ? 413 : 422).json({
+      _status: false,
+      _message: tooLarge ? "Each banner image must be 12 MB or smaller." : "Use one JPEG, PNG or WebP file per device.",
+    });
+  });
+};

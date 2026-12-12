@@ -9,6 +9,7 @@
  */
 
 import { cacheLife, cacheTag } from "next/cache";
+import { bannerCacheSeconds } from "@banner";
 import {
   TAG_PRODUCTS,
   TAG_HOMEPAGE,
@@ -65,7 +66,7 @@ export async function getHomeSections(): Promise<HomeSection[]> {
 
 export async function getWebsiteBanners(): Promise<BannerItem[]> {
   "use cache";
-  cacheLife("homepage");
+  cacheLife({ stale: bannerCacheSeconds, revalidate: bannerCacheSeconds, expire: 300 });
   cacheTag(TAG_HOMEPAGE);
 
   try {

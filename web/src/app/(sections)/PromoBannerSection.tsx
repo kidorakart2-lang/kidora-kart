@@ -1,96 +1,37 @@
 "use client"
 
-import { useEffect, useState, useRef } from "react"
 import { motion } from "motion/react"
-import { ArrowRight, Loader2 } from "lucide-react"
+import { ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
-import type { BannerLinkData } from "@/types"
+import type { BannerArtwork } from "@banner"
+import BannerPicture from "./BannerPicture"
 
 interface PromoBannerSectionProps {
   heading?: string
   buttonText?: string
   buttonUrl?: string
-  selectedBannerId?: string
-  bannerImage?: string
-  bannerLinkData?: BannerLinkData | null
-  hidden?: boolean
+  artwork?: BannerArtwork
+  hideTextButton?: boolean
 }
 
 export function PromoBannerSection({
   heading = "New Trending Collection",
   buttonText = "View",
   buttonUrl,
-  selectedBannerId,
-  bannerImage: initialBannerImage,
-  bannerLinkData,
+  artwork,
+  hideTextButton,
 }: PromoBannerSectionProps) {
-  const [bannerImage, setBannerImage] = useState(initialBannerImage || "")
-  const [resolvedUrl, setResolvedUrl] = useState<string | null>(null)
-  const [loading, setLoading] = useState(!initialBannerImage && !!selectedBannerId)
-
-  const fetchedRef = useRef(false)
-
-  useEffect(() => {
-    if (bannerLinkData?.type === "external" && bannerLinkData.externalUrl) {
-      setResolvedUrl(bannerLinkData.externalUrl)
-      return
-    }
-
-    if (buttonUrl) {
-      setResolvedUrl(buttonUrl)
-    }
-
-    if (fetchedRef.current) return
-
-    if (!selectedBannerId) return
-
-    const fetchBannerData = async () => {
-      setLoading(true)
-      fetchedRef.current = true
-      try {
-        const res = await fetch("/api/website/banner")
-        const data = await res.json()
-        const allBanners = data._data ?? []
-        const found = allBanners.find(
-          (b: { _id?: string; image?: string }) => b._id === selectedBannerId,
-        )
-
-        if (found?.image && !initialBannerImage) {
-          setBannerImage(found.image)
-        }
-
-        if (found?.link?.url) {
-          setResolvedUrl(found.link.url)
-        } else if (found?.link?.type === "external" && found?.link?.externalUrl) {
-          setResolvedUrl(found.link.externalUrl)
-        }
-      } catch {
-        // silently fail
-      } finally {
-        setLoading(false)
-      }
-    }
-    fetchBannerData()
-  }, [selectedBannerId, initialBannerImage, bannerLinkData, buttonUrl])
-
   return (
     <section className="relative w-full h-[65vh] lg:h-[75vh] overflow-hidden bg-card">
-      {loading ? (
-        <div className="absolute inset-0 flex items-center justify-center bg-muted">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        </div>
-      ) : bannerImage ? (
-        <motion.div
-          className="absolute inset-0 bg-center bg-[length:100%_100%]"
-          style={{ backgroundImage: `url('${bannerImage}')` }}
-          initial={{ scale: 1.1 }}
-          animate={{ scale: 1 }}
-          transition={{ duration: 1.5, ease: "easeOut" }}
-        />
-      ) : (
-        <div className="absolute inset-0 bg-gradient-to-r from-primary/80 via-primary/60 to-primary/40" />
+      <div className="absolute inset-0 bg-gradient-to-r from-primary/80 via-primary/60 to-primary/40" />
+      {artwork && (
+        <motion.div className="absolute inset-0" initial={{ scale: 1.1 }} animate={{ scale: 1 }}
+          transition={{ duration: 1.5, ease: "easeOut" }}>
+          <BannerPicture banner={artwork} priority={false} lazy />
+        </motion.div>
       )}
+      {!hideTextButton && <>
 
       <div className="absolute inset-0 bg-gradient-to-r from-background/80 via-background/40 to-transparent" />
 
@@ -124,14 +65,14 @@ export function PromoBannerSection({
               <span className="block text-foreground">{heading}</span>
             </motion.h2>
 
-            {buttonText && resolvedUrl && (
+            {buttonText && buttonUrl && (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.8, delay: 0.8 }}
                 viewport={{ once: true }}
               >
-                <Link href={resolvedUrl}>
+                <Link href={buttonUrl}>
                   <Button
                     variant="gradient"
                     size="lg"
@@ -150,6 +91,8 @@ export function PromoBannerSection({
       </div>
 
       <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-background/30 via-background/10 to-transparent" />
+      </>}
+      {hideTextButton && buttonUrl && <Link href={buttonUrl} className="absolute inset-0" aria-label={buttonText} />}
     </section>
   )
 }

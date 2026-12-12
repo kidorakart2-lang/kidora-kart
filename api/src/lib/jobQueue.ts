@@ -4,10 +4,12 @@ import Product from "../models/product.js";
 import Review from "../models/review.js";
 import { sendEmail } from "./nodemailer.js";
 import { logger } from "./logger.js";
+import { deleteUnreferencedBannerAsset } from "./bannerAssets.js";
+import { invalidateStorefront } from "./storefrontCache.js";
 
 // ── Job type definitions ──────────────────────────────────────────────
 
-export type JobType = "send-email" | "update-profile" | "update-rating";
+export type JobType = "send-email" | "update-profile" | "update-rating" | "delete-banner-asset";
 
 interface SendEmailPayload {
   to: string;
@@ -24,11 +26,19 @@ interface UpdateRatingPayload {
   productId: string;
 }
 
-type JobPayload = SendEmailPayload | UpdateProfilePayload | UpdateRatingPayload;
+type DeleteBannerAssetPayload = { key: string; refreshBeforeDelete?: boolean };
+type JobPayload = SendEmailPayload | UpdateProfilePayload | UpdateRatingPayload | DeleteBannerAssetPayload;
 
 // ── Handler registry ──────────────────────────────────────────────────
 
 const handlers: Record<JobType, (payload: JobPayload) => Promise<void>> = {
+  "delete-banner-asset": async (payload) => {
+    const { key, refreshBeforeDelete } = payload as DeleteBannerAssetPayload;
+    if (refreshBeforeDelete && !(await invalidateStorefront(["homepage"])).success) {
+      throw new Error("Waiting for storefront cache refresh before deleting banner artwork");
+    }
+    await deleteUnreferencedBannerAsset(key);
+  },
   "send-email": async (payload) => {
     const { to, template, data } = payload as SendEmailPayload;
     // Receipt email is optional at checkout; skip instead of retrying forever.
@@ -134,14 +144,12 @@ function scheduleNext(): void {
 
 // ── Public API ────────────────────────────────────────────────────────
 
-export function enqueue(type: JobType, payload: JobPayload): void {
-  JobModel.create({ type, payload }).catch((err) => {
+export function enqueue(type: JobType, payload: JobPayload): Promise<void> {
+  return JobModel.create({ type, payload }).then(() => {
+    if (!processing) setImmediate(processNext);
+  }).catch((err) => {
     logger.error({ err, type }, "Job queue: failed to persist job");
   });
-
-  if (!processing) {
-    setImmediate(processNext);
-  }
 }
 
 // ── Startup recovery ──────────────────────────────────────────────────

@@ -16,6 +16,8 @@ export const s3Client = new S3Client({
     secretAccessKey: env.CLOUDFLARE_SECRET_ACCESS_KEY ?? "",
   },
   forcePathStyle: true, // Important: Use path-style URLs
+  requestChecksumCalculation: "WHEN_REQUIRED",
+  responseChecksumValidation: "WHEN_REQUIRED",
 });
 
 export const generateSignedUrl = async (

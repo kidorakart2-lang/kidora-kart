@@ -20,6 +20,12 @@ interface SingleImageUploaderProps {
   disabled?: boolean
   /** Additional class names */
   className?: string
+  accept?: string
+  removable?: boolean
+  manageObjectPreview?: boolean
+  previewRatio?: number
+  onPreviewLoad?: (image: HTMLImageElement) => void
+  onPreviewError?: () => void
 }
 
 export default function SingleImageUploader({
@@ -30,12 +36,19 @@ export default function SingleImageUploader({
   maxSizeMB = 5,
   disabled = false,
   className,
+  accept = "image/*",
+  removable = true,
+  manageObjectPreview = false,
+  previewRatio,
+  onPreviewLoad,
+  onPreviewError,
 }: SingleImageUploaderProps) {
   const maxSize = maxSizeMB * 1024 * 1024
 
-  const [, { handleDragEnter, handleDragLeave, handleDragOver, handleDrop, openFileDialog, getInputProps }] =
+  const [{ isDragging, errors }, { handleDragEnter, handleDragLeave, handleDragOver, handleDrop, openFileDialog, getInputProps }] =
     useFileUpload({
-      accept: "image/*",
+      accept,
+      createObjectPreview: !manageObjectPreview,
       maxSize,
       multiple: false,
       onFilesAdded: (files) => {
@@ -57,14 +70,17 @@ export default function SingleImageUploader({
         onDragLeave={disabled ? undefined : handleDragLeave}
         onDragOver={disabled ? undefined : handleDragOver}
         onDrop={disabled ? undefined : (e) => { e.preventDefault(); if (!disabled) handleDrop(e) }}
+        data-dragging={isDragging}
         className="relative flex min-h-[140px] flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-input p-4 transition-colors has-[input:focus]:border-ring has-[input:focus]:ring-[3px] has-[input:focus]:ring-ring/50 data-[dragging=true]:bg-accent/50"
       >
         <input {...getInputProps({ disabled })} className="sr-only" aria-label={`Upload ${label.toLowerCase()}`} />
 
         {value ? (
-          <div className="relative w-full h-full flex items-center justify-center">
-            <img src={value} alt="Preview" className="max-h-[140px] w-auto rounded-lg object-contain" />
-            <Button
+          <div className="relative flex w-full items-center justify-center" style={previewRatio ? { aspectRatio: previewRatio } : undefined}>
+            <img src={value} alt={`${label} preview`} key={value}
+              className={previewRatio ? "absolute inset-0 h-full w-full rounded-lg object-contain" : "max-h-[140px] w-auto rounded-lg object-contain"}
+              onLoad={(event) => onPreviewLoad?.(event.currentTarget)} onError={onPreviewError} />
+            {removable && <Button
               type="button"
               onClick={() => onChange(null)}
               size="icon"
@@ -74,7 +90,7 @@ export default function SingleImageUploader({
               aria-label="Remove image"
             >
               <XIcon className="size-3.5" />
-            </Button>
+            </Button>}
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center px-4 py-3 text-center">
@@ -90,6 +106,8 @@ export default function SingleImageUploader({
           </div>
         )}
       </div>
+      {value && manageObjectPreview && <Button type="button" variant="outline" size="sm" onClick={openFileDialog} disabled={disabled}>Replace image</Button>}
+      {errors.map((message) => <p key={message} role="alert" className="text-sm text-destructive">{message}</p>)}
     </div>
   )
 }

@@ -5,7 +5,7 @@ import Category from "../../models/category.js";
 import SubCategory from "../../models/subCategory.js";
 import { logger } from "../../lib/logger.js";
 import Color from "../../models/color.js";
-import { uploadToR2, deleteFromR2, getPublicUrlBase } from "../../lib/cloudflare.js";
+import { uploadToR2, uploadMultipleToR2, deleteFromR2, getPublicUrlBase } from "../../lib/cloudflare.js";
 import { generateUniqueSlug } from "../../lib/slugFunc.js";
 import cache from "../../lib/cache.js";
 
@@ -103,7 +103,7 @@ const collectValidationMessages = (err: unknown): string[] => {
 };
 
 async function uploadGallery(files: Express.Multer.File[], name?: string) {
-  const results = await Promise.all(files.map((file) => uploadToR2(file, "products", 80, name)));
+  const results = await uploadMultipleToR2(files, "products", name);
   if (results.some((result) => !result.success || !result.url)) {
     throw new Error("One or more images could not be uploaded");
   }

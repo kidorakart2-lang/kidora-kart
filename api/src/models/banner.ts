@@ -14,9 +14,34 @@ const bannerLinkSchema = new Schema(
   { _id: false },
 );
 
+const bannerImageSchema = new Schema({
+  url: { type: String, required: true },
+  fileName: String,
+  width: Number,
+  height: Number,
+  size: Number,
+  originalWidth: Number,
+  originalHeight: Number,
+  originalSize: Number,
+  mimeType: String,
+}, { _id: false });
+
 const bannerSchema = new Schema(
   {
     image: { type: String, required: [true, "image is required"] },
+    images: {
+      desktop: bannerImageSchema,
+      tablet: bannerImageSchema,
+      mobile: bannerImageSchema,
+    },
+    objectPosition: { desktop: String, tablet: String, mobile: String },
+    altText: String,
+    title: String,
+    subtitle: String,
+    ctaLabel: String,
+    placement: { type: String, enum: ["homepage", "promotional", "category", "video"] },
+    startsAt: Date,
+    endsAt: Date,
     description: { type: String, required: [true, "description is required"] },
     hideTextButton: { type: Boolean, default: false },
     link: { type: bannerLinkSchema, default: null },
