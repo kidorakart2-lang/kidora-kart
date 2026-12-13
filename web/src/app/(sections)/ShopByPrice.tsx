@@ -1,24 +1,29 @@
 "use client";
-import { setPriceRange } from "@/redux/features/filters";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
 import type { RootState } from "@/redux/store/store";
 import type { CategoryData } from "@/types";
 import { getCategoryHref } from "@/lib/category-nav";
 
 const PRICE_BANDS = [
-  { label: "999", priceFrom: 0, priceTo: 999 },
-  { label: "1,999", priceFrom: 1000, priceTo: 1999 },
-  { label: "2,999", priceFrom: 2000, priceTo: 2999 },
-  { label: "5,000", priceFrom: 3000, priceTo: 100000 },
+  { label: "₹199", priceFrom: 0, priceTo: 199 },
+  { label: "₹200–₹499", priceFrom: 200, priceTo: 499 },
+  { label: "₹500–₹799", priceFrom: 500, priceTo: 799 },
+  { label: "₹800–₹1,499", priceFrom: 800, priceTo: 1499 },
 ];
 
-const ShopByPrice = ({ heading }: { heading?: string }) => {
-  const dispatch = useDispatch();
+export default function ShopByPrice({ heading, bands }: { heading?: string; bands?: { label?: string; min?: number; max?: number }[] }) {
   const navigation = useSelector((state: RootState) => state.ui.navigation);
   const categories = (navigation as { _data?: CategoryData[] })?._data ?? [];
   const categoryHref = getCategoryHref(categories);
+  const items = bands && bands.length > 0
+    ? bands.map((band, index) => ({
+        label: band.label ?? "",
+        priceFrom: Number(band.min) || PRICE_BANDS[index]?.priceFrom || 0,
+        priceTo: Number(band.max) || PRICE_BANDS[index]?.priceTo || 0,
+      }))
+    : PRICE_BANDS;
 
   return (
     <section className="w-full overflow-hidden bg-white py-9 lg:py-12">
@@ -41,14 +46,18 @@ const ShopByPrice = ({ heading }: { heading?: string }) => {
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
-          {PRICE_BANDS.map((item, index) => {
+          {items.map((item, index) => {
             // Second card is the featured one — the reference's deep rose panel.
             const featured = index === 1;
+            const priceText = item.label.startsWith("₹") ? item.label : `₹${item.label}`;
+            const eyebrow = item.priceFrom <= 0 ? "Under" : "Price";
+            const href = `${categoryHref}${categoryHref.includes("?") ? "&" : "?"}min=${item.priceFrom}&max=${item.priceTo}`;
 
             return (
-              <div
-                key={item.label}
-                className={`price-card group ${featured ? "price-card-featured" : ""}`}
+              <Link
+                key={item.label + index}
+                href={href}
+                className={`price-card group block ${featured ? "price-card-featured" : ""}`}
               >
                 <div className="price-spine" aria-hidden="true" />
 
@@ -58,31 +67,22 @@ const ShopByPrice = ({ heading }: { heading?: string }) => {
                       featured ? "text-white/70" : "text-[var(--brand-mauve)]"
                     }`}
                   >
-                    Under
+                    {eyebrow}
                   </p>
                   <p
                     className={`font-semibold mt-2 text-3xl sm:text-[2.1rem] ${
                       featured ? "text-white" : "text-[var(--brand-ink)]"
                     }`}
                   >
-                    ₹{item.label}
+                    {priceText}
                   </p>
                 </div>
 
-                <Link
-                  href={categoryHref}
-                  onClick={() =>
-                    dispatch(
-                      setPriceRange({
-                        priceFrom: item.priceFrom,
-                        priceTo: item.priceTo,
-                      }),
-                    )
-                  }
+                <span
                   className={`mt-8 inline-flex items-center gap-2 text-[13px] transition-colors ${
                     featured
-                      ? "text-white/90 hover:text-white"
-                      : "text-[var(--brand-ink)]/75 hover:text-[var(--brand-plum)]"
+                      ? "text-white/90 group-hover:text-white"
+                      : "text-[var(--brand-ink)]/75 group-hover:text-[var(--brand-plum)]"
                   }`}
                 >
                   Shop collection
@@ -95,14 +95,12 @@ const ShopByPrice = ({ heading }: { heading?: string }) => {
                   >
                     <ArrowRight size={11} />
                   </span>
-                </Link>
-              </div>
+                </span>
+              </Link>
             );
           })}
         </div>
       </div>
     </section>
   );
-};
-
-export default ShopByPrice;
+}

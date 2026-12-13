@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import ProductCard from "@/components/comman/ProductCard";
 import {
@@ -16,11 +16,15 @@ import { Loader, LayoutGrid, List, SlidersHorizontal } from "lucide-react";
 import type { RootState } from "@/redux/store/store";
 import type { ProductData } from "@/types";
 import { useProductListing } from "@/lib/useProductListing";
+import { setPriceRange } from "@/redux/features/filters";
 
 export default function ProductListing() {
   const searchParams = useParams() as { slug: string[] };
   const urlParmas = useSearchParams();
   const search = urlParmas.get("q");
+  const urlMin = Number(urlParmas.get("min"));
+  const urlMax = Number(urlParmas.get("max"));
+  const hasUrlPrice = Number.isFinite(urlMin) && Number.isFinite(urlMax) && urlMax > 0;
   const categorySlug =
     searchParams.slug[0] === "shop-by-category" ? "" : searchParams.slug[0];
   const subCategorySlug = searchParams.slug[1];
@@ -29,19 +33,26 @@ export default function ProductListing() {
   const [gridLayout, setGridLayout] = useState("normal");
   const isOpen = useSelector((state: RootState) => state.ui.isSidebarOpen);
   const dispatch = useDispatch();
+  // A price in the link (from Shop by price cards) wins over old filter state.
+  // The filter sidebar clears filters on navigation, so the URL is the safe source.
+  useEffect(() => {
+    if (hasUrlPrice) dispatch(setPriceRange({ priceFrom: urlMin, priceTo: urlMax }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlParmas]);
+
   const { category, color, priceFrom, priceTo, quickFilter } =
     useSelector((state: RootState) => state.filters);
-
-  // ── Filter params (memoized to avoid stale closures) ────────────────
+  const effPriceFrom = hasUrlPrice ? urlMin : priceFrom;
+  const effPriceTo = hasUrlPrice ? urlMax : priceTo;
   const filterParams = useMemo(() => ({
     categorySlug,
     subCategorySlug: category.length > 0 ? category : (subCategorySlug ?? ""),
     colorIds: color,
-    priceFrom,
-    priceTo,
+    priceFrom: effPriceFrom,
+    priceTo: effPriceTo,
     quickFilter,
     searchQuery: search,
-  }), [categorySlug, subCategorySlug, color, priceFrom, priceTo, category, quickFilter, search]);
+  }), [categorySlug, subCategorySlug, color, effPriceFrom, effPriceTo, category, quickFilter, search]);
 
   // ── React Query infinite scroll ────────────────────────────────────
   const {

@@ -30,7 +30,12 @@ const sections = [
   { type: "banner-section", config: { mode: "slider" } },
   { type: "product-section", config: { heading: "Necklaces", eyebrow: "Ratnavya edit", layout: "slider", source: "category", categorySlug: "necklaces", limit: "12" } },
   { type: "product-section", config: { heading: "Earrings", eyebrow: "Ratnavya edit", layout: "slider", source: "category", categorySlug: "earrings", limit: "12" } },
-  { type: "shop-by-price", config: {} },
+  { type: "shop-by-price", config: { heading: "Shop by Price", ranges: [
+      { label: "Under ₹199", min: 0, max: 199 },
+      { label: "₹200 - ₹499", min: 200, max: 499 },
+      { label: "₹500 - ₹799", min: 500, max: 799 },
+      { label: "₹800 - ₹1,499", min: 800, max: 1499 },
+    ] } },
   { type: "product-section", config: { heading: "Bangles & Bracelets", eyebrow: "Ratnavya edit", layout: "slider", source: "category", categorySlug: "bangles-bracelets", limit: "12" } },
   { type: "product-section", config: { heading: "Chains", eyebrow: "Ratnavya edit", layout: "slider", source: "category", categorySlug: "chains", limit: "12" } },
   { type: "why-choose-us", config: {} },

@@ -260,7 +260,7 @@ export default function HomePagePage() {
       (s) => s.type === "bento-grid" && (!cfg(s).cells?.length || (cfg(s).cells ?? []).some((c) => !c.image)),
     )
     const emptyShopByPrice = sections.filter(
-      (s) => s.type === "shop-by-price" && (!Array.isArray(cfg(s).ranges) || (cfg(s).ranges as unknown[]).length === 0),
+      (s) => s.type === "shop-by-price" && (!Array.isArray(cfg(s).ranges) || (cfg(s).ranges as unknown[]).length === 0 || (cfg(s).ranges as { label?: string }[]).some((r) => !r.label?.trim())),
     )
 
     const issues: { type: string; count: number; label: string }[] = []

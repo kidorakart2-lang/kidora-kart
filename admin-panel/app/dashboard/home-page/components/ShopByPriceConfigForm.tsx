@@ -19,10 +19,10 @@ interface Props {
 }
 
 const DEFAULT_RANGES: PriceRange[] = [
-  { label: "Under ₹500", min: 0, max: 500 },
-  { label: "₹500 - ₹1K", min: 500, max: 1000 },
-  { label: "₹1K - ₹5K", min: 1000, max: 5000 },
-  { label: "₹5K+", min: 5000, max: 999999 },
+  { label: "Under ₹199", min: 0, max: 199 },
+  { label: "₹200 - ₹499", min: 200, max: 499 },
+  { label: "₹500 - ₹799", min: 500, max: 799 },
+  { label: "₹800 - ₹1,499", min: 800, max: 1499 },
 ]
 
 function generateLabel(min: number, max: number): string {
@@ -85,7 +85,6 @@ export default function ShopByPriceConfigForm({ config, onChange }: Props) {
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <Label>Price Ranges</Label>
-          {ranges.length === 0 && (
             <Button
               type="button"
               variant="ghost"
@@ -93,15 +92,14 @@ export default function ShopByPriceConfigForm({ config, onChange }: Props) {
               className="h-6 text-xs text-muted-foreground hover:text-foreground"
               onClick={setDefaults}
             >
-              Use defaults
+              Create default
             </Button>
-          )}
         </div>
 
         {ranges.length === 0 ? (
           <div className="border rounded-lg p-4 text-center">
             <p className="text-xs text-muted-foreground mb-2">
-              No price ranges defined. Add ranges or use defaults.
+              No price ranges defined. Add ranges or create the default.
             </p>
             <Button
               type="button"
@@ -115,7 +113,17 @@ export default function ShopByPriceConfigForm({ config, onChange }: Props) {
             </Button>
           </div>
         ) : (
-          <div className="space-y-2">
+            <div className="space-y-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full text-xs"
+                onClick={setDefaults}
+              >
+                Create default (₹199 / ₹499 / ₹799 / ₹1,499)
+              </Button>
+
             {ranges.map((range, index) => (
               <div
                 key={index}
@@ -129,7 +137,7 @@ export default function ShopByPriceConfigForm({ config, onChange }: Props) {
                         value={range.label}
                         onChange={(e) => updateRange(index, "label", e.target.value)}
                         className="h-7 text-xs"
-                        placeholder="e.g. Under ₹500"
+                        placeholder="e.g. Under ₹199" 
                       />
                     </div>
                     <div className="space-y-1">

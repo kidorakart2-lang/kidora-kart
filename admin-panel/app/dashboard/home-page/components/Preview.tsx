@@ -392,14 +392,16 @@ function SectionPreviewContent({
         </div>
       )
 
-    case "shop-by-price":
+    case "shop-by-price": {
+      const saved = (config.ranges as { label?: string }[] | undefined) ?? []
+      const ranges = saved.length > 0 ? saved.map((r) => r.label || "") : ["Under ₹199", "₹200 - ₹499", "₹500 - ₹799", "₹800 - ₹1,499"]
       return (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {["Under ₹500", "₹500-₹1K", "₹1K-₹5K", "₹5K+"]
+          {ranges
             .slice(0, 4)
-            .map((range) => (
+            .map((range, i) => (
               <div
-                key={range}
+                key={range + i}
                 className="h-16 bg-gradient-to-br from-teal-50 to-teal-100 rounded-lg border border-teal-200 flex items-center justify-center text-xs font-medium text-teal-700"
               >
                 {range}
@@ -407,6 +409,7 @@ function SectionPreviewContent({
             ))}
         </div>
       )
+    }
 
     case "why-choose-us":
       return (

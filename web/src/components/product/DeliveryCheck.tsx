@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, MapPin, Truck, X } from "lucide-react";
 import { detectLocation } from "@/lib/geolocation";
+import { usePincodeLookup } from "@/lib/usePincodeLookup";
 import {
-  deliveryDateFor,
   formatDeliveryDate,
   loadSavedLocation,
   saveLocation,
@@ -30,6 +30,20 @@ export default function DeliveryCheck({ productId, quantity, estimatedDelivery }
   const [detecting, setDetecting] = useState(false);
   const [checkedPincode, setCheckedPincode] = useState("");
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const lookup = usePincodeLookup(pincode);
+
+  useEffect(() => {
+    if (lookup.data) {
+      const saved = saveLocation({
+        pincode: lookup.data.pincode,
+        city: lookup.data.city,
+        state: lookup.data.state,
+        area: lookup.data.area,
+      });
+      if (saved) setLocation(saved);
+      setCheckedPincode(lookup.data.pincode);
+    }
+  }, [lookup.data]);
 
   useEffect(() => {
     if (open) inputRef.current?.focus();
@@ -55,24 +69,38 @@ export default function DeliveryCheck({ productId, quantity, estimatedDelivery }
       });
       const data = (await response.json()) as {
         success?: boolean;
-        data?: { available?: boolean; cheapest?: { etd?: string } };
+        data?: { available?: boolean; estimatedDate?: string | null };
       };
-      const etd = data?.data?.cheapest?.etd;
+      const estimatedDate = data?.data?.estimatedDate;
       if (!response.ok || !data?.success) {
         setStatus("error");
         setMessage("We could not check this PIN code. Try again.");
         return;
       }
-      if (!data.data?.available && !etd) {
+      if (!data.data?.available) {
         setStatus("unavailable");
         setMessage("Delivery is not available at this PIN code yet.");
         return;
       }
       setCheckedPincode(pin);
-      const { date } = deliveryDateFor(etd);
-      if (date) {
-        setStatus("done");
-        setMessage(`Delivery by ${formatDeliveryDate(date)}`);
+      const known = lookup.pincode === pin ? lookup.data : undefined;
+      const savedTyped = saveLocation({
+        pincode: pin,
+        city: known?.city ?? (location?.pincode === pin ? location.city : ""),
+        state: known?.state ?? (location?.pincode === pin ? location.state : ""),
+        area: known?.area ?? (location?.pincode === pin ? location.area : ""),
+      });
+      if (savedTyped) setLocation(savedTyped);
+      if (estimatedDate) {
+        const [y, m, d] = estimatedDate.split("-").map(Number);
+        const date = (Number.isFinite(y) && Number.isFinite(m) && Number.isFinite(d)) ? new Date(Date.UTC(y!, m! - 1, d!)) : null;
+        if (date) {
+          setStatus("done");
+          setMessage(`Delivery by ${formatDeliveryDate(date)}`);
+        } else {
+          setStatus("done");
+          setMessage(estimatedDelivery ? `Usually delivered in ${estimatedDelivery}` : "Delivery date available at checkout");
+        }
       } else {
         setStatus("done");
         setMessage(estimatedDelivery ? `Usually delivered in ${estimatedDelivery}` : "Delivery date available at checkout");

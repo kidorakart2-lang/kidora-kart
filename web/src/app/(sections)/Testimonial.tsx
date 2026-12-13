@@ -84,15 +84,15 @@ const Testimonial = ({ data }: { data: TestimonialItem[] | null | undefined }) =
           >
             {data.map((t, index) => (
               <SwiperSlide key={t.id || index}>
-                <article className="grid overflow-hidden rounded-2xl bg-[var(--brand-surface)] md:grid-cols-[38%_1fr]">
-                  <div className="relative aspect-[4/3] w-full overflow-hidden md:aspect-auto md:h-full md:min-h-[320px]">
+                <article className="mx-auto grid w-full max-w-3xl overflow-hidden rounded-2xl bg-[var(--brand-surface)] md:grid-cols-[30%_1fr] lg:max-w-4xl">
+                  <div className="relative aspect-[3/4] max-h-80 w-full overflow-hidden sm:aspect-[16/10] sm:max-h-none md:aspect-auto md:h-full md:min-h-[320px]">
                     {t.image ? (
                       <Image
                         src={t.image}
                         alt={`Customer ${t.title ?? ""}`}
                         fill
                         sizes="(max-width: 768px) 100vw, 40vw"
-                        className="object-cover"
+                        className="object-contain"
                       />
                     ) : (
                       <div className="h-full w-full bg-[radial-gradient(120%_120%_at_30%_20%,#7d5a74,#4b3147)]" />

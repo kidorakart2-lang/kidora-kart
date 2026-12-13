@@ -1,22 +1,35 @@
 "use client";
-import { useState, useRef, useEffect } from "react";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  User,
+  ArrowLeft,
+  BadgeCheck,
   Camera,
+  ChevronRight,
+  Home,
   MapPin,
-  Upload,
-  X,
   Package,
+  Phone,
   Shield,
+  Upload,
+  User,
+  X,
 } from "lucide-react";
-import { Tabs } from "@/components/ui/tabs";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useDispatch } from "react-redux";
+import { useQueryClient } from "@tanstack/react-query";
+import Image from "next/image";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { motion, AnimatePresence } from "motion/react";
-import SettingsSection from "./SettingsSection";
-import GoogleLoginBtn from "@/components/comman/GoogleLoginBtn";
+import { getAuthToken } from "@/lib/cookies";
+import { INDIAN_STATES } from "@/lib/utils";
+import { setProfile } from "@/redux/features/auth";
+import { useUserProfile, userKeys } from "@/lib/useProfile";
+import { usePincodeLookup } from "@/lib/usePincodeLookup";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
@@ -25,222 +38,210 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useRouter, useSearchParams } from "next/navigation";
-
-import { getAuthToken } from "@/lib/cookies";
-import { toast } from "sonner";
-import Image from "next/image";
-import MyOrders from "./MyOrder";
-
 import LoadingOverlay from "@/components/comman/LoadingOverlay";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { useSelector, useDispatch } from "react-redux";
-import { RootState } from "@/redux/store/store";
-import { setProfile } from "@/redux/features/auth";
-import { useUserProfile } from "@/lib/useProfile";
-import { useQueryClient } from "@tanstack/react-query";
-import { userKeys } from "@/lib/useProfile";
-import { INDIAN_STATES } from "@/lib/utils";
+import GoogleLoginBtn from "@/components/comman/GoogleLoginBtn";
+import WhatsAppSignIn from "@/components/comman/WhatsAppSignIn";
+import SettingsSection from "./SettingsSection";
+import MyOrders from "./MyOrder";
+import type { UserDetails } from "@/types";
 
-const tabs = [
-  { id: "account", label: "Account", icon: User, desc: "Manage your profile, address & preferences" },
-  { id: "orders", label: "Orders", icon: Package, desc: "Track orders, returns & purchase history" },
-  { id: "settings", label: "Settings", icon: Shield, desc: "Password, security & account preferences" },
-];
+type SectionId = "menu" | "profile" | "mobile" | "address" | "orders" | "settings";
+
+const SECTIONS = [
+  { id: "profile", label: "Profile", desc: "Photo, name and gender", icon: User },
+  { id: "mobile", label: "Mobile number", desc: "Your sign-in number", icon: Phone },
+  { id: "address", label: "Delivery address", desc: "Saved address for checkout", icon: MapPin },
+  { id: "orders", label: "My orders", desc: "Track orders and returns", icon: Package },
+  { id: "settings", label: "Settings", desc: "Password and security", icon: Shield },
+] as const;
+
+type SectionLink = (typeof SECTIONS)[number]["id"];
+
+const inputCls =
+  "min-h-11 w-full rounded-lg border border-[var(--brand-gold)]/30 bg-white px-4 py-2.5 text-base text-[var(--brand-ink)] transition-colors focus:border-[var(--brand-gold)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-gold)]/30 sm:text-sm";
+const labelCls = "block text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--brand-ink)]/65";
+
+function sectionFromParam(tab: string | null): SectionId {
+  if (tab === "account" || tab === "profile") return "profile";
+  if (tab === "mobile" || tab === "address" || tab === "orders" || tab === "settings") return tab;
+  return "menu";
+}
 
 export default function AccountPage() {
   const dispatch = useDispatch();
   const router = useRouter();
   const queryClient = useQueryClient();
-
-  const data = useSelector((state: RootState) => state.auth.details);
-
-  const [avatar, setAvatar] = useState(data?.avatar ?? null);
-  const [activeTab, setActiveTab] = useState("account");
-  const [direction, setDirection] = useState(1);
-  const [formData, setFormData] = useState({
-    name: data?.name || "",
-    email: data?.email || "",
-    gender: data?.gender || "",
-    mobile: data?.mobile || "",
-    street: data?.address?.street || "",
-    area: data?.address?.area || "",
-    city: data?.address?.city || "",
-    state: data?.address?.state || "",
-    pincode: data?.address?.pincode || "",
-    instructions: data?.address?.instructions || "",
-  });
-  const [previewImage, setPreviewImage] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null!);
-  const imageUploadRef = useRef<HTMLDivElement>(null!);
-
-  // React Query — fetch user profile with caching + dedup
-  const { data: profileData, isLoading } = useUserProfile();
-
-  // Sync profile to Redux and populate form once data arrives
-  useEffect(() => {
-    if (!profileData) return;
-    dispatch(setProfile(profileData));
-    setFormData({
-      name: profileData.name || "",
-      email: profileData.email || "",
-      gender: profileData.gender || "",
-      mobile: profileData.mobile || "",
-      street: profileData.address?.street || "",
-      area: profileData.address?.area || "",
-      city: profileData.address?.city || "",
-      state: profileData.address?.state || "",
-      pincode: profileData.address?.pincode || "",
-      instructions: profileData.address?.instructions || "",
-    });
-    setAvatar(profileData.avatar ?? null);
-  }, [profileData, dispatch]);
-
-  // Redirect to login if not authenticated and no cached data
-  useEffect(() => {
-    if (!isLoading && !profileData && !getAuthToken()) {
-      router.push("/login?returnTo=/profile");
-    }
-  }, [isLoading, profileData, router]);
-
   const params = useSearchParams();
 
+  const { data: profile, isLoading } = useUserProfile();
+
+  const [section, setSection] = useState<SectionId>("menu");
+  const [name, setName] = useState("");
+  const [gender, setGender] = useState("");
+  const [mobile, setMobile] = useState("");
+  const [street, setStreet] = useState("");
+  const [area, setArea] = useState("");
+  const [city, setCity] = useState("");
+  const [stateName, setStateName] = useState("");
+  const [pincode, setPincode] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [saving, setSaving] = useState<"profile" | "mobile" | "address" | null>(null);
+  const [savedNote, setSavedNote] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null!);
+  const filledPinRef = useRef("");
+
+  const lookup = usePincodeLookup(pincode);
+
   useEffect(() => {
-    const tab = params.get("tab");
-    // Always land on a real tab — an absent/unknown ?tab= must never leave the
-    // profile screen with nothing selected.
-    setActiveTab(tabs.some((item) => item.id === tab) ? (tab as string) : "account");
+    setSection(sectionFromParam(params.get("tab")));
   }, [params]);
 
-  const handleTabChange = (value: string) => {
-    const prevIdx = tabs.findIndex((t) => t.id === activeTab);
-    const nextIdx = tabs.findIndex((t) => t.id === value);
-    setDirection(nextIdx > prevIdx ? 1 : -1);
-    setActiveTab(value);
-  };
+  useEffect(() => {
+    if (!profile) return;
+    dispatch(setProfile(profile));
+    setName(profile.name || "");
+    setGender(profile.gender || "");
+    setMobile(profile.mobile ? String(profile.mobile) : "");
+    setStreet(profile.address?.street || "");
+    setArea(profile.address?.area || "");
+    setCity(profile.address?.city || "");
+    setStateName(profile.address?.state || "");
+    setPincode(profile.address?.pincode ? String(profile.address.pincode) : "");
+    setInstructions(profile.address?.instructions || "");
+  }, [profile, dispatch]);
 
-  const scrollToImageUpload = () => {
-    if (activeTab !== "account") {
-      setActiveTab("account");
-      setTimeout(() => {
-        imageUploadRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-        });
-      }, 100);
-    } else {
-      imageUploadRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
+  useEffect(() => {
+    if (!isLoading && !profile && !getAuthToken()) {
+      router.push("/login?returnTo=/profile");
     }
-  };
+  }, [isLoading, profile, router]);
 
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  // Fill locality fields when the PIN changes to a new valid PIN.
+  // Manual edits after the fill stay until the PIN itself changes again.
+  useEffect(() => {
+    const found = lookup.data;
+    if (!found || found.pincode !== pincode || filledPinRef.current === found.pincode) return;
+    filledPinRef.current = found.pincode;
+    setArea(found.area);
+    setCity(found.city);
+    setStateName(found.state);
+  }, [lookup.data, pincode]);
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setSelectedFile(file);
+  function openSection(id: SectionLink) {
+    setSavedNote("");
+    setSection(id);
+    router.replace(`/profile?tab=${id}`, { scroll: false });
+  }
 
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPreviewImage(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
+  function backToMenu() {
+    setSection("menu");
+    router.replace("/profile", { scroll: false });
+  }
 
-  const removePreviewImage = () => {
-    setPreviewImage(null);
-    setSelectedFile(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    const token = getAuthToken();
-
-    const formDataToSend = new FormData();
-
-    if (selectedFile) {
-      formDataToSend.append("avatar", selectedFile);
-    }
-
-    if (formData.name !== data?.name) {
-      formDataToSend.append("name", formData.name);
-    }
-    if (formData.mobile !== data?.mobile) {
-      formDataToSend.append("mobile", formData.mobile);
-    }
-    if (formData.gender && formData.gender !== data?.gender) {
-      formDataToSend.append("gender", formData.gender);
-    }
-    if (formData.street !== data?.address?.street) {
-      formDataToSend.append("street", formData.street);
-    }
-    if (formData.area !== data?.address?.area) {
-      formDataToSend.append("area", formData.area);
-    }
-    if (formData.city !== data?.address?.city) {
-      formDataToSend.append("city", formData.city);
-    }
-    if (formData.state !== data?.address?.state) {
-      formDataToSend.append("state", formData.state);
-    }
-    if (formData.pincode !== data?.address?.pincode) {
-      formDataToSend.append("pincode", formData.pincode);
-    }
-    if (formData.instructions !== data?.address?.instructions) {
-      formDataToSend.append("instructions", formData.instructions);
-    }
-
+  async function sendUpdate(
+    which: "profile" | "mobile" | "address",
+    fields: Record<string, string>,
+    file?: File | null,
+  ) {
+    setSaving(which);
+    setSavedNote("");
+    const body = new FormData();
+    if (file) body.append("avatar", file);
+    for (const [key, value] of Object.entries(fields)) body.append(key, value);
     try {
       const response = await fetch("/api/website/user/update-profile", {
-          method: "PUT",
-          body: formDataToSend,
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
+        method: "PUT",
+        body,
+        headers: { Authorization: `Bearer ${getAuthToken()}` },
+      });
       if (response.status === 429) {
-        toast.error("Too many requests, please try again later");
-        return;
+        toast.error("Too many requests. Please try again later.");
+        return false;
       }
-
       const res = await response.json();
-      if (res._status) {
-        toast.success(res._message);
-        setPreviewImage(null);
-        setSelectedFile(null);
-        if (fileInputRef.current) {
-          fileInputRef.current.value = "";
-        }
-        queryClient.invalidateQueries({ queryKey: userKeys.profile() });
-      } else {
-        toast.error(res._message);
+      if (!res._status) {
+        toast.error(res._message || "Could not save. Please try again.");
+        return false;
       }
-    } catch (error: unknown) {
-      const err = error as { response?: { data?: { message?: string } }; message?: string };
-      toast.error(err?.response?.data?.message || err?.message || "Something went wrong");
+      toast.success(res._message || "Saved");
+      setSavedNote("Saved. Reload the page and your value stays.");
+      await queryClient.invalidateQueries({ queryKey: userKeys.profile() });
+      return true;
+    } catch {
+      toast.error("Could not save. Please try again.");
+      return false;
     } finally {
-      setIsSubmitting(false);
+      setSaving(null);
     }
-  };
+  }
 
-  const variants = {
-    enter: (dir: number) => ({ y: dir > 0 ? -40 : 40, opacity: 0 }),
-    center: { y: 0, opacity: 1 },
-    exit: (dir: number) => ({ y: dir > 0 ? 40 : -40, opacity: 0 }),
-  };
+  async function saveProfile(event: FormEvent) {
+    event.preventDefault();
+    const fields: Record<string, string> = {};
+    if (name !== (profile?.name || "")) fields.name = name;
+    if (gender && gender !== (profile?.gender || "")) fields.gender = gender;
+    const ok = await sendUpdate("profile", fields, selectedFile);
+    if (ok) {
+      setPreviewImage(null);
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
 
-  const transition = { type: "spring" as const, stiffness: 320, damping: 30 };
+  async function saveMobile(event: FormEvent) {
+    event.preventDefault();
+    const digits = mobile.replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "").slice(-10);
+    if (!/^[6-9]\d{9}$/.test(digits)) {
+      toast.error("Enter a valid 10-digit mobile number.");
+      return;
+    }
+    if (digits !== String(profile?.mobile || "")) {
+      await sendUpdate("mobile", { mobile: digits });
+    }
+  }
+
+  async function saveAddress(event: FormEvent) {
+    event.preventDefault();
+    if (pincode && !/^\d{6}$/.test(pincode)) {
+      toast.error("Enter a valid 6-digit PIN code.");
+      return;
+    }
+    const current = profile?.address;
+    const fields: Record<string, string> = {};
+    const pairs: Array<[string, string, unknown]> = [
+      ["street", street, current?.street],
+      ["area", area, current?.area],
+      ["city", city, current?.city],
+      ["state", stateName, current?.state],
+      ["pincode", pincode, current?.pincode ? String(current.pincode) : ""],
+      ["instructions", instructions, current?.instructions],
+    ];
+    for (const [key, value, saved] of pairs) {
+      if (value !== (saved ?? "")) fields[key] = value;
+    }
+    if (Object.keys(fields).length === 0) {
+      setSavedNote("No changes to save.");
+      return;
+    }
+    await sendUpdate("address", fields);
+  }
+
+  function onImageChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setSelectedFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => setPreviewImage(reader.result as string);
+    reader.readAsDataURL(file);
+  }
+
+  function removeImage() {
+    setPreviewImage(null);
+    setSelectedFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
 
   if (isLoading) {
     return (
@@ -249,50 +250,323 @@ export default function AccountPage() {
       </div>
     );
   }
+  if (!profile) return null;
+
+  const showGender = gender || "male";
+  const addressLine = [street, area, city, stateName, pincode].filter(Boolean).join(", ");
+  const verified = Boolean(profile.verifiedPhone);
+
+  function saveBar(which: "profile" | "mobile" | "address", label: string) {
+    return (
+      <div className="sticky bottom-0 -mx-5 border-t border-[var(--brand-gold)]/20 bg-white/95 px-5 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-0">
+        <Button
+          type="submit"
+          disabled={saving !== null}
+          className="btn-gold min-h-11 w-full px-7 text-[11px] uppercase tracking-[0.18em] disabled:opacity-60 sm:w-auto"
+        >
+          {saving === which ? "Saving..." : label}
+        </Button>
+        {savedNote && (
+          <p role="status" className="mt-2 text-sm text-[var(--brand-ink)]/70">
+            {savedNote}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  function backButton() {
+    return (
+      <button
+        type="button"
+        onClick={backToMenu}
+        className="mb-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[var(--brand-plum)] md:hidden"
+      >
+        <ArrowLeft size={16} aria-hidden="true" /> Back to account menu
+      </button>
+    );
+  }
+
+  const profilePanel = (
+    <form onSubmit={saveProfile} className="space-y-6">
+      {backButton()}
+      <div>
+        <h2 className="display-heading text-xl">Profile</h2>
+        <p className="mt-1 text-sm text-[var(--brand-ink)]/65">Your photo, name and gender.</p>
+      </div>
+
+      <div className="flex items-center gap-4">
+        <div className="relative size-20 shrink-0 overflow-hidden rounded-full border border-[var(--brand-gold)]/50 bg-[var(--brand-cream)]">
+          {previewImage ? (
+            // Preview comes from the user's own file, so a plain img is correct here.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={previewImage} alt="Profile preview" className="h-full w-full object-cover" />
+          ) : profile.avatar ? (
+            <Image src={profile.avatar} alt="" width={80} height={80} className="h-full w-full object-cover" />
+          ) : (
+            <span className="grid h-full w-full place-items-center text-xl text-[var(--brand-mauve)]">
+              {(profile.name || "M").slice(0, 1).toUpperCase()}
+            </span>
+          )}
+          {previewImage && (
+            <button
+              type="button"
+              onClick={removeImage}
+              aria-label="Remove new photo"
+              className="absolute right-1 top-1 rounded-full bg-destructive p-1 text-white"
+            >
+              <X size={12} />
+            </button>
+          )}
+        </div>
+        <div>
+          <Input ref={fileInputRef} type="file" accept="image/*" onChange={onImageChange} className="hidden" id="avatar-upload" />
+          <Label
+            htmlFor="avatar-upload"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-[var(--brand-gold)]/45 px-4 py-2 text-[11px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/75"
+          >
+            <Upload size={15} aria-hidden="true" /> Change photo
+          </Label>
+          <p className="mt-1.5 text-[11px] text-[var(--brand-ink)]/60">JPG, PNG or GIF. Max 5MB.</p>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="profile-name" className={labelCls}>Your name</Label>
+        <Input
+          id="profile-name"
+          type="text"
+          autoComplete="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className={inputCls}
+          required
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label className={labelCls}>Gender</Label>
+        <Select value={showGender} onValueChange={setGender}>
+          <SelectTrigger className={cn(inputCls, "text-left")}>
+            <SelectValue placeholder="Select gender" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="female">Female</SelectItem>
+            <SelectItem value="male">Male</SelectItem>
+            <SelectItem value="other">Other</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="rounded-lg bg-[var(--brand-cream)]/70 p-4">
+        <p className={labelCls}>Email</p>
+        <p className="mt-1 text-sm text-[var(--brand-ink)]">{profile.email || "No email added"}</p>
+      </div>
+
+      {saveBar("profile", "Save profile")}
+    </form>
+  );
+
+  const mobilePanel = (
+    <div className="space-y-6">
+      {backButton()}
+      <div>
+        <h2 className="display-heading text-xl">Mobile number</h2>
+        <p className="mt-1 text-sm text-[var(--brand-ink)]/65">This is the number you use to sign in.</p>
+      </div>
+
+      {verified && (
+        <div className="rounded-lg border border-[var(--brand-gold)]/30 bg-[var(--brand-cream)]/70 p-4">
+          <p className="flex flex-wrap items-center gap-2 text-lg font-medium text-[var(--brand-ink)]">
+            +91 {mobile || String(profile.mobile || "")}
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--brand-gold)]/40 bg-white px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] text-[var(--brand-plum)]">
+              <BadgeCheck size={12} aria-hidden="true" /> Verified
+            </span>
+          </p>
+          <p className="mt-2 text-sm text-[var(--brand-ink)]/70">
+            A verified number stays locked here. It protects your sign-in. Contact support if you need a new number.
+          </p>
+        </div>
+      )}
+
+      {!verified && (
+        <form onSubmit={saveMobile} className="space-y-5">
+          <div className="space-y-2">
+            <Label htmlFor="mobile-number" className={labelCls}>Mobile number</Label>
+            <div className="flex items-center gap-2">
+              <span aria-hidden="true" className="text-sm text-[var(--brand-ink)]/60">+91</span>
+              <Input
+                id="mobile-number"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                maxLength={10}
+                value={mobile}
+                onChange={(e) => setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                placeholder="Enter mobile number"
+                className={inputCls}
+              />
+            </div>
+            <p className="text-[12px] text-[var(--brand-ink)]/60">Enter 10 digits. This number is not verified yet.</p>
+          </div>
+          {saveBar("mobile", "Save mobile number")}
+        </form>
+      )}
+
+      {!verified && (
+        <details className="rounded-lg border border-[var(--brand-gold)]/25 p-4">
+          <summary className="min-h-11 cursor-pointer py-2 font-medium">Link a WhatsApp number</summary>
+          <div className="mt-3">
+            <p className="mb-3 text-sm text-[var(--brand-ink)]/70">
+              Link WhatsApp to verify this number and sign in with it later.
+            </p>
+            <WhatsAppSignIn purpose="link" initialPhone={mobile} onComplete={() => toast.success("Mobile number linked")} />
+          </div>
+        </details>
+      )}
+    </div>
+  );
+
+  const addressPanel = (
+    <form onSubmit={saveAddress} className="space-y-5">
+      {backButton()}
+      <div>
+        <h2 className="display-heading text-xl">Delivery address</h2>
+        <p className="mt-1 text-sm text-[var(--brand-ink)]/65">
+          We fill this address at checkout. You can still change it there.
+        </p>
+      </div>
+
+      {addressLine ? (
+        <p className="rounded-lg bg-[var(--brand-cream)]/70 p-4 text-sm text-[var(--brand-ink)]/80">
+          Saved address: {addressLine}
+        </p>
+      ) : (
+        <p className="rounded-lg bg-[var(--brand-cream)]/70 p-4 text-sm text-[var(--brand-ink)]/70">
+          No saved address yet. Add one below and checkout will fill it for you.
+        </p>
+      )}
+
+      <div className="space-y-2">
+        <Label htmlFor="addr-pincode" className={labelCls}>PIN code</Label>
+        <Input
+          id="addr-pincode"
+          type="text"
+          inputMode="numeric"
+          autoComplete="postal-code"
+          maxLength={6}
+          value={pincode}
+          onChange={(e) => setPincode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          placeholder="Enter PIN code"
+          className={inputCls}
+        />
+        {lookup.isFetching && <p className="text-[12px] text-[var(--brand-ink)]/60">Looking up this PIN code...</p>}
+        {lookup.data && <p className="text-[12px] text-[var(--brand-ink)]/60">Area, city and state filled from PIN. You can edit them.</p>}
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="addr-street" className={labelCls}>Street address</Label>
+        <Input id="addr-street" autoComplete="street-address" value={street} onChange={(e) => setStreet(e.target.value)} placeholder="House or flat number and street" className={inputCls} />
+      </div>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="addr-area" className={labelCls}>Area / locality</Label>
+          <Input id="addr-area" autoComplete="address-level2" value={area} onChange={(e) => setArea(e.target.value)} placeholder="Area or locality" className={inputCls} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="addr-city" className={labelCls}>City</Label>
+          <Input id="addr-city" autoComplete="address-level2" value={city} onChange={(e) => setCity(e.target.value)} placeholder="City" className={inputCls} />
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label className={labelCls}>State</Label>
+        <Select value={stateName || undefined} onValueChange={setStateName}>
+          <SelectTrigger className={cn(inputCls, "text-left")}>
+            <SelectValue placeholder="Select state" />
+          </SelectTrigger>
+          <SelectContent>
+            {INDIAN_STATES.map((s) => (
+              <SelectItem key={s} value={s}>{s}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="addr-notes" className={labelCls}>Delivery instructions (optional)</Label>
+        <Textarea
+          id="addr-notes"
+          value={instructions}
+          onChange={(e) => setInstructions(e.target.value)}
+          placeholder="Add any special delivery instructions"
+          rows={3}
+          className={cn(inputCls, "resize-none")}
+        />
+      </div>
+
+      {saveBar("address", "Save address")}
+    </form>
+  );
+
+  const ordersPanel = (
+    <div>
+      {backButton()}
+      <h2 className="display-heading mb-5 text-xl md:hidden">My orders</h2>
+      <MyOrders />
+    </div>
+  );
+
+  const settingsPanel = (
+    <div>
+      {backButton()}
+      <p className="eyebrow mb-1.5 text-[10px]"><span className="mr-1.5">✦</span>Account</p>
+      <h2 className="display-heading mb-6 text-xl">Account settings</h2>
+      <SettingsSection data={profile as UserDetails} />
+    </div>
+  );
+
+  const panels: Record<Exclude<SectionId, "menu">, React.ReactNode> = {
+    profile: profilePanel,
+    mobile: mobilePanel,
+    address: addressPanel,
+    orders: ordersPanel,
+    settings: settingsPanel,
+  };
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 md:py-12 lg:px-8">
-        {/* Profile Header */}
-        <div className="mb-6 flex flex-col items-start gap-6 rounded-xl border border-[var(--brand-gold)]/25 bg-white p-6 md:flex-row md:items-center md:p-8">
-          <div className="group relative shrink-0">
-            <div className="size-20 overflow-hidden rounded-full border border-[var(--brand-gold)]/50 bg-[var(--brand-cream)] p-1 md:size-24">
-              <Avatar className="w-full h-full">
-                {avatar && (
-                  <Image
-                    src={avatar}
-                    alt="Profile"
-                    width={96}
-                    height={96}
-                    className="w-full h-full object-cover"
-                  />
-                )}
-                <AvatarFallback className="bg-[var(--brand-cream)] text-[13px] text-[var(--brand-mauve)]">
-                  {data?.name?.slice(0, 1).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-            </div>
-            <button
-              onClick={scrollToImageUpload}
-              className="absolute -bottom-0.5 -right-0.5 rounded-full border border-[var(--brand-gold)]/40 bg-[var(--brand-plum)] p-2 text-[var(--brand-cream)] transition-all duration-300 hover:scale-105 active:scale-95"
-            >
-              <Camera size={14} />
-            </button>
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="eyebrow mb-1.5 text-[10px]">
-              <span className="mr-1.5">✦</span>
-              Member profile
+      <div className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-6 md:py-12">
+        <div className="mb-5 flex items-center gap-4 rounded-xl border border-[var(--brand-gold)]/25 bg-white p-4 sm:p-6">
+          <Avatar className="size-14 shrink-0 border border-[var(--brand-gold)]/40 sm:size-16">
+            {profile.avatar && (
+              <Image src={profile.avatar} alt="" width={64} height={64} className="h-full w-full object-cover" />
+            )}
+            <AvatarFallback className="bg-[var(--brand-cream)] text-[var(--brand-mauve)]">
+              {(profile.name || "M").slice(0, 1).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <p className="eyebrow mb-1 text-[10px]"><span className="mr-1.5">✦</span>Member profile</p>
+            <h1 className="display-heading truncate text-xl sm:text-2xl">{profile.name || "My account"}</h1>
+            <p className="truncate text-[12.5px] text-[var(--brand-ink)]/65">
+              {profile.email || (mobile ? `+91 ${mobile}` : "")}
+              {verified && <span className="ml-2 font-medium text-[var(--brand-plum)]">Mobile verified</span>}
             </p>
-            <h1 className="display-heading truncate text-2xl md:text-3xl">
-              {data?.name || "My Account"}
-            </h1>
-            <p className="mt-0.5 text-[12.5px] text-[var(--brand-ink)]/65">{data?.email}</p>
           </div>
+          <button
+            type="button"
+            onClick={() => openSection("profile")}
+            aria-label="Change profile photo"
+            className="shrink-0 rounded-full border border-[var(--brand-gold)]/40 bg-[var(--brand-plum)] p-2.5 text-[var(--brand-cream)]"
+          >
+            <Camera size={15} aria-hidden="true" />
+          </button>
         </div>
 
-        {data?.verifiedPhone && !data.email && (
-          <aside className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--brand-gold)]/30 bg-[var(--brand-cream)] p-5">
+        {profile.verifiedPhone && !profile.email && (
+          <aside className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--brand-gold)]/30 bg-[var(--brand-cream)] p-5">
             <div>
               <h2 className="display-heading text-lg">Add your Gmail to secure your account</h2>
               <p className="mt-1 text-sm text-muted-foreground">Use Google to sign in if you lose access to WhatsApp.</p>
@@ -301,377 +575,71 @@ export default function AccountPage() {
           </aside>
         )}
 
-        {/* Tabs */}
-        <Tabs
-          value={activeTab}
-          onValueChange={handleTabChange}
-          className="w-full"
-        >
-          <div className="flex flex-col md:flex-row gap-6">
-            {/* Sidebar Nav */}
-            <div className="w-full md:w-56 shrink-0">
-              <div className="flex flex-wrap md:flex-col gap-1.5 bg-transparent w-full h-auto p-0 rounded-none justify-start border-none">
-                {tabs.map((tab) => {
-                  const Icon = tab.icon;
-                  const isActive = activeTab === tab.id;
+        <div className="md:grid md:grid-cols-[15rem_minmax(0,1fr)] md:gap-8">
+          <nav aria-label="Account" className="hidden md:block">
+            <div className="space-y-1.5">
+              {SECTIONS.map((item) => {
+                const Icon = item.icon;
+                const active = section === item.id || (section === "menu" && item.id === "profile");
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => openSection(item.id)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-11 w-full items-center gap-3 rounded-full px-4 py-3 text-left text-[11px] uppercase tracking-[0.14em] transition-colors",
+                      active
+                        ? "bg-[var(--brand-plum)] text-[var(--brand-cream)]"
+                        : "text-[var(--brand-ink)]/70 hover:bg-[var(--brand-cream)]",
+                    )}
+                  >
+                    <Icon size={16} className="shrink-0" aria-hidden="true" />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+
+          <div className="min-w-0">
+            {section === "menu" ? (
+              <nav aria-label="Account sections" className="overflow-hidden rounded-xl border border-[var(--brand-gold)]/25 bg-white md:hidden">
+                {SECTIONS.map((item, index) => {
+                  const Icon = item.icon;
                   return (
                     <button
-                      key={tab.id}
-                      onClick={() => handleTabChange(tab.id)}
+                      key={item.id}
+                      type="button"
+                      onClick={() => openSection(item.id)}
                       className={cn(
-                        "relative flex w-full shrink-0 cursor-pointer select-none items-center justify-start gap-3 whitespace-nowrap rounded-full px-4 py-3 text-[10.5px] uppercase tracking-[0.14em] transition-all outline-none",
-                        "hover:bg-white",
-                        isActive
-                          ? "text-[var(--brand-cream)]"
-                          : "border border-transparent text-[var(--brand-ink)]/70 hover:border-[var(--brand-gold)]/30"
+                        "flex min-h-[3.25rem] w-full items-center gap-3 px-4 py-3 text-left",
+                        index > 0 && "border-t border-[var(--brand-gold)]/20",
                       )}
                     >
-                      <Icon className="w-4 h-4 z-10 shrink-0" />
-                      <span className="z-10 text-left">{tab.label}</span>
-                      {isActive && (
-                        <motion.div
-                          layoutId="profile-tab-indicator"
-                          className="pointer-events-none absolute inset-0 rounded-full bg-[var(--brand-plum)]"
-                          initial={false}
-                          transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                        />
-                      )}
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full border border-[var(--brand-gold)]/35 bg-[var(--brand-cream)] text-[var(--brand-plum)]">
+                        <Icon size={16} aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-medium text-[var(--brand-ink)]">{item.label}</span>
+                        <span className="block truncate text-[12px] text-[var(--brand-ink)]/60">{item.desc}</span>
+                      </span>
+                      <ChevronRight size={18} className="shrink-0 text-[var(--brand-ink)]/45" aria-hidden="true" />
                     </button>
                   );
                 })}
-              </div>
-            </div>
-
-            {/* Content Panel */}
-            <div className="flex-1 w-full relative min-h-[400px]">
-              <AnimatePresence mode="wait" custom={direction}>
-                {tabs.map((tab) => {
-                  if (tab.id !== activeTab) return null;
-                  return (
-                    <motion.div
-                      key={tab.id}
-                      custom={direction}
-                      variants={variants}
-                      initial="enter"
-                      animate="center"
-                      exit="exit"
-                      transition={transition}
-                    >
-                      {/* Account Tab */}
-                      {tab.id === "account" && (
-                        <form
-                          id="account"
-                          onSubmit={handleSubmit}
-                          className="space-y-8 rounded-xl border border-[var(--brand-gold)]/25 bg-white p-6 sm:p-8"
-                        >
-                          {/* Image Upload Section */}
-                          <div ref={imageUploadRef}>
-                            <h2 className="display-heading mb-4 flex items-center gap-2 text-lg">
-                              <Camera size={16} className="text-[var(--brand-gold-dark)]" strokeWidth={1.6} />
-                              Profile Picture
-                            </h2>
-
-                            <div className="flex flex-col md:flex-row gap-6 items-start">
-                              <div className="flex size-32 items-center justify-center overflow-hidden rounded-full border border-dashed border-[var(--brand-gold)]/50 bg-[var(--brand-cream)]/60">
-                                {previewImage ? (
-                                  <div className="relative w-full h-full group">
-                                    <img
-                                      src={previewImage}
-                                      alt="Preview"
-                                      className="w-full h-full object-cover"
-                                    />
-                                    <button
-                                      onClick={removePreviewImage}
-                                      className="absolute top-1 right-1 bg-destructive hover:bg-destructive/90 text-background p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-                                    >
-                                      <X size={14} />
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <Upload size={26} className="text-[var(--brand-gold)]/70" strokeWidth={1.4} />
-                                )}
-                              </div>
-
-                              <div className="flex-1">
-                                <Input
-                                  ref={fileInputRef}
-                                  type="file"
-                                  accept="image/*"
-                                  onChange={handleImageChange}
-                                  className="hidden"
-                                  id="avatar-upload"
-                                />
-                                <Label
-                                  htmlFor="avatar-upload"
-                                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[var(--brand-gold)]/45 px-4 py-2 text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/70 transition-all duration-300 hover:bg-[var(--brand-cream)]"
-                                >
-                                  <Upload size={16} />
-                                  Choose Image
-                                </Label>
-                                <p className="mt-2 text-[11px] text-[var(--brand-ink)]/65">
-                                  JPG, PNG or GIF. Max size 5MB.
-                                </p>
-
-                                {previewImage && (
-                                  <div className="flex gap-2 mt-4">
-                                    <button
-                                      onClick={removePreviewImage}
-                                      className="rounded-full border border-[var(--brand-gold)]/30 px-4 py-2 text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/70 transition-all duration-300 hover:bg-[var(--brand-cream)]"
-                                    >
-                                      Cancel
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Personal Information */}
-                          <div>
-                            <h2 className="display-heading mb-5 text-lg">
-                              Personal Information
-                            </h2>
-
-                            <div className="space-y-4">
-                              <div className="grid md:grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                  <Label className="block text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
-                                    Full Name
-                                  </Label>
-                                  <Input
-                                    type="text"
-                                    name="name"
-                                    value={formData.name}
-                                    onChange={(e) =>
-                                      setFormData({
-                                        ...formData,
-                                        name: e.target.value,
-                                      })
-                                    }
-                                    className="w-full rounded-lg border border-[var(--brand-gold)]/30 bg-white px-4 py-2.5 text-sm text-[var(--brand-ink)] transition-all duration-300 focus:border-[var(--brand-gold)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-gold)]/30"
-                                  />
-                                </div>
-                                <div className="space-y-2">
-                                  <Label className="block text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
-                                    Gender
-                                  </Label>
-                                  <Select
-                                    value={formData.gender}
-                                    onValueChange={(value) =>
-                                      setFormData({ ...formData, gender: value })
-                                    }
-                                  >
-                                    <SelectTrigger className="w-full rounded-lg border-[var(--brand-gold)]/30 bg-white text-[var(--brand-ink)]">
-                                      <SelectValue placeholder="Select Gender" />
-                                    </SelectTrigger>
-                                    <SelectContent className="w-full">
-                                      <SelectItem value="male">Male</SelectItem>
-                                      <SelectItem value="female">Female</SelectItem>
-                                      <SelectItem value="other">Other</SelectItem>
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                              </div>
-
-                              <div className="grid md:grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                  <Label className="block text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
-                                    Email Address
-                                  </Label>
-                                  <p className="text-sm text-[var(--brand-ink)]/75">{data?.email}</p>
-                                </div>
-                                <div className="space-y-2">
-                                  <Label className="block text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
-                                    Phone Number
-                                  </Label>
-                                  <Input
-                                    type="text"
-                                    name="phone"
-                                    readOnly={Boolean(data?.verifiedPhone)}
-                                    value={formData.mobile}
-                                    onChange={(e) =>
-                                      setFormData({
-                                        ...formData,
-                                        mobile: e.target.value,
-                                      })
-                                    }
-                                    placeholder="Enter phone number"
-                                    className="w-full rounded-lg border border-[var(--brand-gold)]/30 bg-white px-4 py-2.5 text-sm text-[var(--brand-ink)] transition-all duration-300 focus:border-[var(--brand-gold)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-gold)]/30"
-                                  />
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Shipping Address */}
-                          <div>
-                            <h3 className="display-heading mb-5 flex items-center gap-2 text-lg">
-                              <MapPin size={16} className="text-[var(--brand-gold-dark)]" strokeWidth={1.6} />
-                              Shipping Address
-                            </h3>
-
-                            <div className="space-y-4">
-                              <div className="grid md:grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                  <Label className="block text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
-                                    Street Address
-                                  </Label>
-                                  <Input
-                                    type="text"
-                                    name="street"
-                                    value={formData.street}
-                                    onChange={(e) =>
-                                      setFormData({
-                                        ...formData,
-                                        street: e.target.value,
-                                      })
-                                    }
-                                    placeholder="Enter street address"
-                                    className="w-full rounded-lg border border-[var(--brand-gold)]/30 bg-white px-4 py-2.5 text-sm text-[var(--brand-ink)] transition-all duration-300 focus:border-[var(--brand-gold)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-gold)]/30"
-                                  />
-                                </div>
-                                <div className="space-y-2">
-                                  <Label className="block text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
-                                    Area
-                                  </Label>
-                                  <Input
-                                    type="text"
-                                    name="area"
-                                    value={formData.area}
-                                    onChange={(e) =>
-                                      setFormData({
-                                        ...formData,
-                                        area: e.target.value,
-                                      })
-                                    }
-                                    placeholder="Enter area/locality"
-                                    className="w-full rounded-lg border border-[var(--brand-gold)]/30 bg-white px-4 py-2.5 text-sm text-[var(--brand-ink)] transition-all duration-300 focus:border-[var(--brand-gold)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-gold)]/30"
-                                  />
-                                </div>
-                              </div>
-
-                              <div className="grid md:grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                  <Label className="block text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
-                                    City
-                                  </Label>
-                                  <Input
-                                    type="text"
-                                    name="city"
-                                    value={formData.city}
-                                    onChange={(e) =>
-                                      setFormData({
-                                        ...formData,
-                                        city: e.target.value,
-                                      })
-                                    }
-                                    placeholder="Enter city"
-                                    className="w-full rounded-lg border border-[var(--brand-gold)]/30 bg-white px-4 py-2.5 text-sm text-[var(--brand-ink)] transition-all duration-300 focus:border-[var(--brand-gold)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-gold)]/30"
-                                  />
-                                </div>
-                                <div className="space-y-2">
-                                  <Label className="block text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
-                                    State
-                                  </Label>
-                                  <Select
-                                    value={formData.state}
-                                    onValueChange={(value) => {
-                                      setFormData({
-                                        ...formData,
-                                        state: value,
-                                      });
-                                    }}
-                                    name="state"
-                                    required
-                                  >
-                                    <SelectTrigger className="w-full rounded-lg border-[var(--brand-gold)]/30 bg-white text-[var(--brand-ink)]">
-                                      <SelectValue placeholder="Select State" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {INDIAN_STATES.map((s) => (
-                                        <SelectItem
-                                          key={s}
-                                          value={s}
-                                          className="cursor-pointer border-b border-[var(--brand-gold)]/15"
-                                        >
-                                          {s}
-                                        </SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                              </div>
-
-                              <div className="grid md:grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                  <Label className="block text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
-                                    Pincode
-                                  </Label>
-                                  <Input
-                                    type="text"
-                                    name="pincode"
-                                    value={formData.pincode}
-                                    onChange={(e) =>
-                                      setFormData({
-                                        ...formData,
-                                        pincode: e.target.value,
-                                      })
-                                    }
-                                    placeholder="Enter pincode"
-                                    className="w-full rounded-lg border border-[var(--brand-gold)]/30 bg-white px-4 py-2.5 text-sm text-[var(--brand-ink)] transition-all duration-300 focus:border-[var(--brand-gold)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-gold)]/30"
-                                  />
-                                </div>
-                              </div>
-
-                              <div className="space-y-2">
-                                <Label className="block text-[10.5px] uppercase tracking-[0.14em] text-[var(--brand-ink)]/65">
-                                  Delivery Instructions (Optional)
-                                </Label>
-                                <Textarea
-                                  name="instructions"
-                                  value={formData.instructions}
-                                  onChange={(e) =>
-                                    setFormData({
-                                      ...formData,
-                                      instructions: e.target.value,
-                                    })
-                                  }
-                                  placeholder="Add any special delivery instructions"
-                                  rows={3}
-                                  className="w-full resize-none rounded-lg border border-[var(--brand-gold)]/30 bg-white px-4 py-2.5 text-sm text-[var(--brand-ink)] transition-all duration-300 focus:border-[var(--brand-gold)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-gold)]/30"
-                                />
-                              </div>
-                            </div>
-
-                            <div className="flex gap-3 border-t border-[var(--brand-gold)]/20 pt-6">
-                              <Button disabled={isSubmitting} className="btn-gold px-7 py-3 !text-[10.5px] uppercase tracking-[0.18em] disabled:opacity-60">
-                                {isSubmitting ? "Saving..." : "Save Changes"}
-                              </Button>
-                            </div>
-                          </div>
-                        </form>
-                      )}
-
-                      {/* Orders Tab */}
-                      {tab.id === "orders" && <MyOrders />}
-
-                      {/* Settings Tab */}
-                      {tab.id === "settings" && (
-                        <div id="settings" className="rounded-xl border border-[var(--brand-gold)]/25 bg-white p-6 sm:p-8">
-                          <p className="eyebrow mb-1.5 text-[10px]"><span className="mr-1.5">✦</span>Account</p>
-                          <h2 className="display-heading mb-6 text-xl">
-                            Account Settings
-                          </h2>
-                          <SettingsSection data={data} />
-                        </div>
-                      )}
-                    </motion.div>
-                  );
-                })}
-              </AnimatePresence>
-            </div>
+                <div className="flex items-center gap-2 border-t border-[var(--brand-gold)]/20 bg-[var(--brand-cream)]/60 px-4 py-3 text-[12px] text-[var(--brand-ink)]/65">
+                  <Home size={14} aria-hidden="true" />
+                  {addressLine ? `Delivery address: ${addressLine}` : "No delivery address saved yet."}
+                </div>
+              </nav>
+            ) : (
+              <section className="rounded-xl border border-[var(--brand-gold)]/25 bg-white p-5 sm:p-8" aria-label={SECTIONS.find((s) => s.id === section)?.label}>
+                {panels[section]}
+              </section>
+            )}
           </div>
-        </Tabs>
+        </div>
       </div>
     </div>
   );

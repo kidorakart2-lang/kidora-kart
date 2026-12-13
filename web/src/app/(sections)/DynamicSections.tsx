@@ -198,7 +198,7 @@ async function DynamicSection({ section, leadHero }: { section: HomeSection; lea
       );
 
     case "shop-by-price":
-      return <ShopByPrice heading={cfg.heading as string | undefined} />;
+      return <ShopByPrice heading={cfg.heading as string | undefined} bands={cfg.ranges as { label?: string; min?: number; max?: number }[] | undefined} />;
 
     case "why-choose-us":
       return <WhyChooseUs />;

@@ -3,7 +3,7 @@ import Order from "../../models/order.js";
 import { COMMERCE_POLICY } from "../../config/commercePolicy.js";
 import { env } from "../../config/env.js";
 import { logger } from "../../lib/logger.js";
-import { getStorePickupPincode } from "../../lib/storeSettings.js";
+import { getCheckoutDelivery } from "../../services/checkoutDelivery.service.js";
 
 import {
   createOrder as shiprocketCreateOrder,
@@ -11,7 +11,6 @@ import {
   generateLabel,
   generateInvoice,
   trackShipment,
-  checkServiceability,
   getPickupLocations,
   generatePickup,
   buildShiprocketOrderPayload,
@@ -765,34 +764,9 @@ export const getShippingEstimate = async (
       return;
     }
 
-    const totalWeightKg = Math.max(
-      COMMERCE_POLICY.parcelMinKg,
-      items.reduce((total, item) =>
-        total + COMMERCE_POLICY.unknownItemWeightKg * (item.quantity || 1), 0),
-    );
+    const delivery = await getCheckoutDelivery(deliveryPincode, items.map((item) => ({ quantity: item.quantity || 1 })), isCod === true ? "cod" : "online");
 
-    const pickupResult = await getPickupLocations();
-    const pickupData = (pickupResult as { data?: { pickup_locations?: Array<{ pickup_location: string; pincode: string }> } })?.data;
-    const pickupLocations = pickupData?.pickup_locations;
-    const fallbackPincode = await getStorePickupPincode();
-    const pickupPincode: string =
-      pickupLocations && pickupLocations.length > 0
-        ? pickupLocations[0]!.pincode || fallbackPincode
-        : fallbackPincode;
-
-    const serviceabilityResult = await checkServiceability(
-      pickupPincode || env.STORE_PICKUP_PINCODE,
-      deliveryPincode,
-      totalWeightKg,
-      isCod === true,
-    );
-
-    const serviceabilityData = (serviceabilityResult as { data?: { available_courier_companies?: Array<{ courier_name: string; rate: number; etd: string }> } })?.data;
-    const couriers = serviceabilityData?.available_courier_companies as
-      | Array<{ courier_name: string; rate: number; etd: string; delivery_performance?: string }>
-      | undefined;
-
-    if (!couriers || couriers.length === 0) {
+    if (delivery.status === "unserviceable") {
       res.status(200).json({
         success: true,
         data: {
@@ -804,29 +778,25 @@ export const getShippingEstimate = async (
       });
       return;
     }
-
-    const cheapest = couriers.reduce((min, c) =>
-      c.rate < min.rate ? c : min,
-    );
-
+    if (delivery.status === "unavailable") {
+      res.status(200).json({
+        success: true,
+        data: {
+          available: false,
+          temporary: true,
+          message: "Shipping estimate temporarily unavailable",
+          fallbackCharge: env.DEFAULT_SHIPPING_FEE,
+        },
+      });
+      return;
+    }
     res.status(200).json({
       success: true,
       data: {
         available: true,
-        pickupPincode,
         deliveryPincode,
-        totalWeightKg,
-        couriers: couriers.map((c) => ({
-          name: c.courier_name,
-          rate: c.rate,
-          etd: c.etd,
-        })),
-        cheapest: {
-          name: cheapest.courier_name,
-          rate: cheapest.rate,
-          etd: cheapest.etd,
-        },
-        estimatedCharge: cheapest.rate,
+        estimatedDate: delivery.estimatedDate,
+        courierName: delivery.courier,
       },
     });
   } catch (error) {

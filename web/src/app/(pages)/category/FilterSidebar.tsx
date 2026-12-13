@@ -16,7 +16,7 @@ import {
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { closeSidebar } from "@/redux/features/uiSlice";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import type { RootState } from "@/redux/store/store";
 import type { ColorItem } from "@/types";
 
@@ -94,7 +94,17 @@ export default function FilterSidebar({ color }: FilterSidebarProps) {
 
   //
   useEffect(() => {
+    // A price in the link (from Shop by price cards) must survive.
+    // clearFilters below would wipe it, so skip the reset in that case.
+    const params = new URLSearchParams(window.location.search);
+    const min = Number(params.get("min"));
+    const max = Number(params.get("max"));
+    if (Number.isFinite(min) && Number.isFinite(max) && max > 0) {
+      setLocalPrice({ priceFrom: min, priceTo: max });
+      return;
+    }
     clearFilters();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathName]);
 
   useEffect(() => {

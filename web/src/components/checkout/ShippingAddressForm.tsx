@@ -17,7 +17,7 @@ interface Props {
 }
 
 const fields = [
-  { key: "fullName", label: "Recipient name", autoComplete: "shipping name", required: true, maxLength: 100 },
+  { key: "fullName", label: "Your name", autoComplete: "name", required: true, maxLength: 100 },
   { key: "phone", label: "Delivery phone", autoComplete: "shipping tel-national", required: true, maxLength: 10, type: "tel" },
   { key: "pincode", label: "PIN code", autoComplete: "shipping postal-code", required: true, maxLength: 6 },
   { key: "street", label: "House, flat or building", autoComplete: "shipping address-line1", required: true, maxLength: 200 },

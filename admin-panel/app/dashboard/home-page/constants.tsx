@@ -80,10 +80,15 @@ export const SECTION_TYPES = [
   {
     value: "shop-by-price",
     label: "Shop by Price",
-    description: "Four price range cards that open filtered listings",
+    description: "Four price range cards — Under ₹199, ₹200–₹499, ₹500–₹799, ₹800–₹1,499 — that open filtered listings",
     icon: CircleDollarSign,
     color: "bg-teal-100 text-teal-700",
-    defaults: { config: { heading: "Shop by Price" }, title: "Shop by Price" },
+    defaults: { config: { heading: "Shop by Price", ranges: [
+      { label: "Under ₹199", min: 0, max: 199 },
+      { label: "₹200 - ₹499", min: 200, max: 499 },
+      { label: "₹500 - ₹799", min: 500, max: 799 },
+      { label: "₹800 - ₹1,499", min: 800, max: 1499 },
+        ] }, title: "Shop by Price" },
   },
   {
     value: "why-choose-us",

@@ -116,10 +116,10 @@ try {
       config: {
         heading: "A Little Luxury at Every Price",
         ranges: [
-          { label: "Under ₹999", min: 0, max: 999 },
-          { label: "₹1,000–₹1,999", min: 1000, max: 1999 },
-          { label: "₹2,000–₹2,999", min: 2000, max: 2999 },
-          { label: "₹3,000 and above", min: 3000, max: 100000 },
+          { label: "Under ₹199", min: 0, max: 199 },
+          { label: "₹200–₹499", min: 200, max: 499 },
+          { label: "₹500–₹799", min: 500, max: 799 },
+          { label: "₹800–₹1,499", min: 800, max: 1499 },
         ],
       }, order: 9,
     },
