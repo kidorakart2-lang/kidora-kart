@@ -193,6 +193,18 @@ export default function HomePagePage() {
     return () => window.removeEventListener("beforeunload", handler)
   }, [hasUnsaved])
 
+  // Select menus, popovers and item pickers render in a portal outside the
+  // sheet. Radix treats those clicks and focus moves as "outside", which used
+  // to close the side panel while the admin picked an option. Keep the panel
+  // open for anything that comes from a popper layer.
+  const keepSheetForPoppers = (event: { target: EventTarget | null; preventDefault: () => void }) => {
+    const node = event.target as HTMLElement | null
+    const insidePopper = node?.closest?.(
+      "[data-radix-popper-content-wrapper], [role=listbox], [data-radix-select-content], [data-radix-menu-content]",
+    )
+    if (insidePopper) event.preventDefault()
+  };
+
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
   const withDraft = (fn: (prev: HomeSection[]) => HomeSection[]) => {
@@ -365,7 +377,13 @@ export default function HomePagePage() {
 
       {/* Edit Sheet */}
       <Sheet open={editDialogOpen && !!editingSection} onOpenChange={(open) => { if (!open) { setEditDialogOpen(false); setEditingSection(null); } }} modal={false}>
-        <SheetContent side="right" className="w-full sm:max-w-lg md:max-w-xl lg:max-w-2xl">
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-lg md:max-w-xl lg:max-w-2xl"
+          onPointerDownOutside={keepSheetForPoppers}
+          onFocusOutside={keepSheetForPoppers}
+          onInteractOutside={keepSheetForPoppers}
+        >
           <SheetHeader><SheetTitle>Edit Section</SheetTitle></SheetHeader>
           <div className="flex-1 overflow-y-auto px-6">
             <div className="space-y-4">
@@ -412,7 +430,13 @@ export default function HomePagePage() {
       </AlertDialog>
 
       <Sheet open={addDialogOpen} onOpenChange={(open) => { if (!open) { setAddDialogOpen(false); setAddType("round-categories"); setAddConfig({}); } }} modal={false}>
-        <SheetContent side="right" className="w-full sm:max-w-lg md:max-w-xl lg:max-w-2xl">
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-lg md:max-w-xl lg:max-w-2xl"
+          onPointerDownOutside={keepSheetForPoppers}
+          onFocusOutside={keepSheetForPoppers}
+          onInteractOutside={keepSheetForPoppers}
+        >
           <SheetHeader><SheetTitle>Add Section</SheetTitle></SheetHeader>
           <div className="flex-1 overflow-y-auto px-6">
             <div className="space-y-4">
