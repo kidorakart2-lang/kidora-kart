@@ -44,6 +44,15 @@ export default function FilterSidebar({ color }: FilterSidebarProps) {
     priceTo: filters.priceTo || 100000,
   });
 
+  // A price in the link (from Shop by price cards) is shown as-is.
+  const query = useSearchParams();
+  const linkMin = Number(query.get("min"));
+  const linkMax = Number(query.get("max"));
+  const linkPrice = Number.isFinite(linkMin) && Number.isFinite(linkMax) && linkMax > 0
+    ? { priceFrom: linkMin, priceTo: linkMax }
+    : null;
+  const shownPrice = linkPrice ?? localPrice;
+
   const handleCheckboxChange = (type: string, value: string) => {
     if (type === "category") {
       dispatch(toggleCategory(value));
@@ -96,13 +105,7 @@ export default function FilterSidebar({ color }: FilterSidebarProps) {
   useEffect(() => {
     // A price in the link (from Shop by price cards) must survive.
     // clearFilters below would wipe it, so skip the reset in that case.
-    const params = new URLSearchParams(window.location.search);
-    const min = Number(params.get("min"));
-    const max = Number(params.get("max"));
-    if (Number.isFinite(min) && Number.isFinite(max) && max > 0) {
-      setLocalPrice({ priceFrom: min, priceTo: max });
-      return;
-    }
+    if (linkPrice) return;
     clearFilters();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathName]);
@@ -246,18 +249,18 @@ export default function FilterSidebar({ color }: FilterSidebarProps) {
                 min={0}
                 max={10000}
                 step={1}
-                value={[localPrice.priceFrom, localPrice.priceTo]}
+                value={[shownPrice.priceFrom, shownPrice.priceTo]}
                 onValueChange={handlePriceChange}
                 className="w-full bg-brand-50"
               />
               <div className="flex justify-between mt-3 text-sm font-medium text-brand-700">
                 <span className="bg-brand-50 px-2 py-1 rounded flex items-center ">
                   <IndianRupee size={16} />
-                  {localPrice.priceFrom.toLocaleString()}
+                  {shownPrice.priceFrom.toLocaleString()}
                 </span>
                 <span className="bg-brand-50 px-2 py-1 rounded flex items-center ">
                   <IndianRupee size={16} />
-                  {localPrice.priceTo.toLocaleString()}
+                  {shownPrice.priceTo.toLocaleString()}
                 </span>
               </div>
             </div>

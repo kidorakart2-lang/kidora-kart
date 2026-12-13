@@ -75,7 +75,10 @@ export default function AccountPage() {
 
   const { data: profile, isLoading } = useUserProfile();
 
-  const [section, setSection] = useState<SectionId>("menu");
+  // The URL is the single source for the open section, so browser back works
+  // and no effect has to copy the tab into state.
+  const section = sectionFromParam(params.get("tab"));
+  const [loadedProfile, setLoadedProfile] = useState<UserDetails | null>(null);
   const [name, setName] = useState("");
   const [gender, setGender] = useState("");
   const [mobile, setMobile] = useState("");
@@ -89,18 +92,16 @@ export default function AccountPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [saving, setSaving] = useState<"profile" | "mobile" | "address" | null>(null);
   const [savedNote, setSavedNote] = useState("");
+  const [showVerify, setShowVerify] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null!);
   const filledPinRef = useRef("");
 
   const lookup = usePincodeLookup(pincode);
 
-  useEffect(() => {
-    setSection(sectionFromParam(params.get("tab")));
-  }, [params]);
-
-  useEffect(() => {
-    if (!profile) return;
-    dispatch(setProfile(profile));
+  // Adjust form state during render when fresh profile data arrives. React
+  // allows this and re-renders before paint, so no effect is needed.
+  if (profile && profile !== loadedProfile) {
+    setLoadedProfile(profile);
     setName(profile.name || "");
     setGender(profile.gender || "");
     setMobile(profile.mobile ? String(profile.mobile) : "");
@@ -110,6 +111,10 @@ export default function AccountPage() {
     setStateName(profile.address?.state || "");
     setPincode(profile.address?.pincode ? String(profile.address.pincode) : "");
     setInstructions(profile.address?.instructions || "");
+  }
+
+  useEffect(() => {
+    if (profile) dispatch(setProfile(profile));
   }, [profile, dispatch]);
 
   useEffect(() => {
@@ -131,12 +136,10 @@ export default function AccountPage() {
 
   function openSection(id: SectionLink) {
     setSavedNote("");
-    setSection(id);
     router.replace(`/profile?tab=${id}`, { scroll: false });
   }
 
   function backToMenu() {
-    setSection("menu");
     router.replace("/profile", { scroll: false });
   }
 
@@ -254,7 +257,7 @@ export default function AccountPage() {
 
   const showGender = gender || "male";
   const addressLine = [street, area, city, stateName, pincode].filter(Boolean).join(", ");
-  const verified = Boolean(profile.verifiedPhone);
+  const mobileVerified = Boolean(profile.verifiedPhone);
 
   function saveBar(which: "profile" | "mobile" | "address", label: string) {
     return (
@@ -367,62 +370,97 @@ export default function AccountPage() {
     </form>
   );
 
+  const savedMobile = profile.mobile ? String(profile.mobile) : "";
+
   const mobilePanel = (
     <div className="space-y-6">
       {backButton()}
       <div>
         <h2 className="display-heading text-xl">Mobile number</h2>
-        <p className="mt-1 text-sm text-[var(--brand-ink)]/65">This is the number you use to sign in.</p>
+        <p className="mt-1 text-sm text-[var(--brand-ink)]/65">
+          One number for your account. This is also your WhatsApp sign-in number.
+        </p>
       </div>
 
-      {verified && (
-        <div className="rounded-lg border border-[var(--brand-gold)]/30 bg-[var(--brand-cream)]/70 p-4">
-          <p className="flex flex-wrap items-center gap-2 text-lg font-medium text-[var(--brand-ink)]">
-            +91 {mobile || String(profile.mobile || "")}
-            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--brand-gold)]/40 bg-white px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] text-[var(--brand-plum)]">
-              <BadgeCheck size={12} aria-hidden="true" /> Verified
-            </span>
-          </p>
-          <p className="mt-2 text-sm text-[var(--brand-ink)]/70">
-            A verified number stays locked here. It protects your sign-in. Contact support if you need a new number.
-          </p>
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--brand-gold)]/30 bg-[var(--brand-cream)]/70 p-4">
+        <p className="text-lg font-medium text-[var(--brand-ink)]">
+          {savedMobile ? `+91 ${savedMobile}` : "No number saved yet"}
+        </p>
+        {mobileVerified ? (
+          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--brand-gold)]/40 bg-white px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] text-[var(--brand-plum)]">
+            <BadgeCheck size={12} aria-hidden="true" /> Verified
+          </span>
+        ) : (
+          <span className="inline-flex items-center rounded-full border border-[var(--brand-mauve)]/40 bg-white px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] text-[var(--brand-mauve)]">
+            Not verified yet
+          </span>
+        )}
+      </div>
 
-      {!verified && (
-        <form onSubmit={saveMobile} className="space-y-5">
-          <div className="space-y-2">
-            <Label htmlFor="mobile-number" className={labelCls}>Mobile number</Label>
-            <div className="flex items-center gap-2">
-              <span aria-hidden="true" className="text-sm text-[var(--brand-ink)]/60">+91</span>
-              <Input
-                id="mobile-number"
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel-national"
-                maxLength={10}
-                value={mobile}
-                onChange={(e) => setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                placeholder="Enter mobile number"
-                className={inputCls}
-              />
+      {mobileVerified ? (
+        <p className="text-sm text-[var(--brand-ink)]/70">
+          This verified number is locked here. It protects your sign-in. Contact support if you need a new number.
+        </p>
+      ) : (
+        <>
+          <form onSubmit={saveMobile} className="space-y-5">
+            <div className="space-y-2">
+              <Label htmlFor="mobile-number" className={labelCls}>Mobile number</Label>
+              <div className="flex items-center gap-2">
+                <span aria-hidden="true" className="text-sm text-[var(--brand-ink)]/60">+91</span>
+                <Input
+                  id="mobile-number"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  maxLength={10}
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  placeholder="Enter mobile number"
+                  className={inputCls}
+                />
+              </div>
+              <p className="text-[12px] text-[var(--brand-ink)]/60">
+                You can save a number without a code. Verify it later to use it for sign-in.
+              </p>
             </div>
-            <p className="text-[12px] text-[var(--brand-ink)]/60">Enter 10 digits. This number is not verified yet.</p>
-          </div>
-          {saveBar("mobile", "Save mobile number")}
-        </form>
-      )}
+            {saveBar("mobile", "Save mobile number")}
+          </form>
 
-      {!verified && (
-        <details className="rounded-lg border border-[var(--brand-gold)]/25 p-4">
-          <summary className="min-h-11 cursor-pointer py-2 font-medium">Link a WhatsApp number</summary>
-          <div className="mt-3">
-            <p className="mb-3 text-sm text-[var(--brand-ink)]/70">
-              Link WhatsApp to verify this number and sign in with it later.
-            </p>
-            <WhatsAppSignIn purpose="link" initialPhone={mobile} onComplete={() => toast.success("Mobile number linked")} />
+          <div className="space-y-3 rounded-lg border border-[var(--brand-gold)]/25 p-4">
+            <div>
+              <p className="font-medium text-[var(--brand-ink)]">Verify this number</p>
+              <p className="mt-1 text-sm text-[var(--brand-ink)]/65">
+                {savedMobile
+                  ? `We will send a one-time code on WhatsApp to +91 ${savedMobile}.`
+                  : "Save a number first, then verify it."}
+              </p>
+            </div>
+            {savedMobile && !showVerify && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowVerify(true)}
+                className="min-h-11 w-full rounded-full border-[var(--brand-gold)]/45 text-[11px] uppercase tracking-[0.16em] text-[var(--brand-plum)] sm:w-auto sm:px-6"
+              >
+                Verify now
+              </Button>
+            )}
+            {savedMobile && showVerify && (
+              <WhatsAppSignIn
+                key={savedMobile}
+                purpose="link"
+                initialPhone={savedMobile}
+                onComplete={() => {
+                  setShowVerify(false);
+                  setSavedNote("Number verified.");
+                  toast.success("Mobile number verified");
+                  void queryClient.invalidateQueries({ queryKey: userKeys.profile() });
+                }}
+              />
+            )}
           </div>
-        </details>
+        </>
       )}
     </div>
   );
@@ -552,7 +590,7 @@ export default function AccountPage() {
             <h1 className="display-heading truncate text-xl sm:text-2xl">{profile.name || "My account"}</h1>
             <p className="truncate text-[12.5px] text-[var(--brand-ink)]/65">
               {profile.email || (mobile ? `+91 ${mobile}` : "")}
-              {verified && <span className="ml-2 font-medium text-[var(--brand-plum)]">Mobile verified</span>}
+              {mobileVerified && <span className="ml-2 font-medium text-[var(--brand-plum)]">Mobile verified</span>}
             </p>
           </div>
           <button
@@ -565,7 +603,7 @@ export default function AccountPage() {
           </button>
         </div>
 
-        {profile.verifiedPhone && !profile.email && (
+        {mobileVerified && !profile.email && (
           <aside className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--brand-gold)]/30 bg-[var(--brand-cream)] p-5">
             <div>
               <h2 className="display-heading text-lg">Add your Gmail to secure your account</h2>

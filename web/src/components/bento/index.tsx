@@ -1,6 +1,5 @@
 "use client";
 
-import { Grid3X3, Sparkles } from "lucide-react";
 import { BentoCell } from "./BentoCell";
 import FeaturedLargeLayout from "./FeaturedLargeLayout";
 import FeaturedWideLayout from "./FeaturedWideLayout";
@@ -39,34 +38,21 @@ export default function BentoGridSection({
   };
 
   return (
-    <section className="w-full py-8 md:py-12">
+    <section className="w-full bg-white py-9 lg:py-12">
       <div className="section-container">
-        {heading && (
-          <div className="text-center mb-10">
-            <div className="flex items-center justify-center gap-3 mb-3">
-              <Sparkles className="w-5 h-5" style={{ color: "var(--brand-primary)" }} />
-              <h2 className="section-heading">{heading}</h2>
-              <Sparkles className="w-5 h-5" style={{ color: "var(--brand-primary)" }} />
-            </div>
-            <div className="flex items-center justify-center gap-2">
-              <div
-                className="w-12 h-0.5"
-                style={{ backgroundImage: "linear-gradient(to right, transparent, var(--brand-primary))" }}
-              />
-              <div
-                className="w-8 h-1.5 rounded-full"
-                style={{
-                  backgroundColor: "var(--brand-primary)",
-                  boxShadow: "0 4px 6px -1px color-mix(in srgb, var(--brand-primary) 30%, transparent)",
-                }}
-              />
-              <div
-                className="w-12 h-0.5"
-                style={{ backgroundImage: "linear-gradient(to left, transparent, var(--brand-primary))" }}
-              />
-            </div>
-          </div>
-        )}
+        <div className="mb-7 text-center lg:mb-9">
+          <p className="eyebrow mb-4">
+            <span className="mr-2">✦</span>
+            Curated edits
+          </p>
+          <h2 className="display-heading text-3xl sm:text-4xl lg:text-[2.75rem]">
+            {heading || (
+              <>
+                Pieces that <span className="accent-italic">belong together.</span>
+              </>
+            )}
+          </h2>
+        </div>
         {renderLayout()}
       </div>
     </section>

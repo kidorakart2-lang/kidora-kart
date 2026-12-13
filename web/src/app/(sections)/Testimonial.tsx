@@ -120,25 +120,26 @@ const Testimonial = ({ data }: { data: TestimonialItem[] | null | undefined }) =
           </Swiper>
         )}
 
-        {/* Dots left, arrows right — mirrors the reference's slider chrome */}
-        <div className="mt-7 flex items-center justify-between">
+        {/* Dots centered under the card, arrows at the right. Both stay visible. */}
+        <div className="relative mt-7 flex min-h-9 items-center justify-center">
           <div className="flex items-center gap-2">
             {data.map((_, i) => (
               <button
                 key={i}
                 type="button"
                 aria-label={`Go to testimonial ${i + 1}`}
+                aria-current={activeIndex === i ? "true" : undefined}
                 onClick={() => swiperRef.current?.slideToLoop?.(i)}
                 className={`h-1.5 rounded-full transition-all duration-300 ${
                   activeIndex === i
                     ? "w-8 bg-[var(--brand-plum)]"
-                    : "w-5 bg-[var(--brand-rose)]"
+                    : "w-5 bg-[var(--brand-plum)]/25 hover:bg-[var(--brand-plum)]/45"
                 }`}
               />
             ))}
           </div>
 
-          <div className="flex items-center gap-2.5 text-[var(--brand-plum)]">
+          <div className="absolute right-0 flex items-center gap-2.5 text-[var(--brand-plum)]">
             <button
               type="button"
               className="rail-arrow"

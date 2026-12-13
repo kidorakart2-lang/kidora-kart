@@ -49,8 +49,13 @@ export default function ShopByPrice({ heading, bands }: { heading?: string; band
           {items.map((item, index) => {
             // Second card is the featured one — the reference's deep rose panel.
             const featured = index === 1;
-            const priceText = item.label.startsWith("₹") ? item.label : `₹${item.label}`;
-            const eyebrow = item.priceFrom <= 0 ? "Under" : "Price";
+            // Build the text from the numbers so a saved label can never
+            // repeat the rupee sign or the word "Under".
+            const money = (value: number) => `₹${value.toLocaleString("en-IN")}`;
+            const priceText = item.priceFrom <= 0
+              ? money(item.priceTo)
+              : `${money(item.priceFrom)} – ${money(item.priceTo)}`;
+            const eyebrow = item.priceFrom <= 0 ? "Under" : "Between";
             const href = `${categoryHref}${categoryHref.includes("?") ? "&" : "?"}min=${item.priceFrom}&max=${item.priceTo}`;
 
             return (
@@ -70,7 +75,7 @@ export default function ShopByPrice({ heading, bands }: { heading?: string; band
                     {eyebrow}
                   </p>
                   <p
-                    className={`font-semibold mt-2 text-3xl sm:text-[2.1rem] ${
+                    className={`font-semibold mt-2 text-2xl sm:text-[1.75rem] ${
                       featured ? "text-white" : "text-[var(--brand-ink)]"
                     }`}
                   >

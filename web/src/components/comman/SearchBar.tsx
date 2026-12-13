@@ -64,12 +64,10 @@ export const SearchBar = ({ className, inputId, formClassName }: SearchBarProps)
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const form = e.currentTarget;
-    const formElements = form.elements as HTMLFormControlsCollection & {
-      search: HTMLInputElement;
-    };
-    const searchValue = formElements.search.value;
-    router.push(`/category/shop-by-category?q=${searchValue}`);
+    // Read the text from the form's input directly. The input has no `name`,
+    // so looking it up as a named form control returns undefined.
+    const searchValue = (e.currentTarget.querySelector("input")?.value ?? "").trim();
+    router.push(`/category/shop-by-category?q=${encodeURIComponent(searchValue)}`);
   };
   const suggestionVariants: Variants = {
     open: {

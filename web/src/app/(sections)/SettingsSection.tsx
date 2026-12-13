@@ -21,7 +21,6 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import LoadingOverlay from "@/components/comman/LoadingOverlay";
-import WhatsAppSignIn from "@/components/comman/WhatsAppSignIn";
 import GoogleLoginBtn from "@/components/comman/GoogleLoginBtn";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -103,14 +102,6 @@ export default function SettingsSection({ data }: { data: UserDetails }) {
       {/* Security Section */}
       <div className="space-y-6">
         <h3 className="mb-4 text-[10px] uppercase tracking-[0.2em] text-[var(--brand-ink)]/65">Security</h3>
-        {!data.verifiedPhone && (
-          <details className="rounded-lg border border-[var(--brand-gold)]/25 p-4">
-            <summary className="cursor-pointer font-medium">Link a WhatsApp number</summary>
-            <div className="mt-4">
-              <WhatsAppSignIn purpose="link" initialPhone={data.mobile} onComplete={() => toast.success("Mobile number linked")} />
-            </div>
-          </details>
-        )}
         {data.hasGoogleSignIn ? (
           <p role="status" className="flex items-center gap-2 text-sm text-[var(--brand-plum)]"><CheckCircle size={16} />Google sign-in connected</p>
         ) : data.email && /@(?:gmail|googlemail)\.com$/i.test(data.email) ? (

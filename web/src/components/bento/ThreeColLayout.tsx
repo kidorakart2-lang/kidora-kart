@@ -11,7 +11,7 @@ export default function ThreeColLayout({ cells }: ThreeColLayoutProps) {
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
       {cells.slice(0, 3).map((cell, i) => (
         <CellLink key={i} cell={cell}>
-          <BentoCellContent cell={cell} className="h-[200px] md:h-[250px]" />
+          <BentoCellContent cell={cell} className="h-[240px] md:h-[280px]" />
         </CellLink>
       ))}
     </div>

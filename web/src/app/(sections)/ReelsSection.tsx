@@ -79,7 +79,7 @@ export default function ReelsSection({
 
 function ReelCard({ reel }: { reel: ReelItem }) {
   return (
-    <span className="relative block aspect-[9/16] w-full overflow-hidden rounded-xl bg-black/40">
+    <span className="relative block h-[280px] w-full overflow-hidden rounded-xl bg-black/40 sm:h-[320px] lg:h-[360px]">
       {reel.poster ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
