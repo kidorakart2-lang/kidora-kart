@@ -39,8 +39,8 @@ export default function CategorySectionConfigForm({ config, onChange }: Props) {
   const style = (config.style as Style) || "medallion"
   const source = (config.source as "catalog" | "custom") || "catalog"
   const catalogLevel = (config.catalogLevel as "category" | "subcategory") || "category"
-  const selectedIds = (config.categorySelectedIds as string[]) || []
-  const picked = (config.categoryItems as PickedItem[]) || []
+  const picked = (config.categoryItems ?? config.picked ?? []) as PickedItem[]
+  const selectedIds = config.categorySelectedIds ?? picked.map((item) => item._id).filter(Boolean)
 
   // Save the ids and the picked rows together in one change. Two separate
   // callbacks used to overwrite each other, so a click never looked selected.
@@ -59,7 +59,7 @@ export default function CategorySectionConfigForm({ config, onChange }: Props) {
         slug: (catalog?.slug as string) || existing?.slug,
       }
     })
-    onChange({ ...config, categorySelectedIds: ids, categoryItems: items })
+    onChange({ ...config, categorySelectedIds: ids, categoryItems: items, picked: items })
   }
 
   return (

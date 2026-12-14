@@ -52,14 +52,13 @@ export async function getHomeSections(): Promise<HomeSection[]> {
   cacheLife("homepage");
   cacheTag(TAG_HOMEPAGE);
 
-  try {
-    const res = await serverFetch("/api/website/home-page", { timeout: 5000 });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return (data._data?.sections ?? []) as HomeSection[];
-  } catch {
-    return [];
+  const res = await serverFetch("/api/website/home-page", { timeout: 8000 });
+  if (!res.ok) throw new Error("The homepage configuration could not be loaded");
+  const data = await res.json();
+  if (data._status !== true || !Array.isArray(data._data?.sections)) {
+    throw new Error("Invalid homepage configuration response");
   }
+  return data._data.sections as HomeSection[];
 }
 
 // ── Banners ────────────────────────────────────────────────────────────

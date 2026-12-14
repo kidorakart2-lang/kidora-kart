@@ -288,7 +288,8 @@ function validateSectionConfig(
 
 export const get = async (_req: Request, res: Response): Promise<void> => {
   try {
-    let page = await homePage.findOne();
+    res.setHeader("Cache-Control", "no-store");
+    let page = await homePage.findOne().select("+revisions");
     if (!page) {
       page = await homePage.create({ sections: [], version: 1 });
     }
@@ -300,13 +301,26 @@ export const get = async (_req: Request, res: Response): Promise<void> => {
 
 export const update = async (req: Request, res: Response): Promise<void> => {
   try {
-    const sections = (req.body.sections ?? []) as Record<string, unknown>[];
+    if (!Array.isArray(req.body.sections) || !Number.isSafeInteger(req.body.version) || req.body.version < 1) {
+      fail(res, "Sections and the loaded page version are required. Reload the editor and try again.", 400);
+      return;
+    }
+    const sections = req.body.sections as Record<string, unknown>[];
+    if (sections.some((section) => !section || typeof section !== "object" || Array.isArray(section))) {
+      fail(res, "Every section must be an object", 400);
+      return;
+    }
+    const current = await homePage.findOne();
+    if (!current || current.version !== req.body.version) {
+      fail(res, "A newer homepage was saved. Your changes are preserved locally. Load the latest saved layout before saving again.", 409);
+      return;
+    }
 
     // Strip client-generated local IDs (_id: "local_xxx") so Mongoose doesn't
     // try to cast them to ObjectId. Existing sections with real MongoDB ObjectId
     // values (12/24 hex strings) are kept as-is.
-    const cleanedSections = sections.map((s) => {
-      const sec = { ...s } as Record<string, unknown>;
+    const cleanedSections = sections.map((s, index) => {
+      const sec = { ...s, order: index } as Record<string, unknown>;
       if (typeof sec._id === "string" && (sec._id as string).startsWith("local_")) {
         delete sec._id;
       }
@@ -324,14 +338,21 @@ export const update = async (req: Request, res: Response): Promise<void> => {
     }
 
     const page = await homePage.findOneAndUpdate(
-      {},
-      { $set: { sections: cleanedSections }, $inc: { version: 1 } },
-      { new: true, upsert: true },
+      { _id: current._id, version: current.version },
+      {
+        $set: { sections: cleanedSections }, $inc: { version: 1 },
+        $push: { revisions: { $each: [{ version: current.version, savedAt: current.updatedAt ?? new Date(), sections: current.sections }], $slice: -10 } },
+      },
+      { new: true, runValidators: true },
     );
+    if (!page) {
+      fail(res, "A newer homepage was saved while saving. Your local changes have been preserved. Load the latest layout.", 409);
+      return;
+    }
     cache.del(CACHE_KEY);
-    await invalidateStorefront(["homepage"]);
+    const refresh = await invalidateStorefront(["homepage"]);
     const sectionCount = page?.sections?.length ?? 0;
-    success(res, page, `Home page updated successfully with ${sectionCount} section${sectionCount !== 1 ? "s" : ""}`);
+    success(res, page, `Home page updated successfully with ${sectionCount} section${sectionCount !== 1 ? "s" : ""}`, 200, { refresh });
   } catch (err) {
     fail(res, "Failed to update home page. Please try again.", 500);
   }

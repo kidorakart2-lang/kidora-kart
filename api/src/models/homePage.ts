@@ -41,6 +41,15 @@ const homePageSchema = new Schema(
   {
     sections: { type: [homeSectionSchema], default: [] },
     version: { type: Number, default: 1 },
+    revisions: {
+      type: [new Schema({
+        version: { type: Number, required: true },
+        savedAt: { type: Date, required: true },
+        sections: { type: [homeSectionSchema], default: [] },
+      }, { _id: false })],
+      default: [],
+      select: false,
+    },
   },
   { timestamps: true },
 );

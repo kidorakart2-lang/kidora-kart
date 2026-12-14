@@ -35,12 +35,29 @@
  *   put:
  *     tags: [Admin - Home Page]
  *     summary: Update home page configuration
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [sections, version]
+ *             properties:
+ *               version:
+ *                 type: integer
+ *                 description: Version returned by the last GET. Stale saves return 409.
+ *               sections:
+ *                 type: array
+ *                 items:
+ *                   type: object
  *     security:
  *       - BearerAuth: []
  *       - CookieAuth: []
  *     responses:
  *       200:
  *         description: Home page updated
+ *       409:
+ *         description: A newer layout exists. Reload before saving. Previous layouts are retained in the admin GET revisions field.
  *       401:
  *         description: Not authorized
  *         content:

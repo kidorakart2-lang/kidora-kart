@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { api, ApiClientError } from "@/lib/api"
 import {
@@ -34,7 +34,7 @@ import {
   SheetFooter,
   SheetClose,
 } from "@/components/ui/sheet"
-import { Plus, Save, Loader2, Monitor, LayoutGrid, TriangleAlert } from "lucide-react"
+import { Plus, Save, Loader2, Monitor, LayoutGrid } from "lucide-react"
 
 import type { HomeSection, SectionConfig } from "./types"
 import { SECTION_TYPES, getTypeMeta } from "./constants"
@@ -54,22 +54,46 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { invalidateCache } from "@/lib/invalidate-cache"
+import { normalizeHomeSection } from "@homepage"
 
 const STORAGE_KEY = "home-page-draft"
 
-function saveDraft(sections: HomeSection[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(sections))
-  } catch { /* quota exceeded — silently ignore */ }
+interface HomePageData {
+  _id: string
+  sections: HomeSection[]
+  version: number
+  revisions?: { version: number; savedAt: string; sections: HomeSection[] }[]
 }
 
-function loadDraft(): HomeSection[] | null {
+interface Draft {
+  sections: HomeSection[]
+  pageId?: string
+  baseVersion?: number
+  savedAt?: string
+}
+
+function saveDraft(draft: Draft): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(draft))
+  } catch { /* Keep editing when local storage is full. */ }
+}
+
+function loadDraft(): Draft | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as HomeSection[]) : null
+    if (!raw) return null
+    const value = JSON.parse(raw)
+    const draft: Draft = Array.isArray(value) ? { sections: value } : value
+    return Array.isArray(draft?.sections) && draft.sections.every((section) => section && typeof section.type === "string") ? draft : null
   } catch {
     return null
   }
+}
+
+function editableSections(sections: HomeSection[]): HomeSection[] {
+  return [...sections].sort((a, b) => a.order - b.order).map((section, order) => ({
+    ...section, ...normalizeHomeSection(section.type, section.config), order,
+  }))
 }
 
 function clearDraft(): void {
@@ -82,12 +106,12 @@ function generateObjectId(): string {
   return `local_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
 }
 
-function fetchSections(): Promise<{ sections: HomeSection[] }> {
-  return api.get<{ sections: HomeSection[] }>("/api/admin/home-page");
+function fetchSections(): Promise<HomePageData> {
+  return api.get<HomePageData>("/api/admin/home-page")
 }
 
-function saveSections(sections: HomeSection[]) {
-  return api.put("/api/admin/home-page", { sections });
+function saveSections(input: { sections: HomeSection[]; version: number }) {
+  return api.put<HomePageData>("/api/admin/home-page", input)
 }
 
 export default function HomePagePage() {
@@ -97,9 +121,9 @@ export default function HomePagePage() {
   const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [addDialogOpen, setAddDialogOpen] = useState(false)
   const [editingSection, setEditingSection] = useState<HomeSection | null>(null)
-  const [editType, setEditType] = useState<string>("banner")
+  const [editType, setEditType] = useState<string>("banner-section")
   const [editConfig, setEditConfig] = useState<SectionConfig>({})
-  const [addType, setAddType] = useState<string>("round-categories")
+  const [addType, setAddType] = useState<string>("category-section")
   const [addConfig, setAddConfig] = useState<SectionConfig>({})
   const [previewOpen, setPreviewOpen] = useState(false)
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "tablet" | "mobile">("desktop")
@@ -109,68 +133,60 @@ export default function HomePagePage() {
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const { toast } = useToast()
   const queryClient = useQueryClient()
-  const isInitialEditTypeRef = useRef(true)
+  const initialized = useRef(false)
+  const [baseVersion, setBaseVersion] = useState(0)
+  const pageId = useRef("")
+  const [recoveryDraft, setRecoveryDraft] = useState<Draft | null>(null)
+  const [revisionToRestore, setRevisionToRestore] = useState("")
+  const [conflict, setConflict] = useState(false)
 
   // ── React Query ──
-  const { isLoading, isError, error, refetch } = useQuery({
+  const { data: pageData, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: ["home-page-sections"],
-    queryFn: async () => {
-      const response = await fetchSections();
-      const serverSections = (response?.sections ?? []) as HomeSection[];
-      const sorted = serverSections.sort((a: HomeSection, b: HomeSection) => a.order - b.order);
+    queryFn: fetchSections,
+    refetchOnWindowFocus: false,
+    staleTime: 0,
+  })
 
-      // Restore draft from localStorage if it exists
-      const draft = loadDraft()
-      if (draft && draft.length > 0) {
-        setSections(draft)
-        setHasUnsaved(true)
-        return draft
-      }
-
-      setSections(sorted)
-      return sorted;
-    },
-    staleTime: 5 * 60 * 1000,
-  });
+  useEffect(() => {
+    if (!pageData || isFetching || initialized.current) return
+    initialized.current = true
+    setBaseVersion(pageData.version)
+    pageId.current = pageData._id
+    setSections(editableSections(pageData.sections))
+    setRecoveryDraft(loadDraft())
+  }, [pageData, isFetching])
 
   const saveMutation = useMutation({
     mutationFn: saveSections,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["home-page-sections"] });
-      invalidateCache(["homepage"]);
+    onSuccess: (saved) => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
       clearDraft()
+      setRecoveryDraft(null)
+      setBaseVersion(saved.version)
+      pageId.current = saved._id
+      setSections(editableSections(saved.sections))
       setHasUnsaved(false)
-      toast({ title: "Home page saved successfully!" });
+      setConflict(false)
+      queryClient.setQueryData(["home-page-sections"], saved)
+      void invalidateCache(["homepage"])
+      toast({ title: "Home page saved successfully!" })
+      void queryClient.invalidateQueries({ queryKey: ["home-page-sections"] })
     },
     onError: (error: Error) => {
-      toast({ title: error instanceof ApiClientError ? error.message : "Request failed", variant: "destructive" });
+      if (error instanceof ApiClientError && error.status === 409) setConflict(true)
+      toast({ title: error instanceof ApiClientError ? error.message : "Request failed", variant: "destructive" })
     },
     onSettled: () => setSaving(false),
-  });
+  })
 
-  // ── Edit type tracking: reset config when section type changes ──
-  useEffect(() => {
-    if (!editDialogOpen || !editingSection) return;
-    if (isInitialEditTypeRef.current) { isInitialEditTypeRef.current = false; return; }
-    const meta = getTypeMeta(editType);
-    setEditConfig({ ...meta.defaults.config });
-  }, [editType, editDialogOpen, editingSection]);
-
-  // ── Add type tracking: reset config when section type changes ──
-  useEffect(() => {
-    if (!addDialogOpen) return;
-    const meta = getTypeMeta(addType);
-    setAddConfig({ ...meta.defaults.config });
-  }, [addType, addDialogOpen]);
-
-  // ── Debounced auto-save to localStorage (500ms after last change) with flash indicator ──
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     if (!hasUnsaved) return
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
     saveTimerRef.current = setTimeout(() => {
-      saveDraft(sections)
+      saveDraft({ sections, pageId: pageId.current, baseVersion: baseVersion, savedAt: new Date().toISOString() })
       // Flash auto-saved indicator
       setShowAutoSaved(true)
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
@@ -180,18 +196,19 @@ export default function HomePagePage() {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
     }
-  }, [sections, hasUnsaved])
+  }, [sections, hasUnsaved, baseVersion])
 
   // ── Warn on page leave when there are unsaved changes ──
   useEffect(() => {
     if (!hasUnsaved) return
     const handler = (e: BeforeUnloadEvent) => {
+      saveDraft({ sections, pageId: pageId.current, baseVersion: baseVersion, savedAt: new Date().toISOString() })
       e.preventDefault()
       e.returnValue = ""
     }
     window.addEventListener("beforeunload", handler)
     return () => window.removeEventListener("beforeunload", handler)
-  }, [hasUnsaved])
+  }, [hasUnsaved, sections, baseVersion])
 
   // Select menus, popovers and item pickers render in a portal outside the
   // sheet. Radix treats those clicks and focus moves as "outside", which used
@@ -208,7 +225,7 @@ export default function HomePagePage() {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
   const withDraft = (fn: (prev: HomeSection[]) => HomeSection[]) => {
-    setSections(fn)
+    setSections((prev) => fn(prev).map((section, order) => ({ ...section, order })))
     setHasUnsaved(true)
   }
 
@@ -234,7 +251,6 @@ export default function HomePagePage() {
     setEditType(section.type);
     setEditConfig({ ...section.config });
     setEditDialogOpen(true);
-    isInitialEditTypeRef.current = true;
   };
 
   const handleSaveEdit = () => {
@@ -252,7 +268,7 @@ export default function HomePagePage() {
     const newSection: HomeSection = { _id: generateObjectId(), type: addType, config: { ...meta.defaults.config, ...addConfig }, order: maxOrder + 1 };
     withDraft((prev) => [...prev, newSection])
     setAddDialogOpen(false);
-    setAddType("round-categories");
+    setAddType("category-section");
     setAddConfig({});
   };
 
@@ -264,8 +280,12 @@ export default function HomePagePage() {
   const handleSaveAll = async () => {
     const cfg = (s: HomeSection) => (s.config ?? {}) as SectionConfig
 
-    const emptyBanners = sections.filter((s) => s.type === "banner" && !cfg(s).selectedBannerIds?.length)
-    const emptyCategoryGrids = sections.filter((s) => s.type === "category-grid" && !cfg(s).categorySelectedIds?.length)
+    const emptyBanners = sections.filter((s) => s.type === "banner-section" && cfg(s).mode === "single" && !cfg(s).selectedBannerIds?.length && !cfg(s).image)
+    const emptyCategoryGrids = sections.filter((s) => s.type === "category-section" && cfg(s).source === "custom" && !cfg(s).categoryItems?.length)
+    const emptyProductSources = sections.filter((s) => s.type === "product-section" && (
+      ((cfg(s).source === "category" || cfg(s).source === "subcategory") && !cfg(s).categorySlug?.trim()) ||
+      (cfg(s).source === "search" && !cfg(s).searchTerms?.trim())
+    ))
     const emptyPromoBanners = sections.filter((s) => s.type === "promo-banner" && !cfg(s).selectedBannerId && !cfg(s).bannerImage)
     const emptyVideos = sections.filter((s) => s.type === "video" && !cfg(s).videoUrl)
     const emptyBentoGrids = sections.filter(
@@ -278,6 +298,7 @@ export default function HomePagePage() {
     const issues: { type: string; count: number; label: string }[] = []
     if (emptyBanners.length) issues.push({ type: "banner", count: emptyBanners.length, label: "banner" })
     if (emptyCategoryGrids.length) issues.push({ type: "category-grid", count: emptyCategoryGrids.length, label: "category cards" })
+    if (emptyProductSources.length) issues.push({ type: "product-section", count: emptyProductSources.length, label: "product source" })
     if (emptyPromoBanners.length) issues.push({ type: "promo-banner", count: emptyPromoBanners.length, label: "promo banner" })
     if (emptyVideos.length) issues.push({ type: "video", count: emptyVideos.length, label: "video" })
     if (emptyBentoGrids.length) issues.push({ type: "bento-grid", count: emptyBentoGrids.length, label: "bento grid" })
@@ -295,7 +316,7 @@ export default function HomePagePage() {
 
     setSaving(true)
     const ordered = sections.map((s, i) => ({ ...s, order: i }))
-    saveMutation.mutate(ordered)
+    saveMutation.mutate({ sections: ordered, version: baseVersion })
   };
 
   if (isLoading) {
@@ -309,7 +330,7 @@ export default function HomePagePage() {
     );
   }
 
-  if (isError) {
+  if (isError && !pageData) {
     return (
       <div className="p-6 space-y-6">
         <ErrorState
@@ -322,14 +343,14 @@ export default function HomePagePage() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-6 space-y-6" inert={saving || undefined}>
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Home Page Sections</h1>
           <p className="text-muted-foreground mt-1">Drag to reorder sections. Click Save All to persist changes.</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button onClick={() => setAddDialogOpen(true)} variant="outline"><Plus className="h-4 w-4 mr-2" />Add Section</Button>
+          <Button onClick={() => { setAddConfig(structuredClone(getTypeMeta(addType).defaults.config)); setAddDialogOpen(true) }} variant="outline"><Plus className="h-4 w-4 mr-2" />Add Section</Button>
           <Button variant="secondary" onClick={() => setPreviewOpen(true)}><Monitor className="h-4 w-4 mr-2" />Preview</Button>
           <Button variant="outline" disabled={refreshing} onClick={async () => {
             setRefreshing(true)
@@ -338,12 +359,61 @@ export default function HomePagePage() {
               if (result.success) toast({ title: "Storefront refreshed" })
             } finally { setRefreshing(false) }
           }}>{refreshing ? "Refreshing…" : "Refresh storefront"}</Button>
-          <Button onClick={handleSaveAll} disabled={saving || saveMutation.isPending}>
+          <Button onClick={handleSaveAll} disabled={saving || saveMutation.isPending || !baseVersion || conflict}>
             {saving || saveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
             Save All
           </Button>
         </div>
       </div>
+
+      {recoveryDraft && (
+        <div className="rounded-lg border p-4 space-y-2" role="status">
+          <p className="text-sm">An unpublished draft is available on this device{recoveryDraft.savedAt ? ` from ${new Date(recoveryDraft.savedAt).toLocaleString()}` : ""}.
+            {recoveryDraft.baseVersion !== baseVersion ? " It was based on an older or unknown saved layout." : ""}
+          </p>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => {
+              withDraft(() => editableSections(recoveryDraft.sections))
+              setRecoveryDraft(null)
+            }}>Restore draft for review</Button>
+            <Button variant="ghost" onClick={() => { clearDraft(); setRecoveryDraft(null) }}>Discard draft</Button>
+          </div>
+        </div>
+      )}
+
+      {conflict && (
+        <div className="rounded-lg border border-destructive p-4 space-y-2" role="alert">
+          <p className="text-sm">A newer layout is published. Your edits are saved on this device. Load the latest version before making more changes.</p>
+          <Button variant="outline" onClick={async () => {
+            const latest = await refetch()
+            if (!latest.data || latest.isError) return
+            saveDraft({ sections, pageId: pageId.current, baseVersion: baseVersion, savedAt: new Date().toISOString() })
+            setRecoveryDraft(loadDraft())
+            setBaseVersion(latest.data.version)
+            setSections(editableSections(latest.data.sections))
+            setHasUnsaved(false)
+            setConflict(false)
+          }}>Load latest saved layout</Button>
+        </div>
+      )}
+
+      {!!pageData?.revisions?.length && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Label htmlFor="saved-home-layout">Previous saved layouts</Label>
+          <select id="saved-home-layout" className="rounded-md border bg-background p-2 text-sm" value={revisionToRestore} onChange={(event) => setRevisionToRestore(event.target.value)}>
+            <option value="">Choose a saved version</option>
+            {[...pageData.revisions].reverse().map((revision) => (
+              <option key={revision.version} value={revision.version}>Version {revision.version} / {new Date(revision.savedAt).toLocaleString()}</option>
+            ))}
+          </select>
+          <Button variant="outline" disabled={!revisionToRestore || conflict} onClick={() => {
+            const revision = pageData.revisions?.find((item) => String(item.version) === revisionToRestore)
+            if (!revision) return
+            withDraft(() => editableSections(revision.sections))
+            toast({ title: "Previous layout loaded for review. Save All to publish it." })
+          }}>Load for review</Button>
+        </div>
+      )}
 
       <div className="flex items-center gap-3 flex-wrap">
         <UnsavedIndicator hasUnsaved={hasUnsaved} />
@@ -352,7 +422,7 @@ export default function HomePagePage() {
             <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="20 6 9 17 4 12" />
             </svg>
-            Auto-saved
+            Draft saved on this device
           </div>
         )}
       </div>
@@ -389,7 +459,10 @@ export default function HomePagePage() {
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label>Section Type</Label>
-                <Select value={editType} onValueChange={setEditType}>
+                <Select value={editType} onValueChange={(type) => {
+                  setEditType(type)
+                  setEditConfig(structuredClone(getTypeMeta(type).defaults.config))
+                }}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>{SECTION_TYPES.map((t) => (<SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>))}</SelectContent>
                 </Select>
@@ -429,7 +502,7 @@ export default function HomePagePage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <Sheet open={addDialogOpen} onOpenChange={(open) => { if (!open) { setAddDialogOpen(false); setAddType("round-categories"); setAddConfig({}); } }} modal={false}>
+      <Sheet open={addDialogOpen} onOpenChange={(open) => { if (!open) { setAddDialogOpen(false); setAddType("category-section"); setAddConfig({}); } }} modal={false}>
         <SheetContent
           side="right"
           className="w-full sm:max-w-lg md:max-w-xl lg:max-w-2xl"
@@ -442,7 +515,10 @@ export default function HomePagePage() {
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label>Section Type</Label>
-                <Select value={addType} onValueChange={(v) => setAddType(v)}>
+                <Select value={addType} onValueChange={(type) => {
+                  setAddType(type)
+                  setAddConfig(structuredClone(getTypeMeta(type).defaults.config))
+                }}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>{SECTION_TYPES.map((t) => (<SelectItem key={t.value} value={t.value}><span className="flex items-center gap-2"><t.icon className="h-4 w-4" />{t.label}</span></SelectItem>))}</SelectContent>
                 </Select>

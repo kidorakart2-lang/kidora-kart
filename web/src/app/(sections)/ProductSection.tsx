@@ -35,7 +35,7 @@ const CATALOG_SOURCES: Record<string, string> = {
   "new-arrivals": "new-arrivals",
   "best-sellers": "best-sellers",
   "trending-products": "trending-products",
-  featured: "featured",
+  featured: "new-arrivals",
 };
 
 /**
@@ -94,13 +94,21 @@ export default async function ProductSection({
     if (terms.length === 0) return null;
     const sets = await Promise.all(terms.map((term) => fetchProductsBySearch(term)));
     products = interleave(sets, 8).slice(0, count);
-  } else if ((source === "category" || source === "subcategory") && slug) {
-    products = await fetchCategoryProducts(await withParentPath(slug), count);
+  } else if (source === "category" || source === "subcategory") {
+    if (slug) products = await fetchCategoryProducts(source === "subcategory" ? await withParentPath(slug) : slug, count);
   } else {
     products = await fetchProducts(CATALOG_SOURCES[source] ?? "new-arrivals", count);
   }
 
-  if (!products.length) return null;
+  if (!products.length) return (
+    <section className="bg-white py-9 sm:py-11 lg:py-14">
+      <div className="section-container">
+        {eyebrow && <p className="eyebrow mb-1.5">{eyebrow}</p>}
+        <h2 className="display-heading text-2xl sm:text-3xl lg:text-4xl">{heading || "Collection"}</h2>
+        <p className="mt-4 text-sm text-muted-foreground">New pieces are coming to this collection. Explore our other collections in the meantime.</p>
+      </div>
+    </section>
+  );
 
   const viewAll = viewAllHref ?? (slug ? `/category/${slug}` : "/category/shop-by-category");
 

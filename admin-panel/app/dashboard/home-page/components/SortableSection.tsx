@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { GripVertical, Trash2, Eye, EyeOff } from "lucide-react"
 import type { HomeSection } from "../types"
 import { getTypeMeta, getSectionTitle } from "../constants"
+import ProductSourceStatus from "./ProductSourceStatus"
 
 // ── Unsaved indicator ──
 
@@ -86,6 +87,7 @@ export default function SortableSection({
           <p className="text-xs text-muted-foreground truncate mt-0.5">
             {meta.description}
           </p>
+          {section.type === "product-section" && <ProductSourceStatus config={section.config ?? {}} />}
         </div>
 
         <div className="flex items-center gap-1 shrink-0">

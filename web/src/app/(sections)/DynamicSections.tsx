@@ -31,71 +31,7 @@ const AboutStory = dynamic(() => import("./AboutStory"));
 const SignatureEdit = dynamic(() => import("./SignatureEdit"));
 const ClosingCta = dynamic(() => import("./ClosingCta"));
 
-type Config = Record<string, unknown>;
-
-/**
- * Old section types map to one of the five families. A page saved before the
- * restructure still renders, and the admin migration writes the new types.
- */
-function normalize(type: string, config: Config): { type: string; config: Config } {
-  const productSource = (config.productSource as string) || "new-arrivals";
-
-  switch (type) {
-    case "banner":
-      return {
-        type: "banner-section",
-        config: {
-          ...config,
-          mode: (config.bannerMode as string) || "slider",
-        },
-      };
-    case "promo-banner":
-      return {
-        type: "banner-section",
-        config: {
-          ...config,
-          mode: "single",
-          selectedBannerIds: config.selectedBannerId ? [config.selectedBannerId] : [],
-          image: config.bannerImage,
-        },
-      };
-    case "round-categories":
-    case "shop-by-category":
-      return {
-        type: "category-section",
-        config: { ...config, layout: "slider", style: "medallion", source: "catalog" },
-      };
-    case "square-categories":
-      return {
-        type: "category-section",
-        config: { ...config, layout: "slider", style: "tile", source: "catalog" },
-      };
-    case "category-grid":
-      return {
-        type: "category-section",
-        config: {
-          ...config,
-          layout: "slider",
-          style: "card",
-          source: "custom",
-          picked: config.categoryItems ?? [],
-        },
-      };
-    case "product-slider":
-      return { type: "product-section", config: { ...config, layout: "slider", source: productSource } };
-    case "product-grid":
-      return { type: "product-section", config: { ...config, layout: "grid", source: productSource } };
-    case "products-tab":
-      return {
-        type: "product-section",
-        config: { ...config, layout: "grid", source: "search" },
-      };
-    case "reels":
-      return { type: "reels-section", config };
-    default:
-      return { type, config };
-  }
-}
+import { normalizeHomeSection as normalize } from "@homepage";
 
 export default async function DynamicSections({
   sections: providedSections,

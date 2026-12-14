@@ -277,7 +277,7 @@ export default async function Home() {
       />
 
       <WebsiteSchema />
-      {visibleSections.length > 0 ? (
+      {sections.length > 0 ? (
         <DynamicSections sections={visibleSections} />
       ) : (
         <DefaultLayoutSections />

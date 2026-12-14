@@ -19,9 +19,9 @@ export const CACHE = {
 
   /** Homepage: banners, sections, testimonials, why-choose-us */
   homepage: {
-    stale: 3600,       // 1 hour
-    revalidate: 14400, // 4 hr
-    expire: 86400,     // 24 hr
+    stale: 60,
+    revalidate: 60,
+    expire: 300,
   },
 
   /** Categories: hierarchy changes rarely, admin invalidates on change */

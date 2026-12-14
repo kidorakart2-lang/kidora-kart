@@ -25,6 +25,7 @@
     "paths": {
       "@banner": ["../api/src/contracts/responsiveBanner.ts"],
       "@reels": ["../api/src/contracts/reelMedia.ts"],
+      "@homepage": ["../api/src/contracts/homeSections.ts"],
       "@/*": [
         "./src/*"
       ]

@@ -37,9 +37,6 @@ export default function BannerConfigForm({ config, onChange }: Props) {
                 ...config,
                 bannerMode: "slider",
                 mode: "slider",
-                ...(selectedIds.length > 1
-                  ? { selectedBannerIds: [selectedIds[0]] }
-                  : {}),
               })
             }
             className={`flex-1 p-2 rounded-lg border text-sm transition-all cursor-pointer ${

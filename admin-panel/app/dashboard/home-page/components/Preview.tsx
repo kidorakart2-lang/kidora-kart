@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { X, Monitor, Tablet, Smartphone, ImageIcon, LayoutGrid, ShoppingBag, Film, Code2 } from "lucide-react"
 import type { SectionConfig, HomeSection } from "../types"
 import { reelMedia, safeReelUrl } from "@reels"
+import { normalizeHomeSection } from "@homepage"
 import { getTypeMeta, getSectionTitle, BENTO_LAYOUTS, LEGACY_TYPE_FAMILY } from "../constants"
 
 // ── Home Page Preview ──
@@ -24,7 +25,7 @@ export function PreviewDialog({
   device: "desktop" | "tablet" | "mobile"
   onDeviceChange: (d: "desktop" | "tablet" | "mobile") => void
 }) {
-  const visible = sections
+  const visible = sections.map((section, order) => ({ ...section, ...normalizeHomeSection(section.type, section.config), order }))
     .filter((s) => !s.config?.hidden)
     .sort((a, b) => a.order - b.order)
 

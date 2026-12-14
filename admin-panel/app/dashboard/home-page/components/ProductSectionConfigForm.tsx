@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/select"
 import ItemPicker, { type PickerItem } from "./ItemPicker"
 import type { SectionConfig } from "../types"
+import ProductSourceStatus from "./ProductSourceStatus"
 
 interface Props {
   config: SectionConfig
@@ -23,7 +24,6 @@ const SOURCES = [
   { value: "new-arrivals", label: "New arrivals" },
   { value: "best-sellers", label: "Best sellers" },
   { value: "trending-products", label: "Trending products" },
-  { value: "featured", label: "Featured products" },
   { value: "category", label: "One category" },
   { value: "subcategory", label: "One subcategory" },
   { value: "search", label: "Search terms" },
@@ -120,6 +120,7 @@ export default function ProductSectionConfigForm({ config, onChange }: Props) {
           endpointUrl={pickerEndpoint}
           searchPlaceholder={source === "subcategory" ? "Search subcategories..." : "Search categories..."}
           selectedIds={config.pickedId ? [String(config.pickedId)] : []}
+          extraItems={config.pickedCategory ? [config.pickedCategory as PickerItem] : []}
           onSelectionChange={(ids, selected) => {
             // Keep the row id for the picker tick, and save the slug the
             // website reads.
@@ -127,6 +128,7 @@ export default function ProductSectionConfigForm({ config, onChange }: Props) {
             onChange({
               ...config,
               pickedId: ids[0] ?? "",
+              pickedCategory: selected[0],
               categorySlug: slug,
               viewAllHref: slug ? `/category/${slug}` : "",
             })
@@ -134,6 +136,8 @@ export default function ProductSectionConfigForm({ config, onChange }: Props) {
           mode="single"
         />
       )}
+
+      <ProductSourceStatus config={config} />
 
       {source === "search" && (
         <div className="space-y-2">
