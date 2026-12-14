@@ -38,8 +38,12 @@ interface ItemPickerProps {
   searchPlaceholder?: string
   /** Selected item IDs (controlled) */
   selectedIds: string[]
-  /** Callback when selection changes */
-  onSelectionChange: (ids: string[]) => void
+  /**
+   * Callback when selection changes. The second argument holds the full item
+   * rows for the new selection, so a form can save the ids and the item data
+   * in one update and never overwrite one with the other.
+   */
+  onSelectionChange: (ids: string[], items: PickerItem[]) => void
   /** Callback with full item data when an item is clicked (after selection change) */
   onItemSelect?: (item: PickerItem) => void
   /** Single or multi select */
@@ -164,8 +168,14 @@ export default function ItemPicker({
         ? selectedIds.filter((i) => i !== id)
         : [...selectedIds, id]
     }
-    // Call selection change first, then item select for additional side-effects
-    onSelectionChange(updated)
+    // Send the rows with the ids so forms save both in one change.
+    const pool = [...(extraItems ?? []), ...items]
+    const selectedItems = updated.map(
+      (selectedId) =>
+        pool.find((candidate) => String(candidate[idKey]) === selectedId) ??
+        ({ [idKey]: selectedId } as unknown as PickerItem),
+    )
+    onSelectionChange(updated, selectedItems)
     onItemSelect?.(item)
   }
 

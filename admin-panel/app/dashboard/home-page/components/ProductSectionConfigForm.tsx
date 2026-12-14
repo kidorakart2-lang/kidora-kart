@@ -113,16 +113,22 @@ export default function ProductSectionConfigForm({ config, onChange }: Props) {
           key={source}
           endpointUrl={pickerEndpoint}
           searchPlaceholder={source === "subcategory" ? "Search subcategories..." : "Search categories..."}
-          selectedIds={config.categorySlug ? [String(config.categorySlug)] : []}
-          onSelectionChange={(ids) =>
+          selectedIds={
+            config.pickedSlug
+              ? [String(config.pickedSlug)]
+              : config.categorySlug
+                ? [String(config.categorySlug)]
+                : []
+          }
+          onSelectionChange={(ids, selected) => {
+            // The website reads a slug, so save the slug, not the row id.
+            const slug = ids.length > 0 ? (selected[0]?.slug as string) || "" : ""
             onChange({
               ...config,
-              categorySlug: ids[0] ?? "",
-              viewAllHref: ids[0] ? `/category/${ids[0]}` : "",
+              categorySlug: slug,
+              pickedSlug: slug,
+              viewAllHref: slug ? `/category/${slug}` : "",
             })
-          }
-          onItemSelect={(item: PickerItem) => {
-            if (item.slug) set("viewAllHref", `/category/${item.slug}`)
           }}
           mode="single"
         />

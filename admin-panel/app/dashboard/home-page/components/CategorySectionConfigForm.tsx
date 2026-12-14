@@ -42,28 +42,24 @@ export default function CategorySectionConfigForm({ config, onChange }: Props) {
   const selectedIds = (config.categorySelectedIds as string[]) || []
   const picked = (config.categoryItems as PickedItem[]) || []
 
-  const handleSelection = (ids: string[]) => {
-    onChange({
-      ...config,
-      categorySelectedIds: ids,
-      categoryItems: picked.filter((item) => ids.includes(item._id)),
+  // Save the ids and the picked rows together in one change. Two separate
+  // callbacks used to overwrite each other, so a click never looked selected.
+  const handleSelection = (ids: string[], catalogItems: PickerItem[]) => {
+    const items: PickedItem[] = ids.map((id) => {
+      const catalog = catalogItems.find((item) => String(item._id) === id)
+      const existing = picked.find((item) => item._id === id)
+      return {
+        _id: id,
+        name:
+          (catalog?.name as string) ||
+          (catalog?.title as string) ||
+          existing?.name ||
+          "",
+        image: (catalog?.image as string) || catalog?.images?.[0] || existing?.image,
+        slug: (catalog?.slug as string) || existing?.slug,
+      }
     })
-  }
-
-  const handleItemSelect = (item: PickerItem) => {
-    if (picked.some((i) => i._id === item._id)) return
-    onChange({
-      ...config,
-      categoryItems: [
-        ...picked,
-        {
-          _id: String(item._id),
-          name: item.name || item.title || "",
-          image: item.image || item.images?.[0],
-          slug: item.slug,
-        },
-      ],
-    })
+    onChange({ ...config, categorySelectedIds: ids, categoryItems: items })
   }
 
   return (
@@ -156,7 +152,6 @@ export default function CategorySectionConfigForm({ config, onChange }: Props) {
           searchPlaceholder="Search categories..."
           selectedIds={selectedIds}
           onSelectionChange={handleSelection}
-          onItemSelect={handleItemSelect}
           mode="multi"
           extraItems={picked}
         />

@@ -259,8 +259,15 @@ function BentoCellEditor({
         key={`${index}-${sourceType}`}
         searchPlaceholder={endpointCfg.searchPlaceholder}
         selectedIds={selectedIds}
-        onSelectionChange={() => {}}
-        onItemSelect={handleItemSelect}
+        onSelectionChange={(ids, selected) => {
+          // One update for both the chosen id and its cell data.
+          if (ids.length === 0) {
+            clearSelection()
+            return
+          }
+          const item = selected[0]
+          if (item) handleItemSelect(item)
+        }}
         mode="single"
         maxHeight="max-h-40"
         renderLabel={(item) => item.name || item.title || ""}

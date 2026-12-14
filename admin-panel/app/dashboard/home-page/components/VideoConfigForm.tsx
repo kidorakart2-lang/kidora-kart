@@ -18,19 +18,14 @@ export default function VideoConfigForm({ config, onChange }: Props) {
   const selectedBannerId = config.selectedBannerId as string | undefined
   const selectedIds = selectedBannerId ? [selectedBannerId] : []
 
-  const handleSelection = (ids: string[]) => {
-    onChange({ ...config, selectedBannerId: ids[0] || undefined })
-  }
-
-  const handleItemSelect = (item: PickerItem) => {
-    const banner = item as unknown as Banner
-    // If the same item was clicked again (deselect), don't re-select —
-    // handleSelection already cleared selectedBannerId
-    if (selectedBannerId === banner._id) return
+  // Save the banner id and its link data in one change, so the second write
+  // cannot drop the id saved by the first.
+  const handleSelection = (ids: string[], selected: PickerItem[]) => {
+    const banner = selected[0] as unknown as Banner | undefined
     onChange({
       ...config,
-      selectedBannerId: banner._id,
-      bannerLinkData: banner.link ?? null,
+      selectedBannerId: ids[0] || undefined,
+      bannerLinkData: ids[0] ? (banner?.link ?? null) : undefined,
     })
   }
 
@@ -159,7 +154,6 @@ export default function VideoConfigForm({ config, onChange }: Props) {
           searchPlaceholder="Search banners..."
           selectedIds={selectedIds}
           onSelectionChange={handleSelection}
-          onItemSelect={handleItemSelect}
           mode="single"
           maxHeight="max-h-36"
           renderLabel={(item) =>
