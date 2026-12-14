@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Film } from "lucide-react";
 import { reelMedia, safeReelUrl, type ReelItem, type ReelMedia } from "@reels";
 
