@@ -20,6 +20,69 @@ interface ConfigField {
 type SectionSchema = Record<string, ConfigField>;
 
 const SECTION_SCHEMAS: Record<string, { fields: SectionSchema; titleRequired?: boolean }> = {
+  // ── Section families (current format) ──
+  // One family per section kind. Config keys stay flexible, so a new option in
+  // the admin form does not need an API change, but a required key is checked.
+  "category-section": {
+    fields: {
+      heading: { type: "string" },
+      eyebrow: { type: "string" },
+      layout: { type: "string" },
+      style: { type: "string" },
+      source: { type: "string" },
+      catalogLevel: { type: "string" },
+      categorySelectedIds: { type: "array" },
+      categoryItems: { type: "array" },
+    },
+  },
+  "product-section": {
+    fields: {
+      heading: { type: "string" },
+      eyebrow: { type: "string" },
+      layout: { type: "string" },
+      source: { type: "string" },
+      categorySlug: { type: "string" },
+      searchTerms: { type: "string" },
+      viewAllHref: { type: "string" },
+    },
+  },
+  "banner-section": {
+    fields: {
+      mode: { type: "string" },
+      bannerMode: { type: "string" },
+      selectedBannerIds: { type: "array" },
+      image: { type: "string" },
+      heading: { type: "string" },
+      buttonText: { type: "string" },
+      buttonUrl: { type: "string" },
+    },
+  },
+  "reels-section": {
+    fields: {
+      heading: { type: "string" },
+      eyebrow: { type: "string" },
+      items: { type: "array" },
+    },
+  },
+  "image-section": {
+    fields: {
+      image: { type: "string" },
+      alt: { type: "string" },
+      eyebrow: { type: "string" },
+      heading: { type: "string" },
+      caption: { type: "string" },
+      href: { type: "string" },
+      linkLabel: { type: "string" },
+    },
+  },
+  // Older reels layout, kept so old saved sections can still be saved again.
+  "reels": {
+    fields: {
+      heading: { type: "string" },
+      eyebrow: { type: "string" },
+      items: { type: "array" },
+    },
+  },
   // ── Banner slider / single banner ──
   // NEW format: selectedBannerIds, bannerMode, bannerSearch
   // LEGACY format: image, link, title, subtitle, buttonText  (accepted for backward compat)

@@ -255,7 +255,8 @@ export default function AccountPage() {
   }
   if (!profile) return null;
 
-  const showGender = gender || "male";
+  // Keep the placeholder when the user has not picked a gender yet.
+  const showGender = gender;
   const addressLine = [street, area, city, stateName, pincode].filter(Boolean).join(", ");
   const mobileVerified = Boolean(profile.verifiedPhone);
 
@@ -641,7 +642,7 @@ export default function AccountPage() {
           </nav>
 
           <div className="min-w-0">
-            {section === "menu" ? (
+            {section === "menu" && (
               <nav aria-label="Account sections" className="overflow-hidden rounded-xl border border-[var(--brand-gold)]/25 bg-white md:hidden">
                 {SECTIONS.map((item, index) => {
                   const Icon = item.icon;
@@ -671,11 +672,17 @@ export default function AccountPage() {
                   {addressLine ? `Delivery address: ${addressLine}` : "No delivery address saved yet."}
                 </div>
               </nav>
-            ) : (
-              <section className="rounded-xl border border-[var(--brand-gold)]/25 bg-white p-5 sm:p-8" aria-label={SECTIONS.find((s) => s.id === section)?.label}>
-                {panels[section]}
-              </section>
             )}
+            {/* On desktop the menu is not shown, so open the Profile panel by default. */}
+            <section
+              className={cn(
+                "rounded-xl border border-[var(--brand-gold)]/25 bg-white p-5 sm:p-8",
+                section === "menu" && "hidden md:block",
+              )}
+              aria-label={SECTIONS.find((s) => s.id === (section === "menu" ? "profile" : section))?.label}
+            >
+              {panels[section === "menu" ? "profile" : section]}
+            </section>
           </div>
         </div>
       </div>
