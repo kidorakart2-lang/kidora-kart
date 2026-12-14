@@ -5,10 +5,11 @@ const csp = `
   default-src 'self';
   script-src 'self' https://checkout.razorpay.com https://challenges.cloudflare.com 'unsafe-inline' 'unsafe-eval';
   style-src 'self' 'unsafe-inline';
-  img-src 'self' data: blob: https://*.r2.dev https://cdn.ratnavya.in https://cdn.jewelbox.com https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.ratnavya.in"} https://lh3.googleusercontent.com https://cdn.jsdelivr.net;
+  img-src 'self' data: blob: https://*.r2.dev https://cdn.ratnavya.in https://cdn.jewelbox.com https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.ratnavya.in"} https://lh3.googleusercontent.com https://cdn.jsdelivr.net https://i.ytimg.com;
+  media-src 'self' https://*.r2.dev https://cdn.ratnavya.in https://cdn.jewelbox.com https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.ratnavya.in"};
   font-src 'self' data:;
   connect-src 'self' https://challenges.cloudflare.com;
-  frame-src https://*.razorpay.com https://challenges.cloudflare.com https://www.youtube.com;
+  frame-src https://*.razorpay.com https://challenges.cloudflare.com https://www.youtube.com https://www.youtube-nocookie.com https://www.instagram.com;
   frame-ancestors 'none';
 `
   .replace(/\s{2,}/g, " ")

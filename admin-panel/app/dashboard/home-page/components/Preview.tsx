@@ -6,6 +6,7 @@ import type { Banner } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import { X, Monitor, Tablet, Smartphone, ImageIcon, LayoutGrid, ShoppingBag, Film, Code2 } from "lucide-react"
 import type { SectionConfig, HomeSection } from "../types"
+import { reelMedia, safeReelUrl } from "@reels"
 import { getTypeMeta, getSectionTitle, BENTO_LAYOUTS, LEGACY_TYPE_FAMILY } from "../constants"
 
 // ── Home Page Preview ──
@@ -587,7 +588,7 @@ function SectionPreviewContent({
       )
 
     case "reels-section": {
-      const reels = (config.items as { poster?: string; href?: string; title?: string }[] | undefined) ?? []
+      const reels = (config.items ?? []).filter((item) => item?.href || item?.poster || item?.videoUrl).slice(0, 3)
       return (
         <div className="space-y-3">
           <div>
@@ -598,29 +599,26 @@ function SectionPreviewContent({
               {config.heading || "See it in motion"}
             </p>
           </div>
-          <div className="flex gap-2">
-            {(reels.length ? reels.slice(0, 4) : [0, 1, 2, 3]).map((reel, i) => {
-              const item = typeof reel === "object" ? reel : null
-              return (
-                <div
-                  key={i}
-                  className="aspect-[9/16] flex-1 overflow-hidden rounded-md bg-gradient-to-br from-purple-700 to-purple-900 text-center"
-                >
-                  {item?.poster ? (
+          {reels.length ? <div className="mx-auto flex max-w-lg gap-2">
+            {reels.map((item, index) => {
+              const media = reelMedia(item)
+              const poster = safeReelUrl(item.poster) || (media?.kind === "youtube" ? media.poster : undefined)
+              return <figure key={index} className="min-w-0 max-w-40 flex-1">
+                <div className="aspect-[9/16] overflow-hidden rounded-lg border bg-[#2a1a27]">
+                  {poster ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.poster} alt={item.title || "Reel"} className="h-full w-full object-cover" />
+                    <img src={poster} alt="" className="size-full object-cover" />
                   ) : (
-                    <div className="flex h-full items-center justify-center text-white/60">
-                      <Film className="h-4 w-4" />
+                    <div className="grid h-full place-content-center gap-1 px-1 text-center text-[10px] text-white/80">
+                      <Film className="mx-auto size-4" aria-hidden="true" />
+                      {media?.kind === "instagram" ? "Instagram cover" : media?.kind === "video" ? "Video first frame" : "Reel"}
                     </div>
                   )}
                 </div>
-              )
+                {item.title && <figcaption className="mt-1 truncate text-xs">{item.title}</figcaption>}
+              </figure>
             })}
-          </div>
-          <p className="text-[9px] text-muted-foreground">
-            {reels.length > 0 ? `${reels.length} reel(s)` : "No reels added yet"}
-          </p>
+          </div> : <p className="text-xs text-muted-foreground">No reels added yet</p>}
         </div>
       )
     }

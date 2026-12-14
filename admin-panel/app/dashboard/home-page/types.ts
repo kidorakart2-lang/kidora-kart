@@ -1,3 +1,6 @@
+import type { ReelItem } from "@reels"
+export type { ReelItem } from "@reels"
+
 export interface BentoCell {
   image: string
   title: string
@@ -8,12 +11,6 @@ export interface BentoCell {
   productId?: string
   sourceId?: string
   sourceType?: string
-}
-
-export interface ReelItem {
-  poster?: string
-  title?: string
-  href?: string
 }
 
 export interface SectionConfig {

@@ -2,6 +2,8 @@
 
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useId } from "react"
+import { reelMedia } from "@reels"
 import type { ReelItem, SectionConfig } from "../types"
 
 interface Props {
@@ -11,11 +13,8 @@ interface Props {
 
 const SLOTS = 3
 
-/**
- * Reels editor: three slots, each with a poster image, a reel link and a
- * caption. Phones show these as a slider, desktop shows three side by side.
- */
 export default function ReelsConfigForm({ config, onChange }: Props) {
+  const id = useId()
   const stored = (config.items as ReelItem[]) || []
   const items = Array.from({ length: SLOTS }, (_, index) => stored[index] ?? {})
 
@@ -29,8 +28,9 @@ export default function ReelsConfigForm({ config, onChange }: Props) {
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <Label>Heading</Label>
+        <Label htmlFor={id + "-heading"}>Heading</Label>
         <Input
+          id={id + "-heading"}
           value={config.heading ?? ""}
           onChange={(e) => set("heading", e.target.value)}
           placeholder="e.g. See it in motion"
@@ -38,8 +38,9 @@ export default function ReelsConfigForm({ config, onChange }: Props) {
       </div>
 
       <div className="space-y-2">
-        <Label>Small label above the heading</Label>
+        <Label htmlFor={id + "-eyebrow"}>Small label above the heading</Label>
         <Input
+          id={id + "-eyebrow"}
           value={config.eyebrow ?? ""}
           onChange={(e) => set("eyebrow", e.target.value)}
           placeholder="e.g. Ratnavya reels"
@@ -49,27 +50,29 @@ export default function ReelsConfigForm({ config, onChange }: Props) {
       {items.map((item, index) => (
         <div key={index} className="space-y-2 rounded-lg border p-3">
           <p className="text-xs font-medium">Reel {index + 1}</p>
-          <Input
-            value={item.poster ?? ""}
-            onChange={(e) => updateItem(index, { poster: e.target.value })}
-            placeholder="Poster image URL"
-          />
-          <Input
-            value={item.href ?? ""}
-            onChange={(e) => updateItem(index, { href: e.target.value })}
-            placeholder="Reel link (Instagram or YouTube)"
-          />
-          <Input
-            value={item.title ?? ""}
-            onChange={(e) => updateItem(index, { title: e.target.value })}
-            placeholder="Caption — optional"
-          />
+          {([
+            ["href", "Public Instagram or YouTube link"],
+            ["videoUrl", "Direct MP4 or WebM URL (optional)"],
+            ["poster", "Cover image URL (optional)"],
+            ["title", "Caption (optional)"],
+          ] as const).map(([key, label]) => {
+            const fieldId = `${id}-${index}-${key}`
+            return <div key={key} className="space-y-1">
+              <Label htmlFor={fieldId}>{label}</Label>
+              <Input id={fieldId} value={item[key] ?? ""} inputMode={key === "title" ? "text" : "url"}
+                onChange={(event) => updateItem(index, { [key]: event.target.value })} />
+            </div>
+          })}
+          {item.videoUrl?.trim() && !reelMedia({ videoUrl: item.videoUrl }) && (
+            <p className="text-xs text-destructive">Enter a direct HTTPS URL ending in .mp4 or .webm.</p>
+          )}
         </div>
       ))}
 
       <p className="text-xs text-muted-foreground">
-        Leave a slot empty to hide it. Slots with a poster or a link show on the website; the link
-        opens in a new tab.
+        Instagram displays its cover inside the embed and may require a tap to play.
+        For muted autoplay, add a direct video URL from the Ratnavya CDN or a YouTube link.
+        Without an uploaded cover, YouTube uses its thumbnail and direct videos use their first frame.
       </p>
     </div>
   )
