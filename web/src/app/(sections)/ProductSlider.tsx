@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Swiper, SwiperSlide } from "swiper/react";
 import type { Swiper as SwiperClass } from "swiper";
 import { Autoplay, Navigation } from "swiper/modules";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import ProductCard from "@/components/comman/ProductCard";
 import type { ProductData } from "@/types";
 
@@ -42,12 +42,12 @@ export default function ProductSlider({
   return (
     <section className="bg-white py-9 sm:py-11 lg:py-14">
       <div className="section-container">
-        <div className="mb-5 flex items-end justify-between gap-3 sm:mb-7">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-7">
           <div>
             <p className="eyebrow mb-1.5">{eyebrow}</p>
             <h2 className="display-heading text-2xl sm:text-3xl lg:text-4xl">{heading}</h2>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             <button
               className={`${prevClass} rail-arrow text-[var(--brand-plum)]`}
               aria-label={`Previous ${heading}`}
@@ -64,9 +64,11 @@ export default function ProductSlider({
             </button>
             <Link
               href={href}
-              className="ml-1 border-b border-[var(--brand-gold)]/50 pb-1 text-[9px] uppercase tracking-[0.16em] text-[var(--brand-plum)] sm:text-[10px]"
+              className="section-view-all"
+              aria-label={`View all ${heading || "products"}`}
             >
               View all
+              <ArrowRight size={16} aria-hidden="true" />
             </Link>
           </div>
         </div>

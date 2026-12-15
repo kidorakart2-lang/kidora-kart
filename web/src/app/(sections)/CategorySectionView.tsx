@@ -70,10 +70,11 @@ export default function CategorySectionView({
           {viewAllHref && (
             <Link
               href={viewAllHref}
-              className="flex shrink-0 items-center gap-2 border-b border-[var(--brand-gold)]/50 pb-1 text-[9px] uppercase tracking-[0.16em] text-[var(--brand-plum)] sm:text-[10px]"
+              className="section-view-all ml-auto"
+              aria-label={`View all ${heading || "categories"}`}
             >
               View all
-              <ArrowRight size={12} />
+              <ArrowRight size={16} aria-hidden="true" />
             </Link>
           )}
         </div>
