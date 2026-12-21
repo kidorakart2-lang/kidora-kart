@@ -4,17 +4,17 @@
  * New checkout code stores integer paise. Legacy rupee fields stay in place for
  * historical orders and existing admin screens until the Phase 3 migration.
  */
-export const CHECKOUT_VERSION = "2026-11-30.checkout.v3";
+export const CHECKOUT_VERSION = "2026-12-18.checkout.v4";
 
 export const COMMERCE_POLICY = {
-  version: "2026-11-30.policy.v2",
+  version: "2026-12-18.policy.v3",
   currency: "INR" as const,
   /** Maximum physical units of one product per cart/order, across colours. */
   maxUnitsPerProduct: 10,
   /** Flat delivery fee charged when the merchandise subtotal is below the threshold. */
   deliveryFeePaise: 5_000,
   /** Orders at or above this merchandise subtotal ship free. */
-  freeDeliveryThresholdPaise: 50_000,
+  freeDeliveryThresholdPaise: 49_900,
   /** COD collects this advance before confirming the order. */
   codAdvancePaise: 5_000,
   minGatewayAmountPaise: 100,

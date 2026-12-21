@@ -20,6 +20,16 @@ import { useState } from "react";
 
 type VariantField = keyof Pick<ProductVariant, "name" | "quantity" | "price" | "mrp">;
 
+/** Preview for a variant photo reference. */
+function variantPhotoPreview(formData: ProductFormData, ref?: string) {
+  if (!ref) return "";
+  if (ref === "@main") return formData.mainImagePreview || "";
+  if (ref.startsWith("@additional:")) {
+    return formData.additionalImagePreviews[Number(ref.slice("@additional:".length))] || "";
+  }
+  return ref;
+}
+
 /** Update one field of a variant row (name as string, numbers as numbers). */
 const updateVariant = (
   formData: ProductFormData,
@@ -168,6 +178,53 @@ export default function ProductForm({
       };
     });
   };
+  /** Put a chosen photo in the next free upload slot and attach it to a variant. */
+  const addVariantPhoto = (index: number, file: File) => {
+    setGalleryUploadError("");
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 5 * 1024 * 1024) {
+      setGalleryUploadError("Choose a JPG, PNG or WebP image up to 5 MB.");
+      return;
+    }
+    setFormData((previous) => {
+      const slot = previous.additionalImages.findIndex((current, i) =>
+        !current && !previous.additionalImagePreviews[i] && !previous.variants.some((v) => v.image === `@additional:${i}`));
+      if (slot < 0) {
+        setGalleryUploadError("No free upload slot left. Remove a colour or variant photo first.");
+        return previous;
+      }
+      const additionalImages = [...previous.additionalImages];
+      const additionalImagePreviews = [...previous.additionalImagePreviews];
+      additionalImages[slot] = file;
+      additionalImagePreviews[slot] = URL.createObjectURL(file);
+      const variants = previous.variants.map((variant, i) => i === index ? { ...variant, image: `@additional:${slot}` } : variant);
+      return { ...previous, additionalImages, additionalImagePreviews, variants };
+    });
+  };
+
+  const removeVariantPhoto = (index: number) => {
+    setFormData((previous) => {
+      const target = previous.variants[index]?.image ?? "";
+      const additionalImages = [...previous.additionalImages];
+      const additionalImagePreviews = [...previous.additionalImagePreviews];
+      if (target.startsWith("@additional:")) {
+        const slot = Number(target.slice("@additional:".length));
+        const stillUsed = previous.variants.some((v, i) => i !== index && v.image === target)
+          || previous.colorGalleries.some((entry) => entry.images.includes(target));
+        if (!stillUsed) {
+          if (additionalImagePreviews[slot]?.startsWith("blob:")) URL.revokeObjectURL(additionalImagePreviews[slot]);
+          additionalImages[slot] = null;
+          additionalImagePreviews[slot] = "";
+        }
+      }
+      return {
+        ...previous,
+        additionalImages,
+        additionalImagePreviews,
+        variants: previous.variants.map((variant, i) => i === index ? { ...variant, image: "" } : variant),
+      };
+    });
+  };
+
   const previewFor = (ref?: string) => !ref ? "" : ref === "@main"
     ? formData.mainImagePreview : ref.startsWith("@additional:")
       ? formData.additionalImagePreviews[Number(ref.split(":")[1])] : ref;
@@ -381,6 +438,41 @@ export default function ProductForm({
                     placeholder="e.g. 125 (original pack price)"
                   />
                 </div>
+                <div className="col-span-2 lg:col-span-4 space-y-2">
+                  <Label>Variant photo — optional</Label>
+                  <div className="flex items-center gap-3">
+                    {variant.image ? (
+                      <div className="relative size-16 overflow-hidden rounded-md border bg-muted">
+                        {variantPhotoPreview(formData, variant.image) ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={variantPhotoPreview(formData, variant.image)} alt={`Variant ${index + 1}`} className="size-full object-cover" />
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => removeVariantPhoto(index)}
+                          aria-label={`Remove photo for variant ${index + 1}`}
+                          className="absolute right-0.5 top-0.5 rounded-full bg-black/60 p-0.5 text-white"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </div>
+                    ) : null}
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                      <Cloud className="size-4" />
+                      {variant.image ? "Change photo" : "Upload photo"}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) addVariantPhoto(index, file);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
               </div>
             </div>
           ))}
@@ -394,7 +486,7 @@ export default function ProductForm({
                 ...formData,
                 variants: [
                   ...formData.variants,
-                  { name: "", quantity: 1, price: 0, mrp: null },
+                  { name: "", quantity: 1, price: 0, mrp: null, image: "" },
                 ],
               })
             }

@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { Types } from "mongoose";
 import type { Request, Response } from "express";
 import Product from "../../models/product.js";
 import Category from "../../models/category.js";
@@ -32,10 +33,46 @@ const invalidateProductCaches = (): void => {
 };
 
 interface ParsedVariant {
+  _id?: string;
   name: string;
   quantity: number;
   price: number;
   mrp?: number | null;
+  image?: string;
+}
+
+/**
+ * Resolve a variant photo reference to a saved URL. Accepted references:
+ * a saved product URL, `@main` (the uploaded main image), or `@upload:N`
+ * (the Nth uploaded gallery file, same order as the colour galleries).
+ */
+function variantImageResolver(allowedUrls: string[], uploadedMain?: string, uploadedAdditional: string[] = []) {
+  const urls = new Set(allowedUrls.filter(Boolean));
+  return (ref: unknown): string => {
+    if (ref == null || ref === "") return "";
+    if (typeof ref === "object") {
+      const row = ref as Record<string, unknown>;
+      if (row.upload === "image" && uploadedMain) return uploadedMain;
+      if (row.upload === "images" && Number.isInteger(row.index) && uploadedAdditional[Number(row.index)]) {
+        return uploadedAdditional[Number(row.index)]!;
+      }
+      if (typeof row.url === "string" && urls.has(row.url)) return row.url;
+      throw new Error("Choose the variant photo from this product's photos");
+    }
+    if (typeof ref !== "string") throw new Error("A variant photo is not valid");
+    if (ref === "@main") {
+      if (uploadedMain) return uploadedMain;
+      throw new Error("The main photo for this variant was removed");
+    }
+    if (ref.startsWith("@upload:")) {
+      const index = Number(ref.slice("@upload:".length));
+      const url = uploadedAdditional[index];
+      if (url) return url;
+      throw new Error("A variant photo was removed");
+    }
+    if (urls.has(ref)) return ref;
+    throw new Error("Choose the variant photo from this product's photos");
+  };
 }
 
 /**
@@ -43,7 +80,11 @@ interface ParsedVariant {
  * a JSON string (FormData has no nested arrays). Normalizes to a clean array
  * and validates each row. Throws on invalid input.
  */
-const parseVariants = (raw: unknown): ParsedVariant[] => {
+const parseVariants = (
+  raw: unknown,
+  resolveImage: (ref: unknown) => string = (ref) => (typeof ref === "string" ? ref : ""),
+  existingIds: ReadonlySet<string> = new Set(),
+): ParsedVariant[] => {
   let arr: unknown;
   if (typeof raw === "string") {
     if (!raw.trim()) return [];
@@ -62,12 +103,18 @@ const parseVariants = (raw: unknown): ParsedVariant[] => {
   }
 
   const variants: ParsedVariant[] = [];
+  const seenIds = new Set<string>();
   for (const item of arr) {
     const v = (item ?? {}) as Record<string, unknown>;
     const name = typeof v.name === "string" ? v.name.trim() : "";
     const quantity = Number(v.quantity);
     const price = Number(v.price);
     const mrp = v.mrp == null || v.mrp === "" ? null : Number(v.mrp);
+    const id = v._id === undefined ? undefined : String(v._id).toLowerCase();
+    if (id && (!Types.ObjectId.isValid(id) || !existingIds.has(id) || seenIds.has(id))) {
+      throw new Error("A variant ID is invalid or duplicated; reload the product and try again");
+    }
+    if (id) seenIds.add(id);
 
     if (!name) {
       throw new Error("Every variant needs a name");
@@ -82,7 +129,8 @@ const parseVariants = (raw: unknown): ParsedVariant[] => {
       throw new Error(`Variant "${name}" MRP must be greater than or equal to its price`);
     }
 
-    variants.push({ name, quantity, price, mrp });
+    const image = v.image ? resolveImage(v.image) : "";
+    variants.push({ ...(id ? { _id: id } : {}), name, quantity, price, mrp, image });
   }
   return variants;
 };
@@ -165,7 +213,6 @@ export const create = async (
   try {
     const productDoc = new Product();
     const updateData = productInput(request.body);
-    let uploadedMain: string | undefined;
     let uploadedAdditional: string[] = [];
 
     const files = request.files as Express.Multer.File[] | undefined;
@@ -178,7 +225,7 @@ export const create = async (
       filesObj?.giftImages?.length ? uploadGallery(filesObj.giftImages, productName) : Promise.resolve([]),
     ]);
     if (mainUpload && (!mainUpload.success || !mainUpload.url)) throw new Error("Failed to upload main image");
-    uploadedMain = mainUpload?.url;
+    const uploadedMain = mainUpload?.url;
     if (uploadedMain) updateData.image = uploadedMain;
     uploadedAdditional = galleryUrls;
     if (filesObj?.images?.length) updateData.images = galleryUrls;
@@ -226,7 +273,14 @@ export const create = async (
 
     // ── Variants validation ──
     if (updateData.variants !== undefined) {
-      updateData.variants = parseVariants(updateData.variants);
+      updateData.variants = parseVariants(
+        updateData.variants,
+        variantImageResolver(
+          [String(updateData.image ?? ""), ...((updateData.images as string[] | undefined) ?? [])],
+          uploadedMain,
+          uploadedAdditional,
+        ),
+      );
     }
 
 
@@ -445,11 +499,10 @@ export const update = async (
     const asUrls = (value: unknown) => (Array.isArray(value) ? value : value ? [value] : []).filter((url): url is string => typeof url === "string");
     const removeImagesUrl = asUrls(request.body.removeImagesUrl);
     const removeGiftImagesUrl = asUrls(request.body.removeGiftImagesUrl);
-    let uploadedMain: string | undefined;
     let uploadedAdditional: string[] = [];
 
     const existingProduct = await Product.findOne({ _id: id, deletedAt: null })
-      .select("name image images colorGalleries giftImages videoUrl category subCategory slug price discount_price stock colors estimated_delivery_time")
+      .select("name image images colorGalleries giftImages videoUrl category subCategory slug price discount_price stock colors variants estimated_delivery_time")
       .lean();
     if (!existingProduct) {
       throw new Error("Product not found");
@@ -478,7 +531,7 @@ export const update = async (
       filesObj?.giftImages?.length ? uploadGallery(filesObj.giftImages, productName) : Promise.resolve([]),
     ]);
     if (mainUpload && (!mainUpload.success || !mainUpload.url)) throw new Error("Failed to upload main image");
-    uploadedMain = mainUpload?.url;
+    const uploadedMain = mainUpload?.url;
     uploadedAdditional = galleryUrls;
     if (uploadedMain) updateData.image = uploadedMain;
     if (filesObj?.images?.length || removeImagesUrl.length) {
@@ -529,7 +582,11 @@ export const update = async (
 
     // ── Variants validation (only if field was actually sent) ──
     if (updateData.variants !== undefined) {
-      updateData.variants = parseVariants(updateData.variants);
+      updateData.variants = parseVariants(
+        updateData.variants,
+        variantImageResolver(finalImages, uploadedMain, uploadedAdditional),
+        new Set((existingProduct.variants ?? []).map((variant) => String(variant._id))),
+      );
     }
 
 

@@ -41,6 +41,98 @@ export interface SettingsData {
 
 export interface StoreSettingsData {
   storePickupPincode: string;
+  marquee?: { enabled: boolean; items: string[] };
+}
+
+// Black scrolling strip editor (shown above the storefront header)
+function MarqueeEditor({
+  initial,
+}: {
+  initial?: { enabled: boolean; items: string[] };
+}) {
+  const { toast } = useToast();
+  const [enabled, setEnabled] = useState(initial?.enabled ?? true);
+  const [items, setItems] = useState<string[]>(initial?.items?.length ? initial.items : [""]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (initial) {
+      setEnabled(initial.enabled ?? true);
+      setItems(initial.items?.length ? initial.items : [""]);
+    }
+  }, [initial]);
+
+  const save = async () => {
+    const lines = items.map((line) => line.trim()).filter(Boolean);
+    if (enabled && lines.length === 0) {
+      toast({ title: "Error", description: "Add at least one line, or turn the strip off.", variant: "destructive" });
+      return;
+    }
+    setSaving(true);
+    try {
+      const response = await fetch("/api/admin/settings", {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ marquee: { enabled, items: lines } }),
+      });
+      const resData = await response.json();
+      if (!response.ok || !resData._status) {
+        toast({ title: "Error", description: resData._message || "Failed to save", variant: "destructive" });
+        return;
+      }
+      toast({ title: "Success", description: "Top strip updated" });
+    } catch {
+      toast({ title: "Error", description: "Something went wrong", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <h3 className="text-sm font-semibold text-foreground mb-3">Top scrolling strip</h3>
+      <div className="p-4 bg-card rounded-lg border space-y-3">
+        <p className="text-xs text-muted-foreground">
+          The black scrolling line above the header on the website. Each line shows in turn as the strip moves.
+        </p>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
+          Show the strip
+        </label>
+        <div className="space-y-2">
+          {items.map((line, index) => (
+            <div key={index} className="flex items-center gap-2">
+              <Input
+                value={line}
+                maxLength={120}
+                onChange={(event) => setItems((rows) => rows.map((row, i) => i === index ? event.target.value : row))}
+                placeholder={`Line ${index + 1}`}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setItems((rows) => rows.length <= 1 ? [""] : rows.filter((_, i) => i !== index))}
+                aria-label={`Remove line ${index + 1}`}
+              >
+                Remove
+              </Button>
+            </div>
+          ))}
+          {items.length < 12 && (
+            <Button type="button" variant="outline" size="sm" onClick={() => setItems((rows) => [...rows, ""])}>
+              Add line
+            </Button>
+          )}
+        </div>
+        <Button onClick={save} disabled={saving} size="sm" className="gap-2">
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          Save strip
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 // Password Change Options Dialog
@@ -395,6 +487,7 @@ export default function SettingsSection({
 
       {/* Store Settings Section */}
       <PickupPincodeEditor initialPincode={storeSettings?.storePickupPincode ?? ""} />
+      <MarqueeEditor initial={storeSettings?.marquee} />
 
       {/* Security Section */}
       <div className="space-y-3">

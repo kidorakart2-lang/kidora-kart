@@ -58,6 +58,8 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
   const reduxCartItems = useSelector(
     (state: RootState) => state.cart?.cartItems ?? []
   );
+  const authIsLogin = useSelector((state: RootState) => state.auth.isLogin);
+  const authUserId = useSelector((state: RootState) => state.auth.details?._id);
   const [fetchedCart, setFetchedCart] = useState<CartApiResponse | null>(null);
   const fetchKey = useRef(false);
 
@@ -235,16 +237,86 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
   };
 
   const subtotal = effectiveCart?._data?.totalPrice || 0;
-  const discountAmount = 0;
-  // The API owns the delivery fee and free-delivery threshold, so the cart
-  // quotes the same numbers checkout will charge.
+  // The server quote applies automatic offers, so the cart shows the same
+  // discount and delivery fee that checkout will charge.
   const { data: checkoutConfig } = useCheckoutConfig();
-  const shipping = checkoutConfig
-    ? subtotal >= checkoutConfig.display.freeDeliveryThreshold
-      ? 0
-      : checkoutConfig.display.deliveryFee
-    : null;
-  const estimatedTotal = subtotal + (shipping ?? 0) - discountAmount;
+  const [cartQuote, setCartQuote] = useState<{
+    key: string;
+    discount: number;
+    shipping: number | null;
+    total: number | null;
+    offerLabel: string;
+    offers: string[];
+  } | null>(null);
+  const [quoteError, setQuoteError] = useState<{ key: string; message: string } | null>(null);
+  const [quoteRetry, setQuoteRetry] = useState(0);
+  const quoteLines = useMemo(
+    () => (effectiveCart?._data?.items ?? [])
+      .filter((item) => item.color?._id)
+      .map((item) => ({ productId: item.product._id, colorId: item.color._id, quantity: item.quantity })),
+    [effectiveCart],
+  );
+  const quoteKey = JSON.stringify([quoteLines, authIsLogin, authUserId]);
+  useEffect(() => {
+    setCartQuote(null);
+    setQuoteError(null);
+    if (!quoteLines.length) {
+      return;
+    }
+    let active = true;
+    const token = getAuthToken();
+    fetch("/api/website/checkout/quote", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      credentials: "include",
+      body: JSON.stringify({ purchaseType: "cart", items: quoteLines }),
+    })
+      .then(async (res) => {
+        const body = await res.json();
+        if (!res.ok || !body?.success || !body.quote) {
+          throw new Error(body?.message || "Could not calculate your order total.");
+        }
+        return body;
+      })
+      .then((body) => {
+        if (!active) return;
+        const quote = body.quote as {
+          pricing: { promoDiscountPaise: number; deliveryFeePaise: number; totalPaise: number };
+          promotion: { code: string; title?: string; kind?: string; autoApplied?: boolean } | null;
+          offers?: { code: string; title?: string; kind?: string; autoApplied?: boolean }[];
+        };
+        const labelFor = (offer: { code: string; title?: string; kind?: string; autoApplied?: boolean }) =>
+          offer.title || offer.code;
+        const applied = quote.promotion;
+        const autoOffers = (quote.offers ?? [])
+          .filter((offer) => offer.kind === "first_order" || offer.kind === "buy_x_get_y" || offer.kind === "bundle")
+          .map(labelFor);
+        setCartQuote({
+          key: quoteKey,
+          discount: quote.pricing.promoDiscountPaise / 100,
+          shipping: quote.pricing.deliveryFeePaise / 100,
+          total: quote.pricing.totalPaise / 100,
+          offerLabel: applied ? labelFor(applied) : "",
+          offers: autoOffers,
+        });
+      })
+      .catch((error: unknown) => {
+        if (active) setQuoteError({ key: quoteKey, message: error instanceof Error ? error.message : "Could not calculate your order total." });
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quoteKey, quoteRetry]);
+
+  const currentQuote = cartQuote?.key === quoteKey ? cartQuote : null;
+  const currentQuoteError = quoteError?.key === quoteKey ? quoteError.message : null;
+  const discountAmount = currentQuote?.discount ?? 0;
+  const shipping = currentQuote?.shipping ?? null;
+  const estimatedTotal = currentQuote?.total ?? null;
 
   const isGuestHydrating =
     !hasServerData && reduxCartItems.length > 0 && guestProductsLoading;
@@ -315,6 +387,10 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
                 shipping={shipping}
                 freeDeliveryThreshold={checkoutConfig?.display.freeDeliveryThreshold}
                 estimatedTotal={estimatedTotal}
+                offerLabel={currentQuote?.offerLabel}
+                availableOffers={currentQuote?.offers}
+                quoteError={currentQuoteError}
+                onRetryQuote={() => setQuoteRetry((retry) => retry + 1)}
               />
             </div>
           )}

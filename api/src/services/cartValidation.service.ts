@@ -172,6 +172,7 @@ export async function validateAndPriceCart(
     let variantName: string | undefined;
     let unitPrice = product.discount_price || product.price;
     let packTotal: number | undefined;
+    let variantImage: string | undefined;
 
     if (item.variantId) {
       const variants = (product.variants ?? []) as Array<{
@@ -179,6 +180,7 @@ export async function validateAndPriceCart(
         name: string;
         quantity: number;
         price: number;
+        image?: string;
       }>;
       const variant = variants.find(
         (v) => String(v._id) === String(item.variantId),
@@ -196,6 +198,7 @@ export async function validateAndPriceCart(
 
       resolvedQuantity = Math.max(1, Math.floor(Number(variant.quantity) || 1));
       variantName = variant.name;
+      variantImage = variant.image || undefined;
       // Pack total price → per-unit price, float-safe (2 decimals).
       unitPrice = Math.round((variant.price / resolvedQuantity) * 100) / 100;
       // The pack price is the admin's authoritative number — subtotal must
@@ -224,7 +227,7 @@ export async function validateAndPriceCart(
       colorId: item.colorId,
       name: product.name,
       description: product.description ?? "",
-      image: colorImages[0] ?? product.image,
+      image: variantImage ?? colorImages[0] ?? product.image,
       images: colorImages.length ? colorImages : [product.image, ...(product.images ?? [])],
       sku: product.code,
       quantity: resolvedQuantity,

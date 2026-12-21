@@ -50,12 +50,22 @@ export default function VariantSelector({
             )}
 
             <div className="flex items-center justify-between gap-2">
-              <span
+              <span className="flex items-center gap-2">
+                {variant.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={variant.image}
+                    alt=""
+                    className="size-10 shrink-0 rounded-md border border-border object-cover"
+                  />
+                ) : null}
+                <span
                 className={`text-sm fw-heading ${
                   active ? "text-foreground" : "text-muted-foreground"
                 }`}
               >
                 {variant.name}
+                </span>
               </span>
               <div className="flex items-center gap-2">
                 {hasDiscount && (

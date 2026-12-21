@@ -111,6 +111,11 @@ const productSchema = new Schema(
           type: Number,
           default: null,
         },
+        /** Optional cover photo for this variant; falls back to the colour photo. */
+        image: {
+          type: String,
+          default: "",
+        },
       },
     ],
     estimated_delivery_time: {
