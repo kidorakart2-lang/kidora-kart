@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.build.json && node scripts/copy-views.mjs",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
+    "test:offers": "node --import tsx scripts/test-offer-regressions.mjs",
     "lint": "eslint src --ext .ts"
   },
   "keywords": [],

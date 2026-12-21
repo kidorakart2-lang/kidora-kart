@@ -34,6 +34,14 @@ interface ProductDetailsPageProps {
   details: ProductData;
 }
 
+interface ProductOffer {
+  id: string;
+  kind: string;
+  title: string;
+  categoryIds: string[];
+  productIds: string[];
+}
+
 export default function ProductDetailsPage({ details }: ProductDetailsPageProps) {
   const [quantity, setQuantity] = useState(1);
   const [product, setProduct] = useState(details);
@@ -46,6 +54,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
   );
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [showVideo, setShowVideo] = useState(false);
+  const [offers, setOffers] = useState<ProductOffer[]>([]);
   const isMobile = useIsMobile();
   const { data: checkoutConfig } = useCheckoutConfig();
   const freeDeliveryThreshold = checkoutConfig?.display.freeDeliveryThreshold;
@@ -58,6 +67,25 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
       setProduct(details);
     }
   }, [details]);
+
+  // Automatic offers that match this product (first order, category bundles).
+  useEffect(() => {
+    let active = true;
+    const token = getAuthToken();
+    fetch("/api/website/offers", {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      credentials: "include",
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((json) => {
+        if (!active || !json?._status) return;
+        setOffers((json._data?.offers ?? []) as ProductOffer[]);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   if (!product || Object.keys(product).length === 0 || !product.name) {
     return <ProductNotFound />;
@@ -191,10 +219,23 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
   const allImages: string[] = useMemo(() => {
     const selected = product.colorGalleries?.find((gallery) =>
       String(gallery.colorId) === selectedColor);
-    return selected?.images?.length
+    const base = selected?.images?.length
       ? selected.images
       : [product.image, ...(product.images ?? [])].filter((image): image is string => !!image);
-  }, [product, selectedColor]);
+    const variantImage = product.variants?.find((v) => v._id === selectedVariantId)?.image;
+    return variantImage ? [variantImage, ...base.filter((image) => image !== variantImage)] : base;
+  }, [product, selectedColor, selectedVariantId]);
+
+  const matchingOffers = useMemo(() => {
+    const productCategoryIds = (product.category ?? []).map((cat) =>
+      String((cat as unknown as { _id?: string })._id ?? cat));
+    return offers.filter((offer) => {
+      if (offer.productIds?.includes(product._id)) return true;
+      if (offer.kind === "first_order") return true;
+      if (!offer.categoryIds?.length) return offer.kind === "buy_x_get_y" || offer.kind === "bundle";
+      return offer.categoryIds.some((id) => productCategoryIds.includes(String(id)));
+    });
+  }, [offers, product]);
 
   const cartObj: Record<string, unknown> = {
     productId: product._id,
@@ -279,7 +320,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
             className="order-1 min-w-0 lg:order-none"
           >
             <ImageSlider
-              key={selectedColor ?? "default"}
+              key={`${selectedColor ?? "default"}:${selectedVariantId ?? ""}`}
               images={allImages}
               productName={product.name}
               isNewArrival={product.isNewArrival ?? false}
@@ -376,6 +417,19 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
               <p className="mt-2 text-[10.5px] text-[var(--brand-ink)]/65">
                 Inclusive of all taxes · {shippingSummary} across India
               </p>
+              {matchingOffers.length > 0 && (
+                <ul className="mt-3 flex flex-wrap gap-2" aria-label="Available offers">
+                  {matchingOffers.map((offer) => (
+                    <li
+                      key={offer.id}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-brand-accent-200 bg-brand-accent-500/10 px-3 py-1 text-[11px] fw-cta text-brand-accent-600"
+                    >
+                      <span aria-hidden="true">✦</span>
+                      {offer.title}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </motion.div>
 
             {/* Low-stock urgency */}

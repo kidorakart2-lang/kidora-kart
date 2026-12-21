@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 
 interface StoreSettings {
   storePickupPincode: string;
+  marquee?: { enabled: boolean; items: string[] };
 }
 
 async function getDetails(): Promise<SettingsData | null> {

@@ -84,7 +84,15 @@ export interface CheckoutQuote {
   offers: CheckoutOffer[];
 }
 
-interface CheckoutOffer { code: string; discount: number; discountPaise: number; expiresAt: string | null }
+interface CheckoutOffer {
+  code: string;
+  title?: string;
+  kind?: string;
+  autoApplied?: boolean;
+  discount: number;
+  discountPaise: number;
+  expiresAt: string | null;
+}
 
 export interface CheckoutConfig {
   checkoutVersion: string;

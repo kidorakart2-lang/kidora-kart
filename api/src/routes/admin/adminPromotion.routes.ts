@@ -9,6 +9,7 @@ import User from "../../models/user.js";
 import AuditLog from "../../models/auditLog.js";
 import { isDuplicateKey } from "../../services/phoneAuth.service.js";
 import { success, fail } from "../../utils/responses.js";
+import { withOptionalTransaction } from "../../lib/transaction.js";
 
 const router = Router();
 router.use(protect, adminOnly, csrfProtection);
@@ -17,16 +18,28 @@ const ids = z.array(z.string().regex(/^[\da-f]{24}$/i)).max(100).default([])
 const count = z.number().int().positive().max(1_000_000).nullable().default(null);
 const date = z.string().datetime({ offset: true }).nullable().default(null);
 const input = z.object({
-  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{3,32}$/),
-  kind: z.enum(["fixed", "percentage"]),
-  value: z.number().min(1).max(10_000_000),
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{3,32}$/).optional(),
+  title: z.string().trim().max(80).default(""),
+  kind: z.enum(["fixed", "percentage", "first_order", "buy_x_get_y", "bundle"]),
+  value: z.number().min(0).max(10_000_000).default(0),
+  buyQuantity: z.number().int().min(1).max(100).nullable().default(null),
+  freeQuantity: z.number().int().min(1).max(100).nullable().default(null),
+  bundlePricePaise: z.number().int().min(1).max(10_000_000).nullable().default(null),
   maximumDiscountPaise: count,
   minimumSubtotalPaise: z.number().int().min(0).max(10_000_000).default(0),
   status: z.enum(["draft", "active", "paused", "archived"]),
   startsAt: date, endsAt: date,
   customerIds: ids, productIds: ids, categoryIds: ids, variantIds: ids,
   maxUses: count, maxUsesPerCustomer: count, discoverable: z.boolean().default(true),
-}).refine((value) => value.kind === "percentage" ? value.value <= 100 : Number.isInteger(value.value), "Check the discount amount")
+})
+  .refine((value) => {
+    if (value.kind === "fixed") return Number.isInteger(value.value) && value.value >= 1;
+    if (value.kind === "percentage" || value.kind === "first_order") return value.value >= 1 && value.value <= 100;
+    if (value.kind === "buy_x_get_y") return Boolean(value.buyQuantity && value.freeQuantity);
+    return Boolean(value.buyQuantity && value.bundlePricePaise);
+  }, "Check the offer amount and quantities")
+  .refine((value) => value.kind !== "fixed" && value.kind !== "percentage" || Boolean(value.code),
+    "Add a code for a typed promo code")
   .refine((value) => !value.startsAt || !value.endsAt || Date.parse(value.startsAt) < Date.parse(value.endsAt), "End date must follow the start date");
 
 router.get("/", async (_req, res) => {
@@ -74,19 +87,23 @@ router.put("/:id", async (req, res) => {
   const admin = req.user;
   if (!admin?._id || !admin.email) return fail(res, "Admin session required", 401);
   try {
-    const saved = await mongoose.connection.transaction(async (session) => {
-      const before = id === "new" ? null : await Promotion.findById(id).session(session).lean();
+    const saved = await withOptionalTransaction(async (session) => {
+      const before = id === "new" ? null : await Promotion.findById(id).session(session ?? null).lean();
       if (id !== "new" && !before) return null;
-      const update = { ...result.data, updatedBy: admin._id };
+      const automatic = ["first_order", "buy_x_get_y", "bundle"].includes(result.data.kind);
+      const code = automatic
+        ? (result.data.code || before?.code || `AUTO-${new mongoose.Types.ObjectId().toHexString().slice(-8).toUpperCase()}`)
+        : result.data.code!;
+      const update = { ...result.data, code, updatedBy: admin._id, discoverable: automatic ? true : result.data.discoverable };
       const promotion = before
-        ? await Promotion.findByIdAndUpdate(id, { $set: update, $inc: { revision: 1 } }, { session, new: true, runValidators: true })
-        : (await Promotion.create([update], { session }))[0];
+        ? await Promotion.findByIdAndUpdate(id, { $set: update, $inc: { revision: 1 } }, { session: session ?? null, new: true, runValidators: true })
+        : (await Promotion.create([update], session ? { session } : {}))[0];
       if (!promotion) return null;
       await AuditLog.create([{
         action: "promotion_edit", adminId: admin._id, adminEmail: admin.email,
         details: { promotionId: promotion._id, code: promotion.code, previousRevision: before?.revision, revision: promotion.revision,
           fromStatus: before?.status, status: promotion.status }, ip: req.ip,
-      }], { session });
+      }], session ? { session } : {});
       return promotion;
     });
     return saved ? success(res, saved, "Promotion saved") : fail(res, "Promotion not found", 404);

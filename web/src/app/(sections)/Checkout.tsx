@@ -433,12 +433,18 @@ export default function Checkout() {
                     {draft.couponCode && <Button type="button" variant="ghost" className="min-h-11"
                       onClick={() => { setPromoText(""); setDraft((previous) => ({ ...previous, couponCode: "" })); }}>Remove</Button>}
                   </div>
-                  {quote?.offers.map((offer) => (
-                    <button key={offer.code} type="button" className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--brand-cream)] px-3 py-2 text-left text-sm"
-                      onClick={() => { setPromoText(offer.code); setDraft((previous) => ({ ...previous, couponCode: offer.code })); }}>
-                      <span>{offer.code}</span><span>{quote.promotion?.code === offer.code ? "Applied" : "Save " + money.format(offer.discount)}</span>
-                    </button>
-                  ))}
+                  {quote?.offers.map((offer) => {
+                    const applied = quote.promotion?.code === offer.code;
+                    const automatic = offer.autoApplied || offer.kind === "first_order" || offer.kind === "buy_x_get_y" || offer.kind === "bundle";
+                    return (
+                      <button key={offer.code} type="button" disabled={automatic}
+                        className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--brand-cream)] px-3 py-2 text-left text-sm disabled:cursor-default"
+                        onClick={automatic ? undefined : () => { setPromoText(offer.code); setDraft((previous) => ({ ...previous, couponCode: offer.code })); }}>
+                        <span>{offer.title || offer.code}{automatic ? " · auto" : ""}</span>
+                        <span>{applied ? "Applied" : "Save " + money.format(offer.discount)}</span>
+                      </button>
+                    );
+                  })}
                 </section>
                 <fieldset className="space-y-3 rounded-xl border border-[var(--brand-gold)]/25 p-4 sm:p-6">
                   <legend className="display-heading px-1 text-xl">Payment</legend>

@@ -32,8 +32,25 @@ export async function fetchSubCategories(): Promise<{ _id: string; name: string 
 }
 
 function colorUploads(formData: ProductFormData, selectedColors: string[]) {
-  const refs = new Set(formData.colorGalleries.filter((entry) => selectedColors.includes(entry.colorId)).flatMap((entry) => entry.images));
+  const refs = new Set([
+    ...formData.colorGalleries.filter((entry) => selectedColors.includes(entry.colorId)).flatMap((entry) => entry.images),
+    ...formData.variants.map((variant) => variant.image).filter(Boolean) as string[],
+  ]);
   return formData.additionalImages.flatMap((file, slot) => file && refs.has(`@additional:${slot}`) ? [{ file, slot }] : []);
+}
+
+/** Turn a variant photo reference into an upload index the server understands. */
+function variantJson(formData: ProductFormData, uploads: { slot: number }[]) {
+  return JSON.stringify(formData.variants.map((variant) => {
+    if (!variant.image) return { ...variant, image: "" };
+    if (variant.image.startsWith("@additional:")) {
+      const slot = Number(variant.image.slice("@additional:".length));
+      const index = uploads.findIndex((upload) => upload.slot === slot);
+      if (index < 0) throw new Error("Choose the variant photo again");
+      return { ...variant, image: `@upload:${index}` };
+    }
+    return variant;
+  }));
 }
 
 function appendColorGalleries(fd: FormData, formData: ProductFormData, selectedColors: string[], removeImagesUrl: string[]) {
@@ -116,12 +133,13 @@ export function buildProductFormData(
   selectedColors.forEach((c) => fd.append("colors[]", c));
   appendColorGalleries(fd, formData, selectedColors, removeImagesUrl);
   if (formData.mainImage) fd.append("image", formData.mainImage);
-  colorUploads(formData, selectedColors).forEach(({ file }) => fd.append("images", file));
+  const uploads = colorUploads(formData, selectedColors);
+  uploads.forEach(({ file }) => fd.append("images", file));
   formData.giftImages?.forEach((file) => { if (file) fd.append("giftImages", file); });
   removeImagesUrl.forEach((url) => fd.append("removeImagesUrl[]", url));
   removeGiftImagesUrl.forEach((url) => fd.append("removeGiftImagesUrl[]", url));
   // Variants are sent as a single JSON string (FormData has no nested arrays)
-  fd.append("variants", JSON.stringify(formData.variants));
+  fd.append("variants", variantJson(formData, uploads));
   return fd;
 }
 
@@ -196,7 +214,8 @@ export function buildUpdateFormData(
 
   // Files — always include if present
   if (formData.mainImage) fd.append("image", formData.mainImage);
-  colorUploads(formData, selections.colors).forEach(({ file }) => fd.append("images", file));
+  const uploads = colorUploads(formData, selections.colors);
+  uploads.forEach(({ file }) => fd.append("images", file));
   formData.giftImages?.forEach((file) => { if (file) fd.append("giftImages", file); });
   appendColorGalleries(fd, formData, selections.colors, removeImagesUrl);
 
@@ -206,7 +225,7 @@ export function buildUpdateFormData(
 
   // Variants — compare JSON and include only when changed
   if (JSON.stringify(formData.variants) !== JSON.stringify(initialData.variants)) {
-    fd.append("variants", JSON.stringify(formData.variants));
+    fd.append("variants", variantJson(formData, uploads));
   }
 
   return fd;

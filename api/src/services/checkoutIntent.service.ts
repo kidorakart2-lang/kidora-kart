@@ -1,4 +1,3 @@
-import mongoose from "mongoose";
 import CheckoutIntent from "../models/checkoutIntent.js";
 import CheckoutQuote from "../models/checkoutQuote.js";
 import Order from "../models/order.js";
@@ -8,6 +7,7 @@ import { sanitizeShippingAddress } from "./checkoutAddress.js";
 import { calculateCheckoutQuote, CheckoutQuoteError, type CreateCheckoutQuoteInput } from "./checkoutQuote.service.js";
 import { reservePromotion } from "./promotion.service.js";
 import { isDuplicateKey } from "./phoneAuth.service.js";
+import { TransactionUnavailableError, withRequiredTransaction } from "../lib/transaction.js";
 
 const validIntentId = (id: unknown): id is string => typeof id === "string" && /^[a-f\d-]{36}$/.test(id);
 const termsChanged = () => new CheckoutQuoteError("QUOTE_CHANGED", "Review your updated order total and delivery details to continue.", 409);
@@ -130,7 +130,7 @@ export async function submitCheckoutIntent(id: unknown, browserKey: string, user
 
   try {
     if (!applied) return await Order.create(payload);
-    return await mongoose.connection.transaction(async (session) => {
+    return await withRequiredTransaction(async (session) => {
       const prior = await Order.findOne({ checkoutIntentId: id, userId }).session(session);
       if (prior) return prior;
       if (!await reservePromotion(applied, userId, session)) {
@@ -140,6 +140,9 @@ export async function submitCheckoutIntent(id: unknown, browserKey: string, user
       return order!;
     });
   } catch (error) {
+    if (error instanceof TransactionUnavailableError) {
+      throw new CheckoutQuoteError("CHECKOUT_UNAVAILABLE", "Checkout with this offer is temporarily unavailable. Please try again later.", 503);
+    }
     if (isDuplicateKey(error)) {
       const replay = await Order.findOne({ checkoutIntentId: id, userId });
       if (replay) return replay;

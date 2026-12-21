@@ -9,7 +9,11 @@ interface OrderSummaryPanelProps {
   discountAmount: number;
   shipping: number | null;
   freeDeliveryThreshold?: number;
-  estimatedTotal: number;
+  estimatedTotal: number | null;
+  offerLabel?: string;
+  availableOffers?: string[];
+  quoteError?: string | null;
+  onRetryQuote?: () => void;
 }
 
 export default function OrderSummaryPanel({
@@ -18,10 +22,14 @@ export default function OrderSummaryPanel({
   shipping,
   freeDeliveryThreshold,
   estimatedTotal,
+  offerLabel,
+  availableOffers = [],
+  quoteError,
+  onRetryQuote,
 }: OrderSummaryPanelProps) {
   const amountToFreeShipping =
     shipping !== null && shipping > 0 && freeDeliveryThreshold
-      ? Math.max(0, freeDeliveryThreshold - subtotal)
+      ? Math.max(0, freeDeliveryThreshold - (subtotal - discountAmount))
       : 0;
   const trust = [
     { icon: Shield, label: "Secure checkout via Razorpay" },
@@ -63,11 +71,24 @@ export default function OrderSummaryPanel({
 
             {discountAmount > 0 && (
               <div className="flex justify-between text-[13px]">
-                <span className="text-[var(--brand-mauve)]">Discount</span>
+                <span className="text-[var(--brand-mauve)]">
+                  {offerLabel ? `${offerLabel} (applied)` : "Discount"}
+                </span>
                 <span className="text-[var(--brand-mauve)]">
                   -₹{discountAmount.toFixed(2)}
                 </span>
               </div>
+            )}
+
+            {availableOffers.length > 0 && (
+              <ul className="space-y-1 rounded-md bg-[var(--brand-cream)]/60 px-2.5 py-2" aria-label="Available offers">
+                {availableOffers.map((label) => (
+                  <li key={label} className="flex items-start gap-1.5 text-[11.5px] text-[var(--brand-gold-dark)]">
+                    <Sparkles size={11} className="mt-0.5 shrink-0" />
+                    {label}
+                  </li>
+                ))}
+              </ul>
             )}
 
             <div className="flex justify-between text-[13px]">
@@ -102,9 +123,19 @@ export default function OrderSummaryPanel({
               animate={{ scale: 1 }}
               className="text-2xl font-semibold text-[var(--brand-plum)]"
             >
-              ₹{estimatedTotal.toFixed(2)}
+              {estimatedTotal === null ? "—" : `₹${estimatedTotal.toFixed(2)}`}
             </motion.span>
           </div>
+          {estimatedTotal === null && (
+            <div className="pb-3 text-xs text-[var(--brand-ink)]/70" role="status">
+              {quoteError ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>{quoteError}</span>
+                  <button type="button" onClick={onRetryQuote} className="font-semibold underline underline-offset-2">Retry total</button>
+                </div>
+              ) : "Calculating your order total…"}
+            </div>
+          )}
         </div>
 
         <div className="space-y-3 px-6 pb-6">

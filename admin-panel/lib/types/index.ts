@@ -106,6 +106,7 @@ export interface ProductVariant {
   quantity: number;
   price: number;
   mrp?: number | null;
+  image?: string;
 }
 
 export interface ProductColorGallery {

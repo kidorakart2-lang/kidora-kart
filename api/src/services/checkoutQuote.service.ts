@@ -139,8 +139,8 @@ export async function createCheckoutQuote(input: CreateCheckoutQuoteInput, userI
     dueNow: paiseToRupees(pricing.dueNowPaise),
     dueOnDelivery: paiseToRupees(pricing.dueOnDeliveryPaise),
   };
-  const offer = ({ code, discountPaise, expiresAt }: NonNullable<typeof quote.applied>) =>
-    ({ code, discountPaise, expiresAt, discount: paiseToRupees(discountPaise) });
+  const offer = ({ code, discountPaise, expiresAt, title, kind, autoApplied }: NonNullable<typeof quote.applied>) =>
+    ({ code, title, kind, autoApplied, discountPaise, expiresAt, discount: paiseToRupees(discountPaise) });
   return {
     ...checkoutConfig(), quoteId, expiresAt, purchaseType: quote.purchaseType,
     items: quote.items.map((item) => ({
