@@ -1,15 +1,16 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { getAuthToken } from "@/lib/cookies";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useDispatch, useSelector } from "react-redux";
 import {
+  addToCart,
   updateFullCart,
   updateQuantity as updateCartQuantity,
   removeFromCart,
 } from "@/redux/features/cart";
+import { useCartView, type CartViewResponse } from "@/lib/useCart";
 import { useProductsByIds } from "@/lib/useProduct";
 import { useCheckoutConfig } from "@/lib/useCheckoutConfig";
 import type { ProductData } from "@/types";
@@ -54,67 +55,39 @@ function serverItemToSlice(item: CartApiItem): CartSliceItem {
 
 export default function Cart({ cart }: { cart: CartApiResponse | null }) {
   const [loading, setLoading] = useState(false);
-  const router = useRouter();
+  const [hasMounted, setHasMounted] = useState(false);
   const dispatch = useDispatch();
+  const cartQuery = useCartView(cart?._data as CartViewResponse | undefined);
+  const serverCartData = cartQuery.data !== undefined ? cartQuery.data : cart?._data ?? null;
   const reduxCartItems = useSelector(
     (state: RootState) => state.cart?.cartItems ?? []
   );
   const authIsLogin = useSelector((state: RootState) => state.auth.isLogin);
   const authUserId = useSelector((state: RootState) => state.auth.details?._id);
-  const [fetchedCart, setFetchedCart] = useState<CartApiResponse | null>(null);
-  const fetchKey = useRef(false);
+
+  useEffect(() => setHasMounted(true), []);
 
   // Collect unique product IDs from Redux cart items for guest batch fetch
   const guestIds = useMemo(() => {
-    const hasServerData = !!(cart?._data?.items?.length || fetchedCart?._data?.items?.length);
-    if (hasServerData || reduxCartItems.length === 0) return [];
+    if (serverCartData || reduxCartItems.length === 0) return [];
     return [...new Set(reduxCartItems.map((item) => item.productId).filter(Boolean))];
-  }, [cart, fetchedCart, reduxCartItems]);
+  }, [serverCartData, reduxCartItems]);
 
   const { productMap, isLoading: guestProductsLoading } = useProductsByIds(guestIds);
 
-  // ponytail: sync Redux state whenever API returns data (even empty cart)
-  // Previously checked `items?.length` which skipped empty carts, leaving stale
-  // Redux state that made `effectiveCart` fall back to computing guest items
-  // from old productIDs — items showed with no image/name/title.
   useEffect(() => {
-    if (cart?._data) {
-      const items = cart._data.items ?? [];
+    if (serverCartData) {
+      const items = serverCartData.items ?? [];
       dispatch(updateFullCart({
         items: items.map(serverItemToSlice),
-        totalPrice: cart._data.totalPrice,
-        totalItems: cart._data.totalItems,
+        totalPrice: serverCartData.totalPrice,
+        totalItems: serverCartData.totalItems,
       }));
-      return;
     }
-
-    if (fetchKey.current) return;
-    fetchKey.current = true;
-
-    const token = getAuthToken();
-    if (!token) return;
-
-    fetch("/api/website/cart/view", {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data?._data) {
-          const items = data._data.items ?? [];
-          setFetchedCart(data);
-          dispatch(updateFullCart({
-            items: items.map(serverItemToSlice),
-            totalPrice: data._data.totalPrice,
-            totalItems: data._data.totalItems,
-          }));
-        }
-      })
-      .catch(() => {});
-  }, [cart, dispatch]);
+  }, [serverCartData, dispatch]);
 
   const effectiveCart: CartApiResponse | null = useMemo(() => {
-    if (cart?._data?.items?.length) return cart;
-    if (fetchedCart?._data?.items?.length) return fetchedCart;
+    if (serverCartData) return { _data: serverCartData };
 
     if (reduxCartItems.length === 0) return null;
 
@@ -172,9 +145,9 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
     // ponytail: productMap + guestProductsLoading MUST be deps — without them
     // the memo is computed once while loading (returns null) and stays cached,
     // so the guest cart renders the empty state after products arrive.
-  }, [cart, fetchedCart, reduxCartItems, guestProductsLoading, productMap]);
+  }, [serverCartData, reduxCartItems, guestProductsLoading, productMap]);
 
-  const hasServerData = !!(cart?._data?.items?.length || fetchedCart?._data?.items?.length);
+  const hasServerData = Boolean(serverCartData);
   const isGuestView = !hasServerData && reduxCartItems.length > 0;
 
   const updateQuantity = async (id: string, newQuantity: number) => {
@@ -198,9 +171,9 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
       });
       const updatedCart = await response.json();
       if (!response.ok || !updatedCart._status) {
-        toast.error(updatedCart._message || "Failed to update cart");
+        throw new Error(updatedCart._message || "Failed to update cart");
       }
-      router.push("/cart");
+      await cartQuery.refetch();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to update cart");
     } finally {
@@ -227,9 +200,9 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
       });
       const updatedCart = await response.json();
       if (!response.ok || !updatedCart._status) {
-        toast.error(updatedCart._message || "Failed to remove item from cart");
+        throw new Error(updatedCart._message || "Failed to remove item from cart");
       }
-      router.push("/cart");
+      await cartQuery.refetch();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to remove item from cart");
     } finally {
@@ -298,8 +271,7 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
         });
         const body = await response.json();
         if (!response.ok || !body?._status) throw new Error(body?._message || "Could not add this item");
-        dispatch(addToCart(input));
-        router.refresh();
+        await cartQuery.refetch();
       } else {
         dispatch(addToCart({ ...input, isGuest: true }));
       }
@@ -374,12 +346,29 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
   const isGuestHydrating =
     !hasServerData && reduxCartItems.length > 0 && guestProductsLoading;
 
+  if (!hasMounted) return <CartSkeleton itemCount={3} />;
+
+  if (cartQuery.isFetching && !serverCartData && getAuthToken()) {
+    return <CartSkeleton itemCount={Math.max(reduxCartItems.length, 2)} />;
+  }
+
+  if (cartQuery.isError && !serverCartData && getAuthToken()) {
+    return (
+      <div className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center gap-4 px-5 text-center">
+        <p role="alert" className="text-sm text-destructive">We couldn’t load your cart. Please try again.</p>
+        <button type="button" onClick={() => void cartQuery.refetch()} className="btn-gold min-h-11 px-6">Retry</button>
+      </div>
+    );
+  }
+
   if (!effectiveCart) {
     if (isGuestHydrating) {
       return <CartSkeleton itemCount={reduxCartItems.length} />;
     }
     return <CartEmptyState />;
   }
+
+  if (!effectiveCart._data?.items?.length) return <CartEmptyState />;
 
   return (
     <>
@@ -426,6 +415,12 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
                     <CartItemRow
                       item={item}
                       loading={loading}
+                      maxQuantity={Math.min(
+                        item.product.stock ?? 0,
+                        Math.max(0, 10 - ((effectiveCart._data?.items ?? [])
+                          .filter((other) => other.product._id === item.product._id && other._id !== item._id)
+                          .reduce((total, other) => total + other.quantity, 0))),
+                      )}
                       onUpdateQuantity={updateQuantity}
                       onRemove={removeItem}
                     />

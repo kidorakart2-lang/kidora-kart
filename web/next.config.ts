@@ -3,7 +3,8 @@ import { CACHE } from "./src/lib/cache-config";
 
 const csp = `
   default-src 'self';
-  script-src 'self' https://checkout.razorpay.com https://challenges.cloudflare.com 'unsafe-inline' 'unsafe-eval';
+  script-src 'self' https://checkout.razorpay.com https://challenges.cloudflare.com https://static.cloudflareinsights.com 'unsafe-inline' 'unsafe-eval';
+  script-src-elem 'self' https://checkout.razorpay.com https://challenges.cloudflare.com https://static.cloudflareinsights.com 'unsafe-inline';
   style-src 'self' 'unsafe-inline';
   img-src 'self' data: blob: https://*.r2.dev https://cdn.ratnavya.in https://cdn.jewelbox.com https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.ratnavya.in"} https://lh3.googleusercontent.com https://cdn.jsdelivr.net https://i.ytimg.com;
   media-src 'self' https://*.r2.dev https://cdn.ratnavya.in https://cdn.jewelbox.com https://${process.env.NEXT_PUBLIC_CDN_HOST || "cdn.ratnavya.in"};

@@ -22,7 +22,7 @@ import {
 } from "@/lib/checkoutService";
 import { verifyPayment } from "@/lib/orderService";
 import { openRazorpay } from "@/lib/open-razorpay";
-import { cartKeys } from "@/lib/useCart";
+import { cartKeys, useCartView } from "@/lib/useCart";
 import { orderKeys } from "@/lib/useOrders";
 import { removeFromCart, setBuyNowItem } from "@/redux/features/cart";
 import type { RootState } from "@/redux/store/store";
@@ -67,6 +67,7 @@ export default function Checkout() {
   const guestCart = useSelector((state: RootState) => state.cart.cartItems);
   const buyNow = useSelector((state: RootState) => state.cart.buyNowItem);
   const { data: profile, isLoading: checkingSession } = useUserProfile();
+  const serverCart = useCartView();
 
   const [ready, setReady] = useState(false);
   const [draft, setDraft] = useState<CheckoutFormData>(blankDraft);
@@ -196,9 +197,21 @@ export default function Checkout() {
       productId: buyNow.productId, colorId: buyNow.colorId, quantity: buyNow.quantity,
       ...(buyNow.variantId ? { variantId: buyNow.variantId } : {}),
     }] : [];
+    if (isSignedIn) {
+      return (serverCart.data?.items ?? []).flatMap((item) => item.product?._id && item.color?._id
+        ? [{ productId: item.product._id, colorId: item.color._id, quantity: item.quantity }]
+        : []);
+    }
     return guestCart.flatMap((item) => item.productId && item.colorId
       ? [{ productId: item.productId, colorId: item.colorId, quantity: item.quantity }] : []);
-  }, [reviewedLines, purchaseType, buyNow, guestCart]);
+  }, [reviewedLines, purchaseType, buyNow, guestCart, isSignedIn, serverCart.data]);
+
+  const waitingForServerCart = Boolean(
+    purchaseType === "cart" && isSignedIn && serverCart.isFetching && !serverCart.data,
+  );
+  const serverCartFailed = Boolean(
+    purchaseType === "cart" && isSignedIn && serverCart.isError && !serverCart.data,
+  );
 
   const pin = draft.shippingAddress.pincode;
   const locality = usePincodeLookup(pin);
@@ -222,7 +235,7 @@ export default function Checkout() {
       items: lines, purchaseType, paymentMethod: method, giftWrap: draft.giftWrap,
       promoCode: draft.couponCode || undefined, pincode: lookupPin || undefined,
     }, signal),
-    enabled: ready && !checkingSession && !lookupPending && lines.length > 0,
+    enabled: ready && !checkingSession && !waitingForServerCart && !serverCartFailed && !lookupPending && lines.length > 0,
     staleTime: 60_000, retry: false, refetchOnWindowFocus: false,
   });
   const quote = intentId ? reviewedQuote ?? quoteResult.data : quoteResult.data;
@@ -376,7 +389,13 @@ export default function Checkout() {
         <ArrowLeft aria-hidden="true" size={16} /> {purchaseType === "cart" ? "Back to cart" : "Continue shopping"}
       </Link>
       <h1 className="display-heading mb-6 text-3xl md:text-4xl">{heading}</h1>
-      {!ready || checkingSession ? <p role="status">Loading checkout…</p> : lines.length === 0 && !intentId ? (
+      {!ready || checkingSession || waitingForServerCart ? <p role="status">Loading checkout…</p> : serverCartFailed && !intentId ? (
+        <div className="space-y-4">
+          <p role="alert" className="text-sm text-destructive">We couldn’t load your saved cart.</p>
+          <Button type="button" variant="outline" onClick={() => void serverCart.refetch()}>Retry</Button>
+          <Button asChild variant="ghost"><Link href="/cart">Back to cart</Link></Button>
+        </div>
+      ) : lines.length === 0 && !intentId ? (
         <div className="space-y-4">
           <p>Your checkout is empty.</p>
           <Button asChild variant="outline"><Link href="/category/shop-by-category">Browse collections</Link></Button>
