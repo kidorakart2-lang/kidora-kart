@@ -8,6 +8,7 @@ import type { CartApiItem } from "@/app/(sections)/Cart";
 interface CartItemRowProps {
   item: CartApiItem;
   loading: boolean;
+  maxQuantity: number;
   onUpdateQuantity: (id: string, qty: number) => void;
   onRemove: (id: string) => void;
 }
@@ -15,6 +16,7 @@ interface CartItemRowProps {
 export default function CartItemRow({
   item,
   loading,
+  maxQuantity,
   onUpdateQuantity,
   onRemove,
 }: CartItemRowProps) {
@@ -86,7 +88,7 @@ export default function CartItemRow({
                   {item.quantity}
                 </span>
                 <button
-                  disabled={loading || item.quantity >= (item.product.stock ?? 0)}
+                  disabled={loading || item.quantity >= maxQuantity}
                   onClick={() => onUpdateQuantity(item._id, item.quantity + 1)}
                   className="grid size-7 place-items-center rounded-full text-[var(--brand-ink)]/70 transition-colors hover:bg-[var(--brand-cream)] disabled:cursor-not-allowed disabled:opacity-30"
                   aria-label="Increase quantity"
