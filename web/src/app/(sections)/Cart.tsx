@@ -15,6 +15,7 @@ import { useCheckoutConfig } from "@/lib/useCheckoutConfig";
 import type { ProductData } from "@/types";
 import type { RootState } from "@/redux/store/store";
 import type { CartSliceItem } from "@/redux/features/cart";
+import OfferDealCarousel, { type OfferDeal, type OfferDealProduct } from "@/components/promotion/OfferDealCarousel";
 
 import CartItemRow from "@/components/cart/CartItemRow";
 import CartEmptyState from "@/components/cart/CartEmptyState";
@@ -250,6 +251,8 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
   } | null>(null);
   const [quoteError, setQuoteError] = useState<{ key: string; message: string } | null>(null);
   const [quoteRetry, setQuoteRetry] = useState(0);
+  const [bundleOffers, setBundleOffers] = useState<OfferDeal[]>([]);
+  const [addingOfferProduct, setAddingOfferProduct] = useState<string | null>(null);
   const quoteLines = useMemo(
     () => (effectiveCart?._data?.items ?? [])
       .filter((item) => item.color?._id)
@@ -257,6 +260,56 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
     [effectiveCart],
   );
   const quoteKey = JSON.stringify([quoteLines, authIsLogin, authUserId]);
+  useEffect(() => {
+    let active = true;
+    const token = getAuthToken();
+    fetch("/api/website/offers", {
+      credentials: "include",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
+      .then((response) => response.ok ? response.json() : null)
+      .then((body) => {
+        if (!active || !body?._status) return;
+        setBundleOffers((body._data?.offers ?? []).filter((offer: OfferDeal) =>
+          (offer.kind === "buy_x_get_y" || offer.kind === "bundle") && offer.products?.length,
+        ));
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [authIsLogin, authUserId]);
+
+  const addOfferProduct = async (product: OfferDealProduct) => {
+    if (addingOfferProduct || !product.colorId) return;
+    const alreadyInCart = (effectiveCart?._data?.items ?? []).filter((item) => item.product._id === product.id)
+      .reduce((total, item) => total + item.quantity, 0);
+    if (alreadyInCart >= Math.min(10, product.stock)) {
+      toast.error("This item has reached its cart limit");
+      return;
+    }
+    setAddingOfferProduct(product.id);
+    const token = getAuthToken();
+    const input = { productId: product.id, slug: product.slug, colorId: product.colorId, quantity: 1 };
+    try {
+      if (token) {
+        const response = await fetch("/api/website/cart/add", {
+          method: "POST", credentials: "include",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify(input),
+        });
+        const body = await response.json();
+        if (!response.ok || !body?._status) throw new Error(body?._message || "Could not add this item");
+        dispatch(addToCart(input));
+        router.refresh();
+      } else {
+        dispatch(addToCart({ ...input, isGuest: true }));
+      }
+      toast.success(`${product.name} added to your cart`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not add this item");
+    } finally {
+      setAddingOfferProduct(null);
+    }
+  };
   useEffect(() => {
     setCartQuote(null);
     setQuoteError(null);
@@ -378,6 +431,13 @@ export default function Cart({ cart }: { cart: CartApiResponse | null }) {
                     />
                   </motion.div>
                 ))}
+                {bundleOffers.length > 0 && (
+                  <OfferDealCarousel mode="cart" offers={bundleOffers}
+                    currentCount={(offer) => (effectiveCart?._data?.items ?? []).reduce((total, item) =>
+                      offer.eligibleProductIds.includes(item.product._id) ? total + item.quantity : total, 0)}
+                    onAdd={(product) => void addOfferProduct(product)}
+                    busyProductId={addingOfferProduct} />
+                )}
               </div>
 
               {/* Order Summary */}
