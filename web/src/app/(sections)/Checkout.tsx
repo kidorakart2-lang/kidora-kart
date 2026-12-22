@@ -6,7 +6,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Truck } from "lucide-react";
+import { ArrowLeft, BadgePercent, Check, Sparkles, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ShippingAddressForm from "@/components/checkout/ShippingAddressForm";
 import GiftOptions from "@/components/checkout/GiftOptions";
@@ -60,6 +60,7 @@ export default function Checkout() {
   const params = useSearchParams();
   const purchaseType = params.get("type") === "direct" ? "direct" : "cart";
   const incoming = params.get("intent");
+  const selectedOfferCode = params.get("offer")?.trim().toUpperCase() ?? "";
   const storageKey = "ratnavya-checkout:" + purchaseType;
   const dispatch = useDispatch();
   const cache = useQueryClient();
@@ -93,14 +94,19 @@ export default function Checkout() {
         const saved = storage ? JSON.parse(storage) : null;
         if (saved?.draft?.shippingAddress || saved?.shippingAddress) {
           const value = saved?.draft ?? saved;
-          setDraft({ ...blankDraft, ...value, shippingAddress: { ...blankDraft.shippingAddress, ...value.shippingAddress } });
-          setPromoText(value.couponCode || "");
+          const couponCode = selectedOfferCode || value.couponCode || "";
+          setDraft({ ...blankDraft, ...value, couponCode, shippingAddress: { ...blankDraft.shippingAddress, ...value.shippingAddress } });
+          setPromoText(couponCode);
         } else if (purchaseType === "direct") {
+          if (selectedOfferCode) {
+            setDraft((previous) => ({ ...previous, couponCode: selectedOfferCode }));
+            setPromoText(selectedOfferCode);
+          }
           const name = sessionStorage.getItem("personalizedName");
           if (name) setDraft((previous) => ({ ...previous, isPersonalizedName: name }));
         }
         if (saved?.method === "cod") setMethod("cod");
-        savedIntent ||= typeof saved?.intentId === "string" ? saved.intentId : null;
+        if (!selectedOfferCode) savedIntent ||= typeof saved?.intentId === "string" ? saved.intentId : null;
       } catch {
         // The checkout can also use the server intent when storage is unavailable.
       }
@@ -131,7 +137,7 @@ export default function Checkout() {
     }
     void restore();
     return () => abort.abort();
-  }, [incoming, purchaseType, storageKey]);
+  }, [incoming, purchaseType, selectedOfferCode, storageKey]);
 
   useEffect(() => {
     if (!ready) return;
@@ -422,7 +428,22 @@ export default function Checkout() {
                   onMessageChange={(giftMessage) => setDraft((previous) => ({ ...previous, giftMessage }))}
                   onWrapChange={(giftWrap) => setDraft((previous) => ({ ...previous, giftWrap }))} />
                 <section aria-labelledby="offers-heading" className="space-y-3 rounded-xl border border-[var(--brand-gold)]/25 p-4 sm:p-6">
-                  <h2 id="offers-heading" className="display-heading text-xl">Promo codes</h2>
+                  <div className="flex items-center gap-2">
+                    <BadgePercent size={20} className="text-[var(--brand-gold-dark)]" aria-hidden="true" />
+                    <h2 id="offers-heading" className="display-heading text-xl">Offers &amp; promo codes</h2>
+                  </div>
+                  {quote?.promotion && (
+                    <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-[#b7cdb3] bg-[#eff7ed] px-3.5 py-3 text-[#244d2c] sm:px-4">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#dbead7]"><Check size={16} /></span>
+                        <span className="min-w-0">
+                          <span className="block text-[10px] font-bold uppercase tracking-[0.13em] text-[#49664a]">Offer applied</span>
+                          <span className="block truncate text-sm font-semibold">{quote.promotion.title || quote.promotion.code}</span>
+                        </span>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-[#244d2c]">Save {money.format(quote.promotion.discount)}</span>
+                    </div>
+                  )}
                   <label htmlFor="checkout-promo" className="sr-only">Promo code</label>
                   <div className="flex flex-wrap gap-2">
                     <input id="checkout-promo" autoComplete="off" value={promoText} maxLength={32}
@@ -438,7 +459,7 @@ export default function Checkout() {
                     const automatic = offer.autoApplied || offer.kind === "first_order" || offer.kind === "buy_x_get_y" || offer.kind === "bundle";
                     return (
                       <button key={offer.code} type="button" disabled={automatic}
-                        className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--brand-cream)] px-3 py-2 text-left text-sm disabled:cursor-default"
+                        className={`flex min-h-12 w-full flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-colors ${applied ? "border-[#a8c3a3] bg-[#eff7ed] text-[#244d2c]" : automatic ? "border-[#d8cba8] bg-[#faf6ec] text-[#413d32]" : "border-[var(--brand-gold)]/30 bg-white hover:bg-[var(--brand-cream)]"} disabled:cursor-default`}
                         onClick={automatic ? undefined : () => { setPromoText(offer.code); setDraft((previous) => ({ ...previous, couponCode: offer.code })); }}>
                         <span>{offer.title || offer.code}{automatic ? " · auto" : ""}</span>
                         <span>{applied ? "Applied" : "Save " + money.format(offer.discount)}</span>

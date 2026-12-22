@@ -27,19 +27,12 @@ import QuantitySelector from "@/components/product/QuantitySelector";
 import VariantSelector from "@/components/product/VariantSelector";
 import ActionButtons from "@/components/product/ActionButtons";
 import ProductNotFound from "@/components/product/ProductNotFound";
+import OfferDealCarousel, { type OfferDeal } from "@/components/promotion/OfferDealCarousel";
 
 import type { ProductData, ProductVariant } from "@/types";
 
 interface ProductDetailsPageProps {
   details: ProductData;
-}
-
-interface ProductOffer {
-  id: string;
-  kind: string;
-  title: string;
-  categoryIds: string[];
-  productIds: string[];
 }
 
 export default function ProductDetailsPage({ details }: ProductDetailsPageProps) {
@@ -54,7 +47,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
   );
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [showVideo, setShowVideo] = useState(false);
-  const [offers, setOffers] = useState<ProductOffer[]>([]);
+  const [offers, setOffers] = useState<OfferDeal[]>([]);
   const isMobile = useIsMobile();
   const { data: checkoutConfig } = useCheckoutConfig();
   const freeDeliveryThreshold = checkoutConfig?.display.freeDeliveryThreshold;
@@ -79,7 +72,7 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
       .then((response) => (response.ok ? response.json() : null))
       .then((json) => {
         if (!active || !json?._status) return;
-        setOffers((json._data?.offers ?? []) as ProductOffer[]);
+        setOffers((json._data?.offers ?? []) as OfferDeal[]);
       })
       .catch(() => undefined);
     return () => {
@@ -229,13 +222,31 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
   const matchingOffers = useMemo(() => {
     const productCategoryIds = (product.category ?? []).map((cat) =>
       String((cat as unknown as { _id?: string })._id ?? cat));
-    return offers.filter((offer) => {
-      if (offer.productIds?.includes(product._id)) return true;
-      if (offer.kind === "first_order") return true;
-      if (!offer.categoryIds?.length) return offer.kind === "buy_x_get_y" || offer.kind === "bundle";
-      return offer.categoryIds.some((id) => productCategoryIds.includes(String(id)));
-    });
-  }, [offers, product]);
+    return offers.filter((offer) =>
+      (offer.kind === "buy_x_get_y" || offer.kind === "bundle") &&
+      (offer.eligibleProductIds?.includes(product._id) ||
+        offer.productIds?.includes(product._id) ||
+        product.variants?.some((variant) => offer.variantIds?.includes(String(variant._id))) ||
+        offer.categoryIds?.some((id) => productCategoryIds.includes(String(id)))) &&
+      (offer.kind !== "buy_x_get_y" || (offer.buyQuantity ?? 0) + (offer.freeQuantity ?? 0) <= (checkoutConfig?.maxUnitsPerProduct ?? 10)) &&
+      (offer.kind !== "bundle" || (offer.buyQuantity ?? 0) <= (checkoutConfig?.maxUnitsPerProduct ?? 10)) &&
+      ((offer.kind === "buy_x_get_y" ? (offer.buyQuantity ?? 0) + (offer.freeQuantity ?? 0) : (offer.buyQuantity ?? 0)) <= (product.stock ?? checkoutConfig?.maxUnitsPerProduct ?? 10))
+    );
+  }, [offers, product, checkoutConfig?.maxUnitsPerProduct]);
+
+  const buyBundleOffer = (offer: OfferDeal, targetQuantity: number) => {
+    if (!selectedColor) {
+      toast.error("Choose a colour before buying this offer");
+      return;
+    }
+    dispatch(setBuyNowItem({
+      productId: product._id,
+      slug: product.slug,
+      colorId: selectedColor,
+      quantity: targetQuantity,
+    }));
+    router.push(`/checkout?type=direct&offer=${encodeURIComponent(offer.code)}`);
+  };
 
   const cartObj: Record<string, unknown> = {
     productId: product._id,
@@ -418,17 +429,11 @@ export default function ProductDetailsPage({ details }: ProductDetailsPageProps)
                 Inclusive of all taxes · {shippingSummary} across India
               </p>
               {matchingOffers.length > 0 && (
-                <ul className="mt-3 flex flex-wrap gap-2" aria-label="Available offers">
-                  {matchingOffers.map((offer) => (
-                    <li
-                      key={offer.id}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-brand-accent-200 bg-brand-accent-500/10 px-3 py-1 text-[11px] fw-cta text-brand-accent-600"
-                    >
-                      <span aria-hidden="true">✦</span>
-                      {offer.title}
-                    </li>
-                  ))}
-                </ul>
+                <div className="mt-4">
+                  <OfferDealCarousel mode="product" offers={matchingOffers}
+                    productQuantity={quantity}
+                    onBuy={buyBundleOffer} />
+                </div>
               )}
             </motion.div>
 
